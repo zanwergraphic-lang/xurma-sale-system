@@ -4294,6 +4294,17 @@ button.customer-stat {
   box-shadow: var(--card-shadow);
 }
 
+.installment-card {
+  cursor: pointer;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.installment-card:hover,
+.installment-card:focus-visible {
+  border-color: color-mix(in srgb, var(--brand-primary) 55%, var(--border-color));
+  box-shadow: 0 6px 22px rgba(28, 20, 16, 0.1);
+}
+
 .invoice-card-top,
 .installment-card-top,
 .installment-card-bottom {
@@ -4301,6 +4312,18 @@ button.customer-stat {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.installment-card-view {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
 }
 
 .invoice-card strong,
@@ -4344,6 +4367,252 @@ button.customer-stat {
 
 .installment-summary-card.remaining strong {
   color: #DC2626;
+}
+
+.installment-remaining-highlight {
+  display: grid;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, #DC2626 22%, var(--border-color));
+  border-radius: 14px;
+  color: var(--text-secondary);
+  background: color-mix(in srgb, #DC2626 6%, var(--bg-surface));
+  font-size: 13px;
+}
+
+.installment-remaining-highlight strong {
+  color: #DC2626;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.installment-collect-customer,
+.installment-collect-item {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.installment-collect-item {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.installment-collect-preview {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  color: var(--text-primary);
+  background: var(--bg-subtle);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.installment-details-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.installment-details-heading h2 {
+  margin: 0;
+}
+
+.installment-details-heading p,
+.installment-details-next-due {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.installment-details-next-due {
+  margin: 0;
+}
+
+.installment-details-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.installment-details-summary > div {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 13px;
+  background: var(--bg-surface);
+}
+
+.installment-details-summary span {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.installment-details-summary strong {
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.installment-details-summary .is-received strong {
+  color: #16A34A;
+}
+
+.installment-details-summary .is-remaining strong {
+  color: #DC2626;
+}
+
+.installment-payment-history {
+  display: grid;
+  gap: 9px;
+}
+
+.installment-payment-history h3 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 15px;
+}
+
+.installment-payment-list {
+  display: grid;
+  gap: 8px;
+}
+
+.installment-payment-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px;
+  border: 1px solid var(--border-color);
+  border-radius: 13px;
+  background: var(--bg-surface);
+}
+
+.installment-payment-copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.installment-payment-copy > strong {
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.installment-payment-copy > span {
+  color: var(--text-secondary);
+}
+
+.installment-payment-copy > .installment-payment-amount {
+  color: #16A34A;
+  font-weight: 800;
+}
+
+.installment-payment-copy > .installment-payment-balance {
+  color: #DC2626;
+  font-weight: 700;
+}
+
+.installment-payment-copy small {
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.installment-payment-view {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 11px;
+  color: var(--brand-primary);
+  background: var(--bg-surface);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.installment-payment-view i {
+  font-size: 18px;
+}
+
+.installment-details-actions,
+.installment-receipt-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.installment-details-actions > :last-child,
+.installment-receipt-actions > :last-child {
+  grid-column: 1 / -1;
+}
+
+.installment-receipt-content {
+  max-height: 58vh;
+  overflow-y: auto;
+}
+
+.installment-payment-receipt {
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--bg-surface);
+}
+
+.installment-receipt-facts {
+  display: grid;
+  gap: 7px;
+}
+
+.installment-receipt-facts p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.installment-receipt-facts p span {
+  color: var(--text-secondary);
+}
+
+.installment-receipt-facts p strong {
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.installment-receipt-facts .is-paid-now strong {
+  color: #16A34A;
+}
+
+.installment-receipt-facts .is-balance {
+  padding: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, #DC2626 7%, var(--bg-surface));
+}
+
+.installment-receipt-facts .is-balance strong {
+  color: #DC2626;
+  font-size: 16px;
+}
+
+.installment-contract-document {
+  width: 100%;
 }
 
 .installment-tabs {
@@ -4714,6 +4983,32 @@ button.customer-stat {
 
   .customer-hero-toolbar h1 {
     font-size: 17px;
+  }
+
+  .installment-details-summary {
+    gap: 5px;
+  }
+
+  .installment-details-summary > div {
+    padding: 8px 6px;
+  }
+
+  .installment-details-summary span {
+    font-size: 11px;
+  }
+
+  .installment-details-summary strong {
+    font-size: 13px;
+  }
+
+  .installment-payment-view {
+    width: 40px;
+    padding: 6px;
+    font-size: 0;
+  }
+
+  .installment-payment-view i {
+    font-size: 20px;
   }
 
   .customer-details-scroll {
@@ -7264,7 +7559,11 @@ button.customer-stat {
   body[data-print-target] #sales-invoice-print-area,
   body[data-print-target] #sales-invoice-print-area *,
   body[data-print-target] #inventory-label-print,
-  body[data-print-target] #inventory-label-print * {
+  body[data-print-target] #inventory-label-print *,
+  body[data-print-target] #installment-contract-print-area,
+  body[data-print-target] #installment-contract-print-area *,
+  body[data-print-target] #installment-receipt-print-area,
+  body[data-print-target] #installment-receipt-print-area * {
     visibility: visible !important;
   }
 
@@ -7294,7 +7593,32 @@ button.customer-stat {
     gap: 8px;
   }
 
+  body[data-print-target="installment-contract-print-area"] #installment-contract-print-area,
+  body[data-print-target="installment-receipt-print-area"] #installment-receipt-print-area {
+    position: absolute;
+    inset: 100px 0 auto;
+    display: block !important;
+    width: min(100%, 720px);
+    margin-inline: auto;
+    color: #111;
+    background: #fff;
+  }
+
+  body[data-print-target="installment-receipt-print-area"] .installment-payment-receipt,
+  body[data-print-target="installment-contract-print-area"] .installment-contract-document {
+    width: 100%;
+    border: 0;
+    color: #111;
+    background: #fff;
+    box-shadow: none;
+  }
+
   body[data-print-target] .receipt-document {
+    color: #111 !important;
+  }
+
+  body[data-print-target] .installment-receipt-facts span,
+  body[data-print-target] .installment-receipt-facts strong {
     color: #111 !important;
   }
 }
