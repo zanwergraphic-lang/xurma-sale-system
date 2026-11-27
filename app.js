@@ -5,7 +5,14 @@
     language: document.querySelector("#language-screen"),
     onboarding: document.querySelector("#onboarding-screen"),
     survey: document.querySelector("#survey-screen"),
-    dashboard: document.querySelector("#dashboard-screen")
+    dashboard: document.querySelector("#dashboard-screen"),
+    addProduct: document.querySelector("#screen-add-product"),
+    customers: document.querySelector("#screen-customers"),
+    customerDetails: document.querySelector("#screen-customer-details"),
+    installments: document.querySelector("#screen-installments"),
+    categories: document.querySelector("#screen-categories"),
+    purchases: document.querySelector("#screen-purchases"),
+    safe: document.querySelector("#screen-safe")
   };
 
   const slides = [
@@ -620,6 +627,1708 @@
     });
   });
 
+  function initModules() {
+    const categoryDefaults = [
+      { id: "category-test", name: "Test Category", subcategories: [] },
+      { id: "category-food", name: "خۆراک", subcategories: [] },
+      { id: "category-drinks", name: "خواردنەوە", subcategories: [] },
+      { id: "category-beauty", name: "جوانکاری", subcategories: [] },
+      { id: "category-electronics", name: "ئەلیکترۆنی", subcategories: [] },
+      { id: "category-clothing", name: "پۆشاک", subcategories: [] },
+      { id: "category-general", name: "گشتی", subcategories: [] }
+    ];
+    const moduleState = {
+      products: [],
+      categories: [],
+      customers: [],
+      installments: [],
+      invoices: [],
+      purchases: [],
+      suppliers: [],
+      safeBalance: 0,
+      safeTransactions: [],
+      isPro: true,
+      selectedCustomerId: null,
+      customerTab: "info",
+      reportPeriod: "all",
+      installmentTab: "contracts",
+      installmentFilter: { sort: "newest", active: true, completed: true },
+      productImage: null,
+      csvFile: null,
+      modalReturnFocus: null,
+      customerSortAscending: false,
+      categoryEditId: null,
+      subcategoryCategoryId: null,
+      purchaseTab: "purchases",
+      purchaseDateFilter: "all",
+      safeMode: "deposit"
+    };
+
+    const todayISO = () => {
+      const today = new Date();
+      const offset = today.getTimezoneOffset();
+      return new Date(today.getTime() - offset * 60000).toISOString().slice(0, 10);
+    };
+    const addDaysISO = (value, days) => {
+      const date = new Date(`${value}T12:00:00`);
+      date.setDate(date.getDate() + days);
+      return date.toISOString().slice(0, 10);
+    };
+    const clone = (value) => JSON.parse(JSON.stringify(value));
+    const dateNow = new Date().toISOString();
+    const sampleCustomers = [
+      { id: "customer-1", code: 1, name: "ڕێباز عەلی", phone: "0750 123 4567", address: "هەولێر، شاری نوێ", email: "r.ebaz@example.com", openingDebt: 25000, balanceAdjustment: 0, notes: "کڕیاری بەردەوام", createdAt: dateNow },
+      { id: "customer-2", code: 2, name: "کاروان محەمەد", phone: "0770 234 5678", address: "هەولێر، عەنکاوە", email: "", openingDebt: 0, balanceAdjustment: 0, notes: "", createdAt: dateNow },
+      { id: "customer-3", code: 3, name: "شیلان عەبدولڕەحمان", phone: "0751 345 6789", address: "سلێمانی، بازاڕی شار", email: "shilan@example.com", openingDebt: 15000, balanceAdjustment: 0, notes: "پەیوەندی پێش نیوەڕۆ", createdAt: dateNow }
+    ];
+    const sampleProducts = [
+      { id: "product-1", barcode: "6281000000001", name: "برنجی باسمەتی ٥ کیلۆ", category: "خۆراک", costPrice: 22000, sellingPrice: 28000, stock: 18, wholesalePrice: 26000, unit: "دانە", lowStockAlert: 5, expiryDate: "", notes: "", image: null, createdAt: dateNow },
+      { id: "product-2", barcode: "6281000000002", name: "چاوی ڕەش ٤٠٠ گرام", category: "خواردنەوە", costPrice: 4500, sellingPrice: 6500, stock: 32, wholesalePrice: 6000, unit: "دانە", lowStockAlert: 5, expiryDate: "", notes: "", image: null, createdAt: dateNow },
+      { id: "product-3", barcode: "6281000000003", name: "شامپۆی ڕۆژانە", category: "جوانکاری", costPrice: 7000, sellingPrice: 9500, stock: 11, wholesalePrice: 8700, unit: "دانە", lowStockAlert: 5, expiryDate: "", notes: "", image: null, createdAt: dateNow },
+      { id: "product-4", barcode: "6281000000004", name: "کابلی USB-C", category: "ئەلیکترۆنی", costPrice: 5000, sellingPrice: 8000, stock: 24, wholesalePrice: 7300, unit: "دانە", lowStockAlert: 5, expiryDate: "", notes: "", image: null, createdAt: dateNow }
+    ];
+    const sampleInvoices = [
+      { id: "invoice-1", customerId: "customer-1", number: "INV-001", date: addDaysISO(todayISO(), -12), items: [{ name: "برنجی باسمەتی ٥ کیلۆ", quantity: 2 }], total: 56000, paid: 56000, profit: 12000 },
+      { id: "invoice-2", customerId: "customer-1", number: "INV-002", date: addDaysISO(todayISO(), -3), items: [{ name: "چاوی ڕەش ٤٠٠ گرام", quantity: 4 }], total: 26000, paid: 26000, profit: 8000 },
+      { id: "invoice-3", customerId: "customer-2", number: "INV-003", date: addDaysISO(todayISO(), -8), items: [{ name: "کابلی USB-C", quantity: 5 }, { name: "شامپۆی ڕۆژانە", quantity: 2 }], total: 59000, paid: 40000, profit: 17500 },
+      { id: "invoice-4", customerId: "customer-3", number: "INV-004", date: addDaysISO(todayISO(), -1), items: [{ name: "برنجی باسمەتی ٥ کیلۆ", quantity: 1 }], total: 28000, paid: 28000, profit: 6000 }
+    ];
+    const sampleInstallments = [
+      { id: "installment-1", customerId: "customer-1", itemTitle: "مۆبایلی Samsung A15", totalAmount: 480000, paidAmount: 120000, monthlyAmount: 40000, nextDueDate: addDaysISO(todayISO(), -12), createdAt: addDaysISO(todayISO(), -90), payments: [] },
+      { id: "installment-2", customerId: "customer-2", itemTitle: "لەپتۆپی Lenovo", totalAmount: 900000, paidAmount: 300000, monthlyAmount: 100000, nextDueDate: addDaysISO(todayISO(), 8), createdAt: addDaysISO(todayISO(), -60), payments: [] },
+      { id: "installment-3", customerId: "customer-3", itemTitle: "ساردکەرەوەی LG", totalAmount: 1250000, paidAmount: 250000, monthlyAmount: 100000, nextDueDate: todayISO(), createdAt: addDaysISO(todayISO(), -45), payments: [] }
+    ];
+    const defaults = {
+      xurma_products: sampleProducts,
+      xurma_categories: categoryDefaults,
+      xurma_customers: sampleCustomers,
+      xurma_installments: sampleInstallments,
+      xurma_invoices: sampleInvoices,
+      xurma_purchases: [],
+      xurma_suppliers: [],
+      xurma_safe_transactions: []
+    };
+
+    function storageFailure(error, message) {
+      console.error("XURMA SALE localStorage error:", error);
+      showToast(message);
+    }
+
+    function loadCollection(key, fallback) {
+      try {
+        const stored = localStorage.getItem(key);
+        if (stored === null) {
+          localStorage.setItem(key, JSON.stringify(fallback));
+          return clone(fallback);
+        }
+        const parsed = JSON.parse(stored);
+        if (!Array.isArray(parsed)) {
+          throw new TypeError(`${key} must contain a JSON array.`);
+        }
+        return parsed;
+      } catch (error) {
+        storageFailure(error, "هەڵەیەک لە خوێندنەوەی داتاکان ڕوویدا؛ نموونە داتاکان پیشان دەدرێن.");
+        return clone(fallback);
+      }
+    }
+
+    function saveCollection(key, nextValue) {
+      try {
+        localStorage.setItem(key, JSON.stringify(nextValue));
+        moduleState[key.slice("xurma_".length)] = nextValue;
+        return true;
+      } catch (error) {
+        storageFailure(error, "داتاکە پاشەکەوت نەکرا. شوێنی بەردەست لە بیرگەکە بپشکنە.");
+        return false;
+      }
+    }
+
+    function persistValuesAtomically(values, message) {
+      const previous = new Map();
+      const written = [];
+      try {
+        Object.keys(values).forEach((key) => previous.set(key, localStorage.getItem(key)));
+        Object.entries(values).forEach(([key, value]) => {
+          localStorage.setItem(key, value);
+          written.push(key);
+        });
+        return true;
+      } catch (error) {
+        written.reverse().forEach((key) => {
+          try {
+            const oldValue = previous.get(key);
+            if (oldValue === null) {
+              localStorage.removeItem(key);
+            } else {
+              localStorage.setItem(key, oldValue);
+            }
+          } catch (rollbackError) {
+            console.error(`XURMA SALE localStorage rollback error for ${key}:`, rollbackError);
+          }
+        });
+        storageFailure(error, message);
+        return false;
+      }
+    }
+
+    moduleState.products = loadCollection("xurma_products", defaults.xurma_products);
+    const storedCategories = loadCollection("xurma_categories", defaults.xurma_categories);
+    moduleState.categories = storedCategories.map((entry) => {
+      if (typeof entry === "string" && entry.trim()) {
+        return { id: makeId("category"), name: entry.trim(), subcategories: [] };
+      }
+      if (!entry || typeof entry !== "object" || typeof entry.name !== "string" || !entry.name.trim()) {
+        return null;
+      }
+      const subcategories = Array.isArray(entry.subcategories)
+        ? entry.subcategories.map((subcategory) => typeof subcategory === "string" ? subcategory.trim() : "").filter(Boolean)
+        : [];
+      return {
+        id: typeof entry.id === "string" && entry.id ? entry.id : makeId("category"),
+        name: entry.name.trim(),
+        subcategories
+      };
+    }).filter(Boolean);
+    if (JSON.stringify(storedCategories) !== JSON.stringify(moduleState.categories)) {
+      saveCollection("xurma_categories", moduleState.categories);
+    }
+    moduleState.customers = loadCollection("xurma_customers", defaults.xurma_customers);
+    moduleState.installments = loadCollection("xurma_installments", defaults.xurma_installments);
+    moduleState.invoices = loadCollection("xurma_invoices", defaults.xurma_invoices);
+    moduleState.purchases = loadCollection("xurma_purchases", defaults.xurma_purchases);
+    moduleState.suppliers = loadCollection("xurma_suppliers", defaults.xurma_suppliers);
+    moduleState.safeTransactions = loadCollection("xurma_safe_transactions", defaults.xurma_safe_transactions);
+    try {
+      const storedBalance = localStorage.getItem("xurma_safe_balance");
+      if (storedBalance === null) {
+        localStorage.setItem("xurma_safe_balance", "0");
+      } else {
+        const balance = numberFrom(storedBalance);
+        if (!Number.isFinite(balance) || balance < 0) {
+          throw new TypeError("xurma_safe_balance must be a non-negative number.");
+        }
+        moduleState.safeBalance = balance;
+      }
+    } catch (error) {
+      storageFailure(error, "بڕی پارەی قاسە نەتوانرا بخوێندرێتەوە.");
+    }
+    try {
+      const storedPro = localStorage.getItem("xurma_is_pro");
+      moduleState.isPro = storedPro === null ? true : storedPro === "true";
+      if (storedPro === null) {
+        localStorage.setItem("xurma_is_pro", "true");
+      }
+    } catch (error) {
+      storageFailure(error, "دۆخی XURMA PRO نەخوێندرایەوە.");
+    }
+
+    const byId = (id) => document.getElementById(id);
+    const productForm = byId("product-form");
+    const customerSearch = byId("customer-search");
+    const installmentSearch = byId("installment-search");
+
+    function normalizeDigits(value) {
+      const arabic = "٠١٢٣٤٥٦٧٨٩";
+      const persian = "۰۱۲۳۴۵۶۷۸۹";
+      return String(value).replace(/[٠-٩۰-۹]/g, (digit) => {
+        const index = arabic.indexOf(digit);
+        return String(index < 0 ? persian.indexOf(digit) : index);
+      });
+    }
+
+    function numberFrom(value) {
+      const normalized = normalizeDigits(value).replace(/[٬, ]/g, "").replace("٫", ".");
+      if (!normalized.trim()) {
+        return NaN;
+      }
+      const number = Number(normalized);
+      return Number.isFinite(number) ? number : NaN;
+    }
+
+    function formatMoney(value) {
+      return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(Math.round(Number(value) || 0));
+    }
+
+    function formatDate(value) {
+      if (!value) {
+        return "—";
+      }
+      const date = new Date(`${value.slice(0, 10)}T12:00:00`);
+      if (Number.isNaN(date.getTime())) {
+        return "—";
+      }
+      const month = new Intl.DateTimeFormat("en-US", { month: "short" }).format(date);
+      return `${month}, ${date.getDate()}, ${date.getFullYear()}`;
+    }
+
+    function makeId(prefix) {
+      const token = window.crypto && typeof window.crypto.randomUUID === "function"
+        ? window.crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      return `${prefix}-${token}`;
+    }
+
+    function node(tagName, className, text) {
+      const element = document.createElement(tagName);
+      if (className) {
+        element.className = className;
+      }
+      if (text !== undefined) {
+        element.textContent = text;
+      }
+      return element;
+    }
+
+    function emptyState(message = "هیچ داتایەک نەدۆزرایەوە") {
+      const state = node("div", "empty-state");
+      state.innerHTML = '<svg viewBox="0 0 120 90" fill="none" aria-hidden="true"><rect x="20" y="13" width="80" height="62" rx="14" fill="currentColor" opacity=".10"/><path d="M37 34h46M37 45h34M37 56h24" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity=".62"/><circle cx="87" cy="63" r="13" fill="var(--bg-surface)" stroke="currentColor" stroke-width="3"/><path d="m96 72 9 9" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>';
+      state.append(node("strong", "", message));
+      return state;
+    }
+
+    function openModuleScreen(name) {
+      if (name === "add-product") {
+        renderCategories();
+        showScreen("addProduct");
+      } else if (name === "customers") {
+        renderCustomers();
+        showScreen("customers");
+      } else if (name === "installments") {
+        renderInstallments();
+        showScreen("installments");
+      } else if (name === "categories") {
+        renderCategoryList();
+        showScreen("categories");
+      } else if (name === "purchases") {
+        renderPurchases();
+        showScreen("purchases");
+      } else if (name === "safe") {
+        renderSafe();
+        showScreen("safe");
+      }
+    }
+
+    document.querySelectorAll("[data-open-screen]").forEach((button) => {
+      button.addEventListener("click", () => openModuleScreen(button.dataset.openScreen));
+    });
+    document.querySelectorAll("[data-go-dashboard]").forEach((button) => {
+      button.addEventListener("click", () => showScreen("dashboard"));
+    });
+
+    function openModal(modalId) {
+      const modal = byId(modalId);
+      if (!modal) {
+        return;
+      }
+      moduleState.modalReturnFocus = document.activeElement;
+      modal.hidden = false;
+      const firstFocusable = modal.querySelector("input:not([type='file']), select, textarea, button:not([data-close-modal]), label.file-picker-button");
+      if (firstFocusable) {
+        firstFocusable.focus();
+      }
+    }
+
+    function closeModal(modal) {
+      if (!modal || modal.hidden) {
+        return;
+      }
+      modal.hidden = true;
+      if (moduleState.modalReturnFocus instanceof HTMLElement && moduleState.modalReturnFocus.isConnected) {
+        moduleState.modalReturnFocus.focus();
+      }
+    }
+
+    document.querySelectorAll(".module-modal-backdrop").forEach((modal) => {
+      modal.addEventListener("click", (event) => {
+        if (event.target === modal) {
+          closeModal(modal);
+        }
+      });
+    });
+    document.querySelectorAll("[data-close-modal]").forEach((button) => {
+      button.addEventListener("click", () => closeModal(button.closest(".module-modal-backdrop")));
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        const openModalElement = document.querySelector(".module-modal-backdrop:not([hidden])");
+        if (openModalElement) {
+          closeModal(openModalElement);
+        }
+      }
+    });
+
+    function renderCategories(selectedValue) {
+      const select = byId("product-category");
+      select.replaceChildren();
+      moduleState.categories.forEach((category) => {
+        const option = node("option", "", category.name);
+        option.value = category.name;
+        select.append(option);
+      });
+      if (selectedValue && moduleState.categories.some((category) => category.name === selectedValue)) {
+        select.value = selectedValue;
+      }
+    }
+
+    function addCategory(name) {
+      const cleanName = name.trim();
+      if (!cleanName) {
+        return false;
+      }
+      if (moduleState.categories.some((category) => category.name.toLocaleLowerCase() === cleanName.toLocaleLowerCase())) {
+        showToast("ئەم هاوپۆلە پێشتر زیادکراوە.");
+        return false;
+      }
+      const next = [...moduleState.categories, { id: makeId("category"), name: cleanName, subcategories: [] }];
+      if (!saveCollection("xurma_categories", next)) {
+        return false;
+      }
+      renderCategories(cleanName);
+      renderCategoryList();
+      return true;
+    }
+
+    function renderCategoryList() {
+      const list = byId("category-list");
+      list.replaceChildren();
+      if (moduleState.categories.length === 0) {
+        list.append(emptyState("هیچ هاوپۆلێک نەدۆزرایەوە"));
+        return;
+      }
+      moduleState.categories.forEach((category) => {
+        const card = node("article", "category-card");
+        const copy = node("div", "category-card-copy");
+        copy.append(node("strong", "", category.name));
+        copy.append(node("span", "", `(${category.subcategories.length} هاوپۆلی لاوەکی)`));
+        const actions = node("div", "category-card-actions");
+        const subcategories = node("button", "category-icon-button");
+        subcategories.type = "button";
+        subcategories.dataset.categorySubcategories = category.id;
+        subcategories.setAttribute("aria-label", `هاوپۆلە لاوەکییەکانی ${category.name}`);
+        subcategories.innerHTML = '<i class="ph-duotone ph-shapes" aria-hidden="true"></i>';
+        const edit = node("button", "category-icon-button");
+        edit.type = "button";
+        edit.dataset.categoryEdit = category.id;
+        edit.setAttribute("aria-label", `دەستکاریکردنی ${category.name}`);
+        edit.innerHTML = '<i class="ph-duotone ph-pencil-simple" aria-hidden="true"></i>';
+        actions.append(subcategories, edit);
+        card.append(copy, actions);
+        list.append(card);
+      });
+    }
+
+    function currentManagedCategory() {
+      return moduleState.categories.find((category) => category.id === moduleState.categoryEditId) || null;
+    }
+
+    function renderSubcategories() {
+      const category = moduleState.categories.find((item) => item.id === moduleState.subcategoryCategoryId);
+      const list = byId("subcategory-list");
+      list.replaceChildren();
+      byId("subcategory-title").textContent = category ? `هاوپۆلە لاوەکییەکانی ${category.name}` : "هاوپۆلە لاوەکییەکان";
+      if (!category || category.subcategories.length === 0) {
+        list.append(emptyState("هیچ هاوپۆلی لاوەکییەک نییە"));
+        return;
+      }
+      category.subcategories.forEach((subcategory, index) => {
+        const row = node("div", "subcategory-row");
+        row.append(node("span", "", subcategory));
+        const remove = node("button", "subcategory-remove");
+        remove.type = "button";
+        remove.dataset.subcategoryIndex = String(index);
+        remove.setAttribute("aria-label", `سڕینەوەی ${subcategory}`);
+        remove.innerHTML = '<i class="ph-bold ph-trash" aria-hidden="true"></i>';
+        row.append(remove);
+        list.append(row);
+      });
+    }
+
+    byId("category-list").addEventListener("click", (event) => {
+      const subcategoryButton = event.target.closest("[data-category-subcategories]");
+      if (subcategoryButton) {
+        moduleState.subcategoryCategoryId = subcategoryButton.dataset.categorySubcategories;
+        byId("subcategory-form").reset();
+        renderSubcategories();
+        openModal("sheet-subcategories");
+        return;
+      }
+      const editButton = event.target.closest("[data-category-edit]");
+      if (editButton) {
+        moduleState.categoryEditId = editButton.dataset.categoryEdit;
+        const category = currentManagedCategory();
+        if (!category) {
+          showToast("هاوپۆلەکە نەدۆزرایەوە.");
+          return;
+        }
+        byId("category-edit-name").value = category.name;
+        openModal("sheet-category-edit");
+      }
+    });
+
+    byId("category-fab").addEventListener("click", () => {
+      byId("category-manager-form").reset();
+      openModal("sheet-add-category");
+    });
+    byId("category-manager-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const name = byId("category-manager-name").value;
+      if (addCategory(name)) {
+        closeModal(byId("sheet-add-category"));
+        showToast("هاوپۆلەکە زیاد کرا.");
+      }
+    });
+    byId("category-edit-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const category = currentManagedCategory();
+      const name = byId("category-edit-name").value.trim();
+      if (!category || !name) {
+        showToast("ناوی هاوپۆل بە دروستی بنووسە.");
+        return;
+      }
+      if (moduleState.categories.some((item) => item.id !== category.id && item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+        showToast("ئەم هاوپۆلە پێشتر زیادکراوە.");
+        return;
+      }
+      const nextCategories = moduleState.categories.map((item) => item.id === category.id ? { ...item, name } : item);
+      const nextProducts = moduleState.products.map((product) => product.category === category.name ? { ...product, category: name } : product);
+      const values = { xurma_categories: JSON.stringify(nextCategories) };
+      if (JSON.stringify(nextProducts) !== JSON.stringify(moduleState.products)) {
+        values.xurma_products = JSON.stringify(nextProducts);
+      }
+      if (persistValuesAtomically(values, "هاوپۆلەکە بە تەواوی پاشەکەوت نەکرا.")) {
+        moduleState.categories = nextCategories;
+        if (values.xurma_products) {
+          moduleState.products = nextProducts;
+        }
+        renderCategoryList();
+        renderCategories(name);
+        closeModal(byId("sheet-category-edit"));
+        showToast("زانیارییەکانی هاوپۆل نوێکرانەوە.");
+      }
+    });
+    byId("category-delete").addEventListener("click", () => {
+      const category = currentManagedCategory();
+      if (!category) {
+        showToast("هاوپۆلەکە نەدۆزرایەوە.");
+        return;
+      }
+      if (moduleState.products.some((product) => product.category === category.name)) {
+        showToast("سەرەتا هاوپۆلی ئەو کاڵایانە بگۆڕە، پاشان ئەم هاوپۆلە بسڕەوە.");
+        return;
+      }
+      if (saveCollection("xurma_categories", moduleState.categories.filter((item) => item.id !== category.id))) {
+        closeModal(byId("sheet-category-edit"));
+        renderCategoryList();
+        renderCategories();
+        showToast("هاوپۆلەکە سڕایەوە.");
+      }
+    });
+    byId("subcategory-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const category = moduleState.categories.find((item) => item.id === moduleState.subcategoryCategoryId);
+      const name = byId("subcategory-name").value.trim();
+      if (!category || !name) {
+        showToast("ناوی هاوپۆلی لاوەکی پڕبکەرەوە.");
+        return;
+      }
+      if (category.subcategories.some((item) => item.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+        showToast("ئەم هاوپۆلی لاوەکییە پێشتر هەیە.");
+        return;
+      }
+      const nextCategories = moduleState.categories.map((item) => item.id === category.id ? { ...item, subcategories: [...item.subcategories, name] } : item);
+      if (saveCollection("xurma_categories", nextCategories)) {
+        byId("subcategory-form").reset();
+        renderSubcategories();
+        renderCategoryList();
+        showToast("هاوپۆلی لاوەکی زیاد کرا.");
+      }
+    });
+    byId("subcategory-list").addEventListener("click", (event) => {
+      const remove = event.target.closest("[data-subcategory-index]");
+      if (!remove) {
+        return;
+      }
+      const category = moduleState.categories.find((item) => item.id === moduleState.subcategoryCategoryId);
+      const index = Number(remove.dataset.subcategoryIndex);
+      if (!category || !Number.isInteger(index) || index < 0 || index >= category.subcategories.length) {
+        return;
+      }
+      const nextCategories = moduleState.categories.map((item) => item.id === category.id
+        ? { ...item, subcategories: item.subcategories.filter((_, itemIndex) => itemIndex !== index) }
+        : item);
+      if (saveCollection("xurma_categories", nextCategories)) {
+        renderSubcategories();
+        renderCategoryList();
+        showToast("هاوپۆلی لاوەکی سڕایەوە.");
+      }
+    });
+
+    function updateProductProfit() {
+      const cost = numberFrom(byId("product-cost").value);
+      const selling = numberFrom(byId("product-selling").value);
+      const profit = Number.isFinite(cost) && Number.isFinite(selling) ? selling - cost : 0;
+      byId("product-profit").textContent = `قازانج: ${formatMoney(profit)} د.ع`;
+    }
+
+    byId("product-cost").addEventListener("input", updateProductProfit);
+    byId("product-selling").addEventListener("input", updateProductProfit);
+    renderCategories();
+
+    document.querySelectorAll("[data-product-mode]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const advanced = button.dataset.productMode === "advanced";
+        document.querySelectorAll("[data-product-mode]").forEach((tab) => {
+          const selected = tab === button;
+          tab.classList.toggle("is-active", selected);
+          tab.setAttribute("aria-selected", String(selected));
+        });
+        if (advanced && byId("product-advanced-fields").hidden) {
+          byId("product-advanced-fields").hidden = false;
+          byId("product-advanced-toggle").setAttribute("aria-expanded", "true");
+        }
+      });
+    });
+
+    byId("product-advanced-toggle").addEventListener("click", () => {
+      const fields = byId("product-advanced-fields");
+      const expanded = fields.hidden;
+      fields.hidden = !expanded;
+      byId("product-advanced-toggle").setAttribute("aria-expanded", String(expanded));
+      if (expanded) {
+        document.querySelector('[data-product-mode="advanced"]').click();
+      } else {
+        document.querySelector('[data-product-mode="basic"]').click();
+      }
+    });
+
+    function updateProductImage(file) {
+      if (!file) {
+        return;
+      }
+      if (!file.type.startsWith("image/")) {
+        showToast("تکایە فایلێکی وێنە هەڵبژێرە.");
+        return;
+      }
+      if (file.size > 1_500_000) {
+        showToast("قەبارەی وێنە نابێت لە ١.٥ مێگابایت زیاتر بێت.");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result !== "string") {
+          showToast("خوێندنەوەی وێنەکە سەرکەوتوو نەبوو.");
+          return;
+        }
+        moduleState.productImage = reader.result;
+        byId("product-image").src = reader.result;
+        byId("product-image").hidden = false;
+        byId("product-image-preview").querySelector("i").hidden = true;
+      };
+      reader.onerror = () => showToast("خوێندنەوەی وێنەکە سەرکەوتوو نەبوو.");
+      reader.readAsDataURL(file);
+    }
+
+    byId("product-camera").addEventListener("click", () => byId("product-image-camera-input").click());
+    byId("product-gallery").addEventListener("click", () => byId("product-image-gallery-input").click());
+    byId("product-image-preview").addEventListener("click", () => byId("product-image-gallery-input").click());
+    [byId("product-image-camera-input"), byId("product-image-gallery-input")].forEach((input) => {
+      input.addEventListener("change", () => updateProductImage(input.files[0]));
+    });
+
+    function makeBarcode() {
+      const digits = Array.from({ length: 12 }, () => Math.floor(Math.random() * 10));
+      const sum = digits.reduce((total, digit, index) => total + digit * (index % 2 === 0 ? 1 : 3), 0);
+      digits.push((10 - (sum % 10)) % 10);
+      return digits.join("");
+    }
+
+    byId("product-generate-barcode").addEventListener("click", () => {
+      byId("product-barcode").value = makeBarcode();
+      showToast("بارکۆدی ١٣ ژمارەیی دروست کرا.");
+    });
+    byId("product-scan").addEventListener("click", () => openModal("modal-product-scan"));
+    byId("simulate-scan").addEventListener("click", () => {
+      byId("product-barcode").value = makeBarcode();
+      closeModal(byId("modal-product-scan"));
+      showToast("بارکۆد سکان کرا.");
+      byId("product-name").focus();
+    });
+
+    byId("add-category-open").addEventListener("click", () => {
+      byId("category-form").reset();
+      openModal("modal-add-category");
+    });
+    byId("category-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const category = byId("category-name").value.trim();
+      if (!category) {
+        byId("category-name").focus();
+        return;
+      }
+      if (addCategory(category)) {
+        closeModal(byId("modal-add-category"));
+        showToast("هاوپۆلەکە زیاد کرا.");
+      }
+    });
+
+    function resetProductForm() {
+      productForm.reset();
+      byId("product-low-stock").value = "5";
+      moduleState.productImage = null;
+      byId("product-image").removeAttribute("src");
+      byId("product-image").hidden = true;
+      byId("product-image-preview").querySelector("i").hidden = false;
+      byId("product-advanced-fields").hidden = true;
+      byId("product-advanced-toggle").setAttribute("aria-expanded", "false");
+      document.querySelector('[data-product-mode="basic"]').click();
+      renderCategories();
+      updateProductProfit();
+      byId("product-image-camera-input").value = "";
+      byId("product-image-gallery-input").value = "";
+    }
+
+    productForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const formData = new FormData(productForm);
+      const barcode = normalizeDigits(String(formData.get("barcode") || "").trim());
+      const name = String(formData.get("name") || "").trim();
+      const costPrice = numberFrom(formData.get("costPrice"));
+      const sellingPrice = numberFrom(formData.get("sellingPrice"));
+      const stock = numberFrom(formData.get("stock"));
+      const lowStockValue = String(formData.get("lowStockAlert") || "").trim();
+      if (!barcode || !name || !Number.isFinite(costPrice) || costPrice < 0 || !Number.isFinite(sellingPrice) || sellingPrice <= 0 || !Number.isInteger(stock) || stock < 0) {
+        showToast("بارکۆد، ناو، نرخ و دانەی کاڵا بە دروستی پڕبکەرەوە.");
+        return;
+      }
+      if (moduleState.products.some((product) => product.barcode === barcode)) {
+        showToast("ئەم بارکۆدە پێشتر بۆ کاڵایەک تۆمار کراوە.");
+        byId("product-barcode").focus();
+        return;
+      }
+      const product = {
+        id: makeId("product"),
+        barcode,
+        name,
+        category: String(formData.get("category") || ""),
+        costPrice,
+        sellingPrice,
+        stock,
+        wholesalePrice: formData.get("wholesalePrice") ? numberFrom(formData.get("wholesalePrice")) : null,
+        unit: String(formData.get("unit") || "دانە"),
+        lowStockAlert: lowStockValue ? numberFrom(lowStockValue) : 5,
+        expiryDate: String(formData.get("expiryDate") || ""),
+        notes: String(formData.get("notes") || "").trim(),
+        image: moduleState.productImage,
+        createdAt: new Date().toISOString()
+      };
+      if (saveCollection("xurma_products", [...moduleState.products, product])) {
+        resetProductForm();
+        showToast("کاڵاکە بە سەرکەوتوویی زیاد کرا.");
+      }
+    });
+
+    const csvTrigger = byId("csv-trigger");
+    const proToggle = byId("drawer-pro-toggle");
+    function updateProControl() {
+      proToggle.setAttribute("aria-pressed", String(moduleState.isPro));
+      proToggle.innerHTML = moduleState.isPro
+        ? '<i class="ph-bold ph-check" aria-hidden="true"></i><span>PRO</span>'
+        : '<i class="ph-bold ph-lock-key" aria-hidden="true"></i><span>FREE</span>';
+    }
+
+    function setProStatus(value) {
+      const next = Boolean(value);
+      try {
+        localStorage.setItem("xurma_is_pro", String(next));
+        moduleState.isPro = next;
+        updateProControl();
+        return true;
+      } catch (error) {
+        storageFailure(error, "دۆخی XURMA PRO پاشەکەوت نەکرا.");
+        return false;
+      }
+    }
+
+    updateProControl();
+    proToggle.addEventListener("click", () => {
+      if (setProStatus(!moduleState.isPro)) {
+        showToast(moduleState.isPro ? "XURMA PRO چالاکە." : "دۆخی بەخۆڕایی چالاک کرا.");
+      }
+    });
+    csvTrigger.addEventListener("click", () => {
+      if (!moduleState.isPro) {
+        openModal("modal-pro-gate");
+        return;
+      }
+      moduleState.csvFile = null;
+      byId("csv-file").value = "";
+      byId("csv-file-name").textContent = "هیچ فایلێک هەڵنەبژێردراوە";
+      byId("csv-import-feedback").textContent = "";
+      openModal("modal-csv-import");
+    });
+    byId("pro-gate-activate").addEventListener("click", () => {
+      if (setProStatus(true)) {
+        closeModal(byId("modal-pro-gate"));
+        showToast("XURMA PRO چالاک کرا.");
+      }
+    });
+
+    function parseCSV(text) {
+      const firstLine = text.split(/\r?\n/, 1)[0] || "";
+      const delimiter = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ";" : ",";
+      const rows = [];
+      let row = [];
+      let cell = "";
+      let quoted = false;
+      for (let index = 0; index < text.length; index += 1) {
+        const character = text[index];
+        if (character === '"') {
+          if (quoted && text[index + 1] === '"') {
+            cell += '"';
+            index += 1;
+          } else {
+            quoted = !quoted;
+          }
+        } else if (character === delimiter && !quoted) {
+          row.push(cell.trim());
+          cell = "";
+        } else if ((character === "\n" || character === "\r") && !quoted) {
+          if (character === "\r" && text[index + 1] === "\n") {
+            index += 1;
+          }
+          row.push(cell.trim());
+          if (row.some((value) => value.length > 0)) {
+            rows.push(row);
+          }
+          row = [];
+          cell = "";
+        } else {
+          cell += character;
+        }
+      }
+      if (quoted) {
+        throw new SyntaxError("CSV contains an unclosed quoted field.");
+      }
+      row.push(cell.trim());
+      if (row.some((value) => value.length > 0)) {
+        rows.push(row);
+      }
+      return rows;
+    }
+
+    byId("csv-file").addEventListener("change", () => {
+      moduleState.csvFile = byId("csv-file").files[0] || null;
+      byId("csv-file-name").textContent = moduleState.csvFile ? moduleState.csvFile.name : "هیچ فایلێک هەڵنەبژێردراوە";
+      byId("csv-import-feedback").textContent = "";
+    });
+    byId("csv-import-submit").addEventListener("click", async () => {
+      if (!moduleState.csvFile) {
+        byId("csv-import-feedback").textContent = "تکایە سەرەتا فایلێک هەڵبژێرە.";
+        return;
+      }
+      try {
+        const rows = parseCSV(await moduleState.csvFile.text());
+        const additions = [];
+        const categories = [...moduleState.categories];
+        let rejected = 0;
+        rows.forEach((row, index) => {
+          const firstValue = (row[0] || "").replace(/^\uFEFF/, "").toLocaleLowerCase();
+          if (index === 0 && (firstValue.includes("barcode") || firstValue.includes("بارکۆد"))) {
+            return;
+          }
+          const [rawBarcode, rawName, rawCategory, rawCost, rawSelling, rawStock] = row;
+          const barcode = normalizeDigits(rawBarcode || "").trim();
+          const name = (rawName || "").trim();
+          const category = (rawCategory || "").trim() || "گشتی";
+          const costPrice = numberFrom(rawCost);
+          const sellingPrice = numberFrom(rawSelling);
+          const stock = numberFrom(rawStock);
+          const duplicate = moduleState.products.some((item) => item.barcode === barcode) || additions.some((item) => item.barcode === barcode);
+          if (!barcode || !name || !Number.isFinite(costPrice) || costPrice < 0 || !Number.isFinite(sellingPrice) || sellingPrice <= 0 || !Number.isInteger(stock) || stock < 0 || duplicate) {
+            rejected += 1;
+            return;
+          }
+          additions.push({
+            id: makeId("product"),
+            barcode,
+            name,
+            category,
+            costPrice,
+            sellingPrice,
+            stock,
+            wholesalePrice: null,
+            unit: "دانە",
+            lowStockAlert: 5,
+            expiryDate: "",
+            notes: "",
+            image: null,
+            createdAt: new Date().toISOString()
+          });
+          if (!categories.some((item) => item.name.toLocaleLowerCase() === category.toLocaleLowerCase())) {
+            categories.push({ id: makeId("category"), name: category, subcategories: [] });
+          }
+        });
+        if (additions.length === 0) {
+          byId("csv-import-feedback").textContent = `هیچ کاڵایەکی دروست نەدۆزرایەوە${rejected ? `؛ ${rejected} ڕیز ڕەتکرایەوە` : ""}.`;
+          return;
+        }
+        const nextProducts = [...moduleState.products, ...additions];
+        const values = { xurma_products: JSON.stringify(nextProducts) };
+        if (categories.length !== moduleState.categories.length) {
+          values.xurma_categories = JSON.stringify(categories);
+        }
+        if (!persistValuesAtomically(values, "کاڵاکان و هاوپۆلەکانیان بە تەواوی پاشەکەوت نەکران.")) {
+          return;
+        }
+        moduleState.products = nextProducts;
+        if (values.xurma_categories) {
+          moduleState.categories = categories;
+          renderCategories();
+          renderCategoryList();
+        }
+        closeModal(byId("modal-csv-import"));
+        moduleState.csvFile = null;
+        showToast(`${additions.length} کاڵا زیاد کرا${rejected ? `؛ ${rejected} ڕیز ڕەتکرایەوە` : ""}.`);
+      } catch (error) {
+        console.error("XURMA SALE CSV import error:", error);
+        byId("csv-import-feedback").textContent = "فایلی CSV نەتوانرا بخوێندرێتەوە. ڕیزبەندی و نیشانەکانی فایلەکە بپشکنە.";
+      }
+    });
+
+    function currentCustomer() {
+      return moduleState.customers.find((customer) => customer.id === moduleState.selectedCustomerId) || null;
+    }
+
+    function customerInvoices(customerId) {
+      return moduleState.invoices.filter((invoice) => invoice.customerId === customerId);
+    }
+
+    function customerInstallments(customerId) {
+      return moduleState.installments.filter((installment) => installment.customerId === customerId);
+    }
+
+    function installmentRemaining(installment) {
+      return Math.max(0, Number(installment.totalAmount) - Number(installment.paidAmount));
+    }
+
+    function customerDebt(customer) {
+      const invoiceDebt = customerInvoices(customer.id).reduce((total, invoice) => total + Math.max(0, Number(invoice.total) - Number(invoice.paid)), 0);
+      const installmentDebt = customerInstallments(customer.id).reduce((total, installment) => total + installmentRemaining(installment), 0);
+      return Math.max(0, Number(customer.openingDebt || 0) + Number(customer.balanceAdjustment || 0) + invoiceDebt + installmentDebt);
+    }
+
+    function customerName(customerId) {
+      const customer = moduleState.customers.find((item) => item.id === customerId);
+      return customer ? customer.name : "کڕیاری سڕاوە";
+    }
+
+    function renderCustomers() {
+      const list = byId("customer-list");
+      list.replaceChildren();
+      const query = customerSearch.value.trim().toLocaleLowerCase();
+      const customers = moduleState.customers.filter((customer) => `${customer.name} ${customer.phone} ${customer.address}`.toLocaleLowerCase().includes(query));
+      const collator = new Intl.Collator("ckb");
+      if (moduleState.customerSortAscending) {
+        customers.sort((left, right) => collator.compare(left.name, right.name));
+      }
+      if (customers.length === 0) {
+        list.append(emptyState());
+        return;
+      }
+      customers.forEach((customer) => {
+        const card = node("article", "customer-card");
+        const open = node("button", "customer-card-open");
+        open.type = "button";
+        open.setAttribute("aria-label", `بینینی وردەکاری ${customer.name}`);
+        open.append(node("strong", "", customer.name));
+        open.append(node("span", "", `${customer.address || "ناونیشان تۆمار نەکراوە"} | ${customer.phone}`));
+        open.addEventListener("click", () => {
+          moduleState.selectedCustomerId = customer.id;
+          moduleState.customerTab = "info";
+          moduleState.reportPeriod = "all";
+          renderCustomerDetails();
+          showScreen("customerDetails");
+        });
+        const phone = node("a", "customer-phone-button");
+        phone.href = `tel:${customer.phone.replace(/[^\d+]/g, "")}`;
+        phone.setAttribute("aria-label", `پەیوەندی بە ${customer.name}`);
+        phone.innerHTML = '<i class="ph-duotone ph-phone" aria-hidden="true"></i>';
+        card.append(open, phone);
+        list.append(card);
+      });
+    }
+
+    customerSearch.addEventListener("input", renderCustomers);
+    byId("customer-sort").addEventListener("click", (event) => {
+      moduleState.customerSortAscending = !moduleState.customerSortAscending;
+      event.currentTarget.setAttribute("aria-pressed", String(moduleState.customerSortAscending));
+      event.currentTarget.setAttribute("aria-label", moduleState.customerSortAscending ? "گەڕانەوە بۆ ڕیزبەندی بنەڕەت" : "ڕیزکردن بە پیتی A-Z");
+      renderCustomers();
+    });
+    byId("customer-print").addEventListener("click", () => window.print());
+    byId("customer-details-print").addEventListener("click", () => window.print());
+    byId("add-customer-open").addEventListener("click", () => {
+      byId("customer-form").reset();
+      byId("customer-opening-debt").value = "0";
+      openModal("modal-add-customer");
+    });
+
+    byId("customer-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const name = byId("customer-name").value.trim();
+      const phone = byId("customer-phone").value.trim();
+      const openingDebt = numberFrom(byId("customer-opening-debt").value);
+      if (!name || !phone || !Number.isFinite(openingDebt) || openingDebt < 0) {
+        showToast("ناو، ژمارەی مۆبایل و قەرزی سەرەتایی بە دروستی پڕبکەرەوە.");
+        return;
+      }
+      const customer = {
+        id: makeId("customer"),
+        code: Math.max(0, ...moduleState.customers.map((item) => Number(item.code) || 0)) + 1,
+        name,
+        phone,
+        address: byId("customer-address").value.trim(),
+        email: byId("customer-email").value.trim(),
+        openingDebt,
+        balanceAdjustment: 0,
+        debtHistory: [],
+        notes: byId("customer-notes").value.trim(),
+        createdAt: new Date().toISOString()
+      };
+      if (saveCollection("xurma_customers", [...moduleState.customers, customer])) {
+        closeModal(byId("modal-add-customer"));
+        renderCustomers();
+        showToast("کڕیارەکە زیاد کرا.");
+      }
+    });
+
+    function appendField(form, id, labelText, value, type = "text", multiline = false) {
+      const wrapper = node("div", "form-field");
+      const label = node("label", "", labelText);
+      label.htmlFor = id;
+      const control = node(multiline ? "textarea" : "input");
+      control.id = id;
+      control.name = id;
+      if (multiline) {
+        control.rows = 3;
+      } else {
+        control.type = type;
+      }
+      control.value = value || "";
+      wrapper.append(label, control);
+      form.append(wrapper);
+      return control;
+    }
+
+    function appendStat(container, label, value, type, buttonAction) {
+      const stat = node(buttonAction ? "button" : "div", `customer-stat${buttonAction ? " customer-stat-button" : ""}`);
+      if (buttonAction) {
+        stat.type = "button";
+        stat.addEventListener("click", buttonAction);
+      }
+      stat.dataset.stat = type;
+      stat.append(node("span", "", label), node("strong", "", value));
+      container.append(stat);
+    }
+
+    function renderCustomerDetails() {
+      const customer = currentCustomer();
+      if (!customer) {
+        showToast("کڕیارەکە نەدۆزرایەوە.");
+        showScreen("customers");
+        return;
+      }
+      byId("customer-hero-name").textContent = customer.name;
+      byId("customer-hero-date").textContent = `بەروار: ${formatDate(customer.createdAt)}`;
+      byId("customer-code").textContent = `کۆدی کڕیار #${customer.code || 0}`;
+      byId("customer-call").onclick = () => {
+        window.location.href = `tel:${customer.phone.replace(/[^\d+]/g, "")}`;
+      };
+      document.querySelectorAll("[data-customer-tab]").forEach((tab) => {
+        const active = tab.dataset.customerTab === moduleState.customerTab;
+        tab.classList.toggle("is-active", active);
+        tab.setAttribute("aria-selected", String(active));
+      });
+      document.querySelectorAll("[data-customer-panel]").forEach((panel) => {
+        panel.hidden = panel.dataset.customerPanel !== moduleState.customerTab;
+      });
+      renderCustomerInfo(customer);
+      renderCustomerReport(customer);
+      renderCustomerInstallments(customer);
+    }
+
+    function renderCustomerInfo(customer) {
+      const panel = byId("customer-panel-info");
+      panel.replaceChildren();
+      const form = node("form", "customer-edit-form");
+      form.id = "customer-edit-form";
+      appendField(form, "edit-customer-name", "ناو", customer.name);
+      appendField(form, "edit-customer-phone", "ژ.مۆبایل", customer.phone, "tel");
+      appendField(form, "edit-customer-address", "ناونیشان", customer.address);
+      appendField(form, "edit-customer-email", "ئیمەیڵ", customer.email, "email");
+      appendField(form, "edit-customer-notes", "تێبینی", customer.notes, "text", true);
+      const actions = node("div", "customer-edit-actions");
+      const remove = node("button", "module-danger-button", "سڕینەوە");
+      remove.type = "button";
+      remove.addEventListener("click", () => {
+        if (!window.confirm(`دڵنیایت لە سڕینەوەی ${customer.name}؟`)) {
+          return;
+        }
+        const nextCustomers = moduleState.customers.filter((item) => item.id !== customer.id);
+        if (saveCollection("xurma_customers", nextCustomers)) {
+          moduleState.selectedCustomerId = null;
+          renderCustomers();
+          showScreen("customers");
+          showToast("کڕیارەکە سڕایەوە.");
+        }
+      });
+      const update = node("button", "module-primary-button", "نوێکردنەوە");
+      update.type = "submit";
+      actions.append(remove, update);
+      form.append(actions);
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const nextCustomer = {
+          ...customer,
+          name: byId("edit-customer-name").value.trim(),
+          phone: byId("edit-customer-phone").value.trim(),
+          address: byId("edit-customer-address").value.trim(),
+          email: byId("edit-customer-email").value.trim(),
+          notes: byId("edit-customer-notes").value.trim()
+        };
+        if (!nextCustomer.name || !nextCustomer.phone) {
+          showToast("ناو و ژمارەی مۆبایل پێویستن.");
+          return;
+        }
+        const next = moduleState.customers.map((item) => item.id === customer.id ? nextCustomer : item);
+        if (saveCollection("xurma_customers", next)) {
+          renderCustomerDetails();
+          showToast("زانیارییەکانی کڕیار نوێکرانەوە.");
+        }
+      });
+      panel.append(form);
+    }
+
+    function customerInvoicePeriod(invoices) {
+      if (moduleState.reportPeriod === "all") {
+        return invoices;
+      }
+      const start = addDaysISO(todayISO(), -30);
+      return invoices.filter((invoice) => invoice.date >= start && invoice.date <= todayISO());
+    }
+
+    function renderCustomerReport(customer) {
+      const panel = byId("customer-panel-reports");
+      panel.replaceChildren();
+      const invoices = customerInvoicePeriod(customerInvoices(customer.id));
+      const soldQuantity = invoices.reduce((sum, invoice) => sum + invoice.items.reduce((itemSum, item) => itemSum + Number(item.quantity || 0), 0), 0);
+      const sales = invoices.reduce((sum, invoice) => sum + Number(invoice.total || 0), 0);
+      const profit = invoices.reduce((sum, invoice) => sum + Number(invoice.profit || 0), 0);
+      const filterRow = node("div", "report-filter-row");
+      filterRow.append(node("span", "eyebrow", "پوختەی مامەڵەکان"));
+      const filter = node("button", "report-filter-pill", moduleState.reportPeriod === "all" ? "هەموو کات" : "٣٠ ڕۆژی ڕابردوو");
+      filter.type = "button";
+      filter.addEventListener("click", () => {
+        moduleState.reportPeriod = moduleState.reportPeriod === "all" ? "30days" : "all";
+        renderCustomerDetails();
+      });
+      filterRow.append(filter);
+      const stats = node("div", "customer-stat-grid");
+      appendStat(stats, "ژمارەی کاڵای فرۆشراو", formatMoney(soldQuantity), "sold");
+      appendStat(stats, "نرخی فرۆشراوەکان", `${formatMoney(sales)} د.ع`, "revenue");
+      appendStat(stats, "قازانج", `${formatMoney(profit)} د.ع`, "profit");
+      appendStat(stats, "قەرزی ئێستا", `${formatMoney(customerDebt(customer))} د.ع`, "debt", () => {
+        byId("customer-debt-form").reset();
+        byId("debt-amount").value = "";
+        byId("debt-note").value = "";
+        byId("debt-modal-title").textContent = `قەرزی ${customer.name}`;
+        openModal("modal-customer-debt");
+      });
+      panel.append(filterRow, stats);
+      const heading = node("div", "section-heading-row");
+      heading.append(node("h2", "", "پسوولەکان"));
+      const print = node("button", "text-action", "چاپکردنی کەشف حساب");
+      print.type = "button";
+      print.addEventListener("click", () => window.print());
+      heading.append(print);
+      panel.append(heading);
+      if (invoices.length === 0) {
+        panel.append(emptyState());
+        return;
+      }
+      invoices.slice().sort((left, right) => right.date.localeCompare(left.date)).forEach((invoice) => {
+        const card = node("article", "invoice-card");
+        const top = node("div", "invoice-card-top");
+        top.append(node("strong", "", invoice.number), node("span", "installment-status", formatDate(invoice.date)));
+        const description = invoice.items.map((item) => `${item.name} × ${formatMoney(item.quantity)}`).join("، ");
+        card.append(top, node("p", "", description), node("p", "", `کۆی گشتی: ${formatMoney(invoice.total)} د.ع · پارەدراو: ${formatMoney(invoice.paid)} د.ع`));
+        panel.append(card);
+      });
+    }
+
+    function makeInstallmentSummaryCard(label, value, className) {
+      const card = node("div", `installment-summary-card ${className || ""}`.trim());
+      card.append(node("span", "", label), node("strong", "", value));
+      return card;
+    }
+
+    function renderCustomerInstallments(customer) {
+      const panel = byId("customer-panel-installments");
+      panel.replaceChildren();
+      const contracts = customerInstallments(customer.id);
+      const summary = node("div", "installment-summary");
+      const received = contracts.reduce((sum, item) => sum + Number(item.paidAmount), 0);
+      const remaining = contracts.reduce((sum, item) => sum + installmentRemaining(item), 0);
+      summary.append(
+        makeInstallmentSummaryCard("ژمارەی قیستەکان", formatMoney(contracts.length)),
+        makeInstallmentSummaryCard("بڕی پارەی وەرگیراو", `${formatMoney(received)} د.ع`, "received"),
+        makeInstallmentSummaryCard("بڕی پارەی ماوە", `${formatMoney(remaining)} د.ع`, "remaining")
+      );
+      panel.append(summary);
+      if (contracts.length === 0) {
+        panel.append(emptyState());
+        return;
+      }
+      contracts.slice().sort((left, right) => right.createdAt.localeCompare(left.createdAt)).forEach((contract) => {
+        panel.append(makeInstallmentCard(contract, false));
+      });
+    }
+
+    document.querySelectorAll("[data-customer-tab]").forEach((button) => {
+      button.addEventListener("click", () => {
+        moduleState.customerTab = button.dataset.customerTab;
+        renderCustomerDetails();
+      });
+    });
+    byId("customer-details-back").addEventListener("click", () => {
+      renderCustomers();
+      showScreen("customers");
+    });
+
+    byId("customer-debt-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const customer = currentCustomer();
+      const amount = numberFrom(byId("debt-amount").value);
+      const action = byId("debt-action").value;
+      if (!customer || !Number.isFinite(amount) || amount <= 0) {
+        showToast("بڕی پارە بە دروستی بنووسە.");
+        return;
+      }
+      if (action === "receive" && amount > customerDebt(customer)) {
+        showToast("بڕی وەرگیراو نابێت لە قەرزی ئێستای کڕیار زیاتر بێت.");
+        return;
+      }
+      const adjustment = Number(customer.balanceAdjustment || 0) + (action === "add" ? amount : -amount);
+      const nextCustomer = {
+        ...customer,
+        balanceAdjustment: adjustment,
+        debtHistory: [...(customer.debtHistory || []), {
+          id: makeId("debt"),
+          action,
+          amount,
+          note: byId("debt-note").value.trim(),
+          date: new Date().toISOString()
+        }]
+      };
+      if (saveCollection("xurma_customers", moduleState.customers.map((item) => item.id === customer.id ? nextCustomer : item))) {
+        closeModal(byId("modal-customer-debt"));
+        renderCustomerDetails();
+        showToast(action === "add" ? "قەرز زیاد کرا." : "وەرگرتنی پارە تۆمار کرا.");
+      }
+    });
+
+    function installmentStatus(installment) {
+      return installmentRemaining(installment) <= 0 ? "completed" : "active";
+    }
+
+    function addMonthsISO(value, count) {
+      const source = new Date(`${value || todayISO()}T12:00:00`);
+      const day = source.getDate();
+      source.setDate(1);
+      source.setMonth(source.getMonth() + count);
+      const lastDay = new Date(source.getFullYear(), source.getMonth() + 1, 0).getDate();
+      source.setDate(Math.min(day, lastDay));
+      return source.toISOString().slice(0, 10);
+    }
+
+    function duePeriodCount(installment) {
+      if (installmentStatus(installment) === "completed" || installment.nextDueDate > todayISO()) {
+        return 0;
+      }
+      let dueDate = installment.nextDueDate;
+      let count = 0;
+      while (dueDate <= todayISO() && count < 120) {
+        count += 1;
+        dueDate = addMonthsISO(dueDate, 1);
+      }
+      return count;
+    }
+
+    function dueAmount(installment) {
+      return Math.min(installmentRemaining(installment), Number(installment.monthlyAmount) * duePeriodCount(installment));
+    }
+
+    function makeInstallmentCard(installment, showCustomer = true) {
+      const card = node("article", "installment-card");
+      const top = node("div", "installment-card-top");
+      top.append(
+        node("strong", "", installment.itemTitle),
+        node("span", `installment-status${installmentStatus(installment) === "completed" ? " is-complete" : ""}`, installmentStatus(installment) === "completed" ? "تەواو" : "چالاک")
+      );
+      const customer = node("p", "", `کڕیار: ${customerName(installment.customerId)}`);
+      customer.hidden = !showCustomer;
+      const monthly = node("p", "", `قیستی مانگانە: ${formatMoney(installment.monthlyAmount)} د.ع`);
+      const progressWrap = node("div", "installment-progress");
+      const progress = node("span");
+      const percent = installment.totalAmount > 0 ? Math.min(100, Math.round((installment.paidAmount / installment.totalAmount) * 100)) : 0;
+      progress.style.width = `${percent}%`;
+      progressWrap.append(progress);
+      const progressText = node("p", "", `پارەدراو ${formatMoney(installment.paidAmount)} لە ${formatMoney(installment.totalAmount)} د.ع`);
+      const bottom = node("div", "installment-card-bottom");
+      bottom.append(node("p", "", `بەرواری قیستی داهاتوو: ${formatDate(installment.nextDueDate)}`));
+      const collect = node("button", "installment-collect", "وەرگرتنی قیست");
+      collect.type = "button";
+      collect.dataset.payInstallment = installment.id;
+      collect.disabled = installmentStatus(installment) === "completed";
+      bottom.append(collect);
+      card.append(top, customer, monthly, progressWrap, progressText, bottom);
+      return card;
+    }
+
+    function renderInstallmentSummary() {
+      const activeContracts = moduleState.installments;
+      const received = activeContracts.reduce((sum, item) => sum + Number(item.paidAmount || 0), 0);
+      const remaining = activeContracts.reduce((sum, item) => sum + installmentRemaining(item), 0);
+      const summary = byId("installment-summary");
+      summary.replaceChildren(
+        makeInstallmentSummaryCard("ژمارەی قیستەکان", formatMoney(activeContracts.length)),
+        makeInstallmentSummaryCard("بڕی پارەی وەرگیراو", `${formatMoney(received)} د.ع`, "received"),
+        makeInstallmentSummaryCard("بڕی پارەی ماوە", `${formatMoney(remaining)} د.ع`, "remaining")
+      );
+      const dueTotal = activeContracts.reduce((sum, item) => sum + dueAmount(item), 0);
+      const dueCard = byId("due-total-card");
+      dueCard.replaceChildren(node("span", "", "کۆی ئەو قیستانەی کاتی وەرگرتنیان هاتووە"), node("strong", "", `IQD ${formatMoney(dueTotal)}`));
+    }
+
+    function renderInstallments() {
+      renderInstallmentSummary();
+      document.querySelectorAll("[data-installment-tab]").forEach((tab) => {
+        const active = tab.dataset.installmentTab === moduleState.installmentTab;
+        tab.classList.toggle("is-active", active);
+        tab.setAttribute("aria-selected", String(active));
+      });
+      const dueMode = moduleState.installmentTab === "due";
+      byId("due-total-card").hidden = !dueMode;
+      const query = installmentSearch.value.trim().toLocaleLowerCase();
+      let contracts = moduleState.installments.filter((item) => {
+        const searchText = `${item.itemTitle} ${customerName(item.customerId)}`.toLocaleLowerCase();
+        return searchText.includes(query);
+      });
+      if (dueMode) {
+        contracts = contracts.filter((item) => dueAmount(item) > 0);
+      } else {
+        contracts = contracts.filter((item) => {
+          const status = installmentStatus(item);
+          return status === "active" ? moduleState.installmentFilter.active : moduleState.installmentFilter.completed;
+        });
+      }
+      contracts.sort((left, right) => {
+        const comparison = String(left.createdAt).localeCompare(String(right.createdAt));
+        return moduleState.installmentFilter.sort === "newest" ? -comparison : comparison;
+      });
+      const list = byId("installment-list");
+      list.replaceChildren();
+      if (contracts.length === 0) {
+        list.append(emptyState());
+        return;
+      }
+      contracts.forEach((contract) => list.append(makeInstallmentCard(contract)));
+    }
+
+    installmentSearch.addEventListener("input", renderInstallments);
+    document.querySelectorAll("[data-installment-tab]").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        moduleState.installmentTab = tab.dataset.installmentTab;
+        renderInstallments();
+      });
+    });
+    byId("installment-filter-open").addEventListener("click", () => {
+      document.querySelector(`input[name="installment-sort"][value="${moduleState.installmentFilter.sort}"]`).checked = true;
+      byId("filter-active").checked = moduleState.installmentFilter.active;
+      byId("filter-completed").checked = moduleState.installmentFilter.completed;
+      openModal("modal-installment-filter");
+    });
+    byId("installment-filter-reset").addEventListener("click", () => {
+      document.querySelector('input[name="installment-sort"][value="newest"]').checked = true;
+      byId("filter-active").checked = true;
+      byId("filter-completed").checked = true;
+    });
+    byId("installment-filter-apply").addEventListener("click", () => {
+      moduleState.installmentFilter = {
+        sort: document.querySelector('input[name="installment-sort"]:checked').value,
+        active: byId("filter-active").checked,
+        completed: byId("filter-completed").checked
+      };
+      closeModal(byId("modal-installment-filter"));
+      renderInstallments();
+    });
+    byId("installment-print").addEventListener("click", () => window.print());
+    byId("add-installment-open").addEventListener("click", () => {
+      const select = byId("installment-customer");
+      select.replaceChildren();
+      moduleState.customers.forEach((customer) => {
+        const option = node("option", "", customer.name);
+        option.value = customer.id;
+        select.append(option);
+      });
+      byId("installment-form").reset();
+      byId("installment-due-date").value = addDaysISO(todayISO(), 30);
+      if (moduleState.customers.length === 0) {
+        showToast("بۆ زیادکردنی قیست، سەرەتا کڕیارێک زیاد بکە.");
+        return;
+      }
+      openModal("modal-add-installment");
+    });
+    byId("installment-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const customerId = byId("installment-customer").value;
+      const totalAmount = numberFrom(byId("installment-total").value);
+      const monthlyAmount = numberFrom(byId("installment-monthly").value);
+      const itemTitle = byId("installment-item").value.trim();
+      const nextDueDate = byId("installment-due-date").value;
+      if (!moduleState.customers.some((item) => item.id === customerId) || !itemTitle || !Number.isFinite(totalAmount) || totalAmount <= 0 || !Number.isFinite(monthlyAmount) || monthlyAmount <= 0 || !nextDueDate) {
+        showToast("زانیارییەکانی قیست بە دروستی پڕبکەرەوە.");
+        return;
+      }
+      const installment = {
+        id: makeId("installment"),
+        customerId,
+        itemTitle,
+        totalAmount,
+        paidAmount: 0,
+        monthlyAmount: Math.min(monthlyAmount, totalAmount),
+        nextDueDate,
+        createdAt: new Date().toISOString(),
+        payments: []
+      };
+      if (saveCollection("xurma_installments", [...moduleState.installments, installment])) {
+        closeModal(byId("modal-add-installment"));
+        renderInstallments();
+        showToast("قیستەکە تۆمار کرا.");
+      }
+    });
+
+    document.addEventListener("click", (event) => {
+      const collectButton = event.target.closest("[data-pay-installment]");
+      if (!collectButton) {
+        return;
+      }
+      const installment = moduleState.installments.find((item) => item.id === collectButton.dataset.payInstallment);
+      if (!installment || installmentStatus(installment) === "completed") {
+        return;
+      }
+      const amount = Math.min(Number(installment.monthlyAmount), installmentRemaining(installment));
+      const updated = {
+        ...installment,
+        paidAmount: Number(installment.paidAmount) + amount,
+        nextDueDate: addMonthsISO(installment.nextDueDate, 1),
+        payments: [...(installment.payments || []), { id: makeId("payment"), amount, date: new Date().toISOString() }]
+      };
+      const next = moduleState.installments.map((item) => item.id === installment.id ? updated : item);
+      if (saveCollection("xurma_installments", next)) {
+        renderInstallments();
+        if (!screens.customerDetails.hidden) {
+          renderCustomerDetails();
+        }
+        showToast(`${formatMoney(amount)} د.ع وەک قیست وەرگیرا.`);
+      }
+    });
+
+    function supplierName(supplierId) {
+      const supplier = moduleState.suppliers.find((item) => item.id === supplierId);
+      return supplier ? supplier.name : "بێ دابینکەر";
+    }
+
+    const purchaseFilterLabels = { all: "هەموو کات", today: "ئەمڕۆ", month: "ئەم مانگە" };
+
+    function updatePurchaseFilterLabel() {
+      const label = purchaseFilterLabels[moduleState.purchaseDateFilter];
+      byId("purchase-filter-caption").textContent = label;
+      byId("purchase-date-filter").setAttribute("aria-label", `پاڵاوتن بە ${label}`);
+      byId("purchase-date-filter").title = label;
+    }
+
+    function renderPurchaseTabs() {
+      document.querySelectorAll("[data-purchase-tab]").forEach((tab) => {
+        const active = tab.dataset.purchaseTab === moduleState.purchaseTab;
+        tab.classList.toggle("is-active", active);
+        tab.setAttribute("aria-selected", String(active));
+      });
+      const supplierMode = moduleState.purchaseTab === "suppliers";
+      const fab = byId("purchase-fab");
+      fab.setAttribute("aria-label", supplierMode ? "زیادکردنی دابینکەر" : "زیادکردنی کڕین");
+      fab.innerHTML = supplierMode
+        ? '<i class="ph-duotone ph-user-plus" aria-hidden="true"></i>'
+        : '<i class="ph-bold ph-plus" aria-hidden="true"></i>';
+      updatePurchaseFilterLabel();
+    }
+
+    function renderPurchases() {
+      renderPurchaseTabs();
+      const list = byId("purchase-list");
+      list.replaceChildren();
+      const query = byId("purchase-search").value.trim().toLocaleLowerCase();
+      if (moduleState.purchaseTab === "suppliers") {
+        const suppliers = moduleState.suppliers.filter((supplier) =>
+          `${supplier.name} ${supplier.phone} ${supplier.address}`.toLocaleLowerCase().includes(query)
+        );
+        if (suppliers.length === 0) {
+          list.append(emptyState("هیچ دابینکەرێک نەدۆزرایەوە"));
+          return;
+        }
+        suppliers.forEach((supplier) => {
+          const outstanding = moduleState.purchases
+            .filter((purchase) => purchase.supplierId === supplier.id)
+            .reduce((sum, purchase) => sum + Math.max(0, Number(purchase.total || 0) - Number(purchase.paidAmount || 0)), 0);
+          const card = node("article", "supplier-card");
+          const top = node("div", "purchase-card-top");
+          top.append(node("strong", "", supplier.name), node("span", "supplier-balance", `${formatMoney(outstanding)} د.ع`));
+          card.append(top);
+          card.append(node("p", "", `${supplier.phone}${supplier.address ? ` · ${supplier.address}` : ""}`));
+          card.append(node("p", "supplier-debt-line", `بڕی قەرز / حسابی ماوە: ${formatMoney(outstanding)} د.ع`));
+          if (supplier.notes) {
+            card.append(node("p", "purchase-note", supplier.notes));
+          }
+          list.append(card);
+        });
+        return;
+      }
+
+      const today = todayISO();
+      const purchases = moduleState.purchases.filter((purchase) => {
+        const searchText = `${purchase.number} ${purchase.itemName} ${supplierName(purchase.supplierId)}`.toLocaleLowerCase();
+        if (!searchText.includes(query)) {
+          return false;
+        }
+        if (moduleState.purchaseDateFilter === "today") {
+          return purchase.date === today;
+        }
+        if (moduleState.purchaseDateFilter === "month") {
+          return String(purchase.date).slice(0, 7) === today.slice(0, 7);
+        }
+        return true;
+      }).sort((left, right) => String(right.createdAt || right.date).localeCompare(String(left.createdAt || left.date)));
+      if (purchases.length === 0) {
+        list.append(emptyState());
+        return;
+      }
+      purchases.forEach((purchase) => {
+        const card = node("article", "purchase-card");
+        const top = node("div", "purchase-card-top");
+        top.append(node("strong", "", purchase.number), node("span", "", formatDate(purchase.date)));
+        card.append(top);
+        card.append(node("p", "purchase-supplier-name", supplierName(purchase.supplierId)));
+        card.append(node("h2", "purchase-item-title", purchase.itemName));
+        const detail = node("div", "purchase-card-detail");
+        detail.append(
+          node("span", "", `کۆی گشتی: ${formatMoney(purchase.total)} د.ع`),
+          node("span", "", `ژمارەی کاڵاکان: ${formatMoney(purchase.quantity)}`)
+        );
+        card.append(detail);
+        if (purchase.notes) {
+          card.append(node("p", "purchase-note", purchase.notes));
+        }
+        list.append(card);
+      });
+    }
+
+    byId("purchase-search").addEventListener("input", renderPurchases);
+    document.querySelectorAll("[data-purchase-tab]").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        moduleState.purchaseTab = tab.dataset.purchaseTab;
+        renderPurchases();
+      });
+    });
+    byId("purchase-date-filter").addEventListener("click", () => {
+      const filters = ["all", "today", "month"];
+      const currentIndex = filters.indexOf(moduleState.purchaseDateFilter);
+      moduleState.purchaseDateFilter = filters[(currentIndex + 1) % filters.length];
+      renderPurchases();
+    });
+    byId("purchase-print").addEventListener("click", () => window.print());
+    byId("purchase-fab").addEventListener("click", () => {
+      if (moduleState.purchaseTab === "suppliers") {
+        byId("supplier-form").reset();
+        openModal("sheet-add-supplier");
+        return;
+      }
+      const select = byId("purchase-supplier");
+      select.replaceChildren(node("option", "", "بێ دابینکەر"));
+      select.options[0].value = "";
+      moduleState.suppliers.forEach((supplier) => {
+        const option = node("option", "", supplier.name);
+        option.value = supplier.id;
+        select.append(option);
+      });
+      byId("purchase-form").reset();
+      byId("purchase-date").value = todayISO();
+      openModal("sheet-add-purchase");
+    });
+    byId("supplier-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const name = byId("supplier-name").value.trim();
+      const phone = byId("supplier-phone").value.trim();
+      if (!name || !phone) {
+        showToast("ناوی دابینکەر و ژمارەی مۆبایل پێویستن.");
+        return;
+      }
+      const normalizedPhone = phone.replace(/[^\d+]/g, "");
+      if (moduleState.suppliers.some((supplier) => supplier.phone.replace(/[^\d+]/g, "") === normalizedPhone)) {
+        showToast("ئەم ژمارەی مۆبایلە پێشتر بۆ دابینکەرێک تۆمار کراوە.");
+        return;
+      }
+      const supplier = {
+        id: makeId("supplier"),
+        name,
+        phone,
+        address: byId("supplier-address").value.trim(),
+        notes: byId("supplier-notes").value.trim(),
+        createdAt: new Date().toISOString()
+      };
+      if (saveCollection("xurma_suppliers", [...moduleState.suppliers, supplier])) {
+        closeModal(byId("sheet-add-supplier"));
+        renderPurchases();
+        showToast("دابینکەرەکە زیاد کرا.");
+      }
+    });
+    byId("purchase-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const supplierId = byId("purchase-supplier").value;
+      const itemName = byId("purchase-item").value.trim();
+      const quantity = numberFrom(byId("purchase-quantity").value);
+      const unitCost = numberFrom(byId("purchase-unit-cost").value);
+      const date = byId("purchase-date").value;
+      if ((supplierId && !moduleState.suppliers.some((supplier) => supplier.id === supplierId)) || !itemName || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitCost) || unitCost < 0 || !date) {
+        showToast("زانیارییەکانی کڕین بە دروستی پڕبکەرەوە.");
+        return;
+      }
+      const total = quantity * unitCost;
+      if (!Number.isFinite(total)) {
+        showToast("کۆی نرخی کڕین لە سنووری ژمێریاری زیاترە.");
+        return;
+      }
+      const purchase = {
+        id: makeId("purchase"),
+        number: `PUR-${String(moduleState.purchases.length + 1).padStart(4, "0")}`,
+        supplierId,
+        itemName,
+        quantity,
+        unitCost,
+        total,
+        paidAmount: 0,
+        date,
+        notes: byId("purchase-notes").value.trim(),
+        createdAt: new Date().toISOString()
+      };
+      const matchingProduct = moduleState.products.find((product) => product.name.toLocaleLowerCase() === itemName.toLocaleLowerCase());
+      const nextProducts = matchingProduct
+        ? moduleState.products.map((product) => product.id === matchingProduct.id ? { ...product, stock: Number(product.stock || 0) + quantity } : product)
+        : moduleState.products;
+      const values = { xurma_purchases: JSON.stringify([...moduleState.purchases, purchase]) };
+      if (matchingProduct) {
+        values.xurma_products = JSON.stringify(nextProducts);
+      }
+      if (persistValuesAtomically(values, "کڕینەکە پاشەکەوت نەکرا.")) {
+        moduleState.purchases = [...moduleState.purchases, purchase];
+        if (matchingProduct) {
+          moduleState.products = nextProducts;
+        }
+        closeModal(byId("sheet-add-purchase"));
+        renderPurchases();
+        showToast(matchingProduct ? "کڕینەکە تۆمار کرا و کۆگای کاڵاکە نوێکرایەوە." : "کڕینەکە تۆمار کرا.");
+      }
+    });
+
+    function renderSafe() {
+      byId("safe-balance").textContent = `${formatMoney(moduleState.safeBalance)} د.ع`;
+      const list = byId("safe-transaction-list");
+      list.replaceChildren();
+      const transactions = moduleState.safeTransactions.slice().sort((left, right) =>
+        String(right.createdAt || right.date).localeCompare(String(left.createdAt || left.date))
+      );
+      if (transactions.length === 0) {
+        list.append(emptyState("هیچ مامەڵەیەکی قاسە نییە"));
+        return;
+      }
+      transactions.forEach((transaction) => {
+        const deposit = transaction.type === "deposit";
+        const card = node("article", `safe-transaction-card ${deposit ? "is-deposit" : "is-withdraw"}`);
+        const icon = node("span", "safe-transaction-icon");
+        icon.innerHTML = deposit
+          ? '<i class="ph-bold ph-arrow-up-left" aria-hidden="true"></i>'
+          : '<i class="ph-bold ph-arrow-down-right" aria-hidden="true"></i>';
+        const content = node("div", "safe-transaction-content");
+        content.append(
+          node("strong", "", deposit ? "پارە دانان" : "پارە ڕاکێشان"),
+          node("span", "", `${formatDate(transaction.date)}${transaction.note ? ` · ${transaction.note}` : ""}`)
+        );
+        const amount = node("strong", "safe-transaction-amount", `${deposit ? "+" : "−"} ${formatMoney(transaction.amount)} د.ع`);
+        card.append(icon, content, amount);
+        list.append(card);
+      });
+    }
+
+    byId("safe-add-open").addEventListener("click", () => openModal("sheet-safe-choice"));
+    document.querySelectorAll("[data-safe-mode]").forEach((button) => {
+      button.addEventListener("click", () => {
+        moduleState.safeMode = button.dataset.safeMode;
+        byId("safe-transaction-form").reset();
+        byId("safe-date").value = todayISO();
+        const deposit = moduleState.safeMode === "deposit";
+        byId("safe-form-title").textContent = deposit ? "پارە دانان" : "پارە ڕاکێشان";
+        byId("safe-submit").textContent = deposit ? "پارە دانان" : "پارە ڕاکێشان";
+        closeModal(byId("sheet-safe-choice"));
+        openModal("sheet-safe-form");
+      });
+    });
+    byId("safe-transaction-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const amount = numberFrom(byId("safe-amount").value);
+      const date = byId("safe-date").value;
+      if (!Number.isInteger(amount) || amount <= 0 || !date) {
+        showToast("بڕ و بەرواری پارەدان بە دروستی پڕبکەرەوە.");
+        return;
+      }
+      if (moduleState.safeMode === "withdraw" && amount > moduleState.safeBalance) {
+        showToast("بڕی پارە ڕاکێشان لە کۆی پارەی قاسە زیاترە.");
+        return;
+      }
+      const deposit = moduleState.safeMode === "deposit";
+      const nextBalance = moduleState.safeBalance + (deposit ? amount : -amount);
+      const transaction = {
+        id: makeId("safe-transaction"),
+        type: moduleState.safeMode,
+        amount,
+        date,
+        note: byId("safe-note").value.trim(),
+        createdAt: new Date().toISOString()
+      };
+      const nextTransactions = [transaction, ...moduleState.safeTransactions];
+      if (persistValuesAtomically({
+        xurma_safe_balance: String(nextBalance),
+        xurma_safe_transactions: JSON.stringify(nextTransactions)
+      }, "مامەڵەی قاسە پاشەکەوت نەکرا.")) {
+        moduleState.safeBalance = nextBalance;
+        moduleState.safeTransactions = nextTransactions;
+        closeModal(byId("sheet-safe-form"));
+        renderSafe();
+        showToast(deposit ? "پارەکە بۆ قاسە زیاد کرا." : "پارەکە لە قاسە ڕاکێشرا.");
+      }
+    });
+
+  }
+
+  initModules();
   renderSlide();
   renderSurveyStep();
   applyTheme(currentTheme, false);
