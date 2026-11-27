@@ -149,9 +149,65 @@
   const surveyNext = document.querySelector("#survey-next");
   const drawer = document.querySelector("#side-drawer");
   const drawerBackdrop = document.querySelector("#drawer-backdrop");
+  const drawerModalBackdrop = document.querySelector("#drawer-modal-backdrop");
+  const drawerModalIcon = document.querySelector("#drawer-modal-icon");
+  const drawerModalTitle = document.querySelector("#drawer-modal-title");
+  const drawerModalCopy = document.querySelector("#drawer-modal-copy");
+  const developerBrand = document.querySelector("#developer-brand");
+  const accountSwitcher = document.querySelector("#account-switcher");
+  const accountDropdown = document.querySelector("#account-dropdown");
+  const themeToggleButtons = document.querySelectorAll("[data-theme-toggle]");
   const toastRegion = document.querySelector("#toast-region");
   const profitAmount = document.querySelector("#profit-amount");
   const visibilityToggle = document.querySelector("#visibility-toggle");
+  let currentTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  const drawerModalContent = {
+    pro: {
+      icon: "ph-crown",
+      title: "بەشداری پلانێک بکە",
+      copy: "بە XURMA PRO تایبەتمەندی زیاتر و ئامرازی پێشکەوتوو بۆ بەڕێوەبردنی فرۆشگاکەت بە دەست بهێنە."
+    },
+    backup: {
+      icon: "ph-cloud-arrow-up",
+      title: "پاراستنی داتاکان لە فەوتان",
+      copy: "ڕێنمایی و هەڵبژاردەکانی پاراستنی داتاکانت لەم بەشەدا بەردەست دەبن."
+    },
+    language: {
+      icon: "ph-globe",
+      title: "زمانی بەرنامە",
+      copy: "زمانی دڵخوازت لە خوارەوەی لیستی لاوەکی هەڵبژێرە."
+    },
+    settings: {
+      icon: "ph-gear-six",
+      title: "ڕێکخستنەکان",
+      copy: "ڕێکخستنەکانی هەژمار و ئەپ لەم بەشەدا بە زوویی بەردەست دەبن."
+    },
+    faq: {
+      icon: "ph-question",
+      title: "پرسیارە باوەکان",
+      copy: "وەڵامی پرسیارە باوەکانت لەسەر بەکارهێنانی XURMA SALE لێرە دەبینیت."
+    },
+    feedback: {
+      icon: "ph-warning",
+      title: "پێشنیار",
+      copy: "بەشی ناردنی پێشنیار و تێبینی بۆ باشترکردنی ئەپەکە بە زوویی ئامادە دەبێت."
+    },
+    terms: {
+      icon: "ph-file-text",
+      title: "مەرج و یاساکانی بەکارهێنان",
+      copy: "مەرج و یاساکانی بەکارهێنانی XURMA SALE لەم بەشەدا دەخوێنیتەوە."
+    },
+    about: {
+      icon: "ph-info",
+      title: "دەربارەی بەرنامە",
+      copy: "XURMA SALE سیستەمێکی زیرەکی فرۆشتن و بەڕێوەبردنی فرۆشگایە، دروستکراو بۆ ڕێکخستنی کارە ڕۆژانەکانت."
+    },
+    developers: {
+      icon: "ph-code",
+      title: "دەربارەی گەشەپێدەران",
+      copy: "XURMA DIGITAL دروستکەر و گەشەپێدەری ژینگەی XURMA SALE POS ـە؛ سیستەمێک بۆ بەڕێوەبردنی زیرەکی فرۆشگا."
+    }
+  };
 
   function icons() {
     if (window.lucide) {
@@ -296,6 +352,31 @@
     toastTimer = window.setTimeout(() => toast.remove(), 3000);
   }
 
+  function applyTheme(theme, persist = true) {
+    currentTheme = theme === "dark" ? "dark" : "light";
+    const isDark = currentTheme === "dark";
+    document.documentElement.dataset.theme = currentTheme;
+    document.querySelector('meta[name="theme-color"]').content = isDark ? "#0E0C0B" : "#F7F5F2";
+    themeToggleButtons.forEach((button) => {
+      button.setAttribute("aria-label", isDark ? "چالاککردنی دۆخی ڕووناکی" : "چالاککردنی دۆخی تاریک");
+      button.setAttribute("aria-pressed", String(isDark));
+      button.querySelector("[data-theme-icon]").className =
+        `ph-duotone ${isDark ? "ph-sun" : "ph-moon-stars"}`;
+    });
+
+    if (!persist) {
+      return;
+    }
+    try {
+      localStorage.setItem("xurma-theme", currentTheme);
+    } catch (error) {
+      if (!(error instanceof DOMException)) {
+        throw error;
+      }
+      showToast("ڕووکار گۆڕا، بەڵام ڕێکخستنەکە لەم جارەدا پاشەکەوت نەکرا.");
+    }
+  }
+
   function finishOnboarding() {
     try {
       localStorage.setItem(STORAGE_KEY, "true");
@@ -312,14 +393,17 @@
 
   function openDrawer() {
     drawerReturnFocus = document.activeElement;
+    accountDropdown.hidden = true;
+    accountSwitcher.setAttribute("aria-expanded", "false");
     drawerBackdrop.hidden = false;
     drawer.setAttribute("aria-hidden", "false");
     drawer.setAttribute("role", "dialog");
     drawer.setAttribute("aria-modal", "true");
+    document.querySelector("#drawer-open").setAttribute("aria-expanded", "true");
     requestAnimationFrame(() => {
       drawerBackdrop.classList.add("is-open");
       drawer.classList.add("is-open");
-      document.querySelector("#drawer-close").focus();
+      accountSwitcher.focus();
     });
   }
 
@@ -329,6 +413,7 @@
       drawerBackdrop.classList.remove("is-open");
       drawer.setAttribute("aria-hidden", "true");
       drawer.removeAttribute("aria-modal");
+      document.querySelector("#drawer-open").setAttribute("aria-expanded", "false");
       window.setTimeout(() => {
         drawerBackdrop.hidden = true;
       }, 280);
@@ -336,6 +421,28 @@
         drawerReturnFocus.focus();
       }
     }
+  }
+
+  function openDrawerModal(key) {
+    const content = drawerModalContent[key];
+    if (!content) {
+      return;
+    }
+    closeDrawer(false);
+    drawerModalTitle.textContent = content.title;
+    drawerModalCopy.textContent = content.copy;
+    drawerModalIcon.innerHTML = `<i class="ph-duotone ${content.icon}" aria-hidden="true"></i>`;
+    developerBrand.hidden = key !== "developers";
+    drawerModalBackdrop.hidden = false;
+    document.querySelector("#drawer-modal-close").focus();
+  }
+
+  function closeDrawerModal() {
+    if (drawerModalBackdrop.hidden) {
+      return;
+    }
+    drawerModalBackdrop.hidden = true;
+    document.querySelector("#drawer-open").focus();
   }
 
   screens.splash.addEventListener("click", enterAfterSplash);
@@ -396,13 +503,55 @@
       "aria-label",
       isMasked ? "شاردنەوەی زانیاری دارایی" : "پیشاندانی زانیاری دارایی"
     );
-    visibilityToggle.innerHTML = `<i data-lucide="${isMasked ? "eye" : "eye-off"}"></i>`;
-    icons();
+    visibilityToggle.innerHTML =
+      `<i class="ph-duotone ${isMasked ? "ph-eye" : "ph-eye-slash"}" aria-hidden="true"></i>`;
   });
 
+  themeToggleButtons.forEach((button) => {
+    button.addEventListener("click", () => applyTheme(currentTheme === "dark" ? "light" : "dark"));
+  });
   document.querySelector("#drawer-open").addEventListener("click", openDrawer);
-  document.querySelector("#drawer-close").addEventListener("click", () => closeDrawer());
   drawerBackdrop.addEventListener("click", () => closeDrawer());
+  accountSwitcher.addEventListener("click", () => {
+    const isExpanded = accountSwitcher.getAttribute("aria-expanded") === "true";
+    accountSwitcher.setAttribute("aria-expanded", String(!isExpanded));
+    accountDropdown.hidden = isExpanded;
+  });
+  document.querySelectorAll("[data-drawer-modal]").forEach((button) => {
+    button.addEventListener("click", () => openDrawerModal(button.dataset.drawerModal));
+  });
+  document.querySelectorAll("[data-drawer-language]").forEach((button) => {
+    button.addEventListener("click", () => {
+      document.querySelectorAll("[data-drawer-language]").forEach((option) => {
+        const isActive = option === button;
+        option.classList.toggle("is-active", isActive);
+        option.setAttribute("aria-pressed", String(isActive));
+      });
+      const languageNames = { en: "English", ckb: "Kurdish", ar: "Arabic" };
+      showToast(`زمان گۆڕدرا بۆ ${languageNames[button.dataset.drawerLanguage]}.`);
+    });
+  });
+  document.querySelector("[data-share]").addEventListener("click", async () => {
+    const message = "XURMA SALE — سیستەمی زیرەکی فرۆشتن و بەڕێوەبردنی فرۆشگا.";
+    closeDrawer(false);
+    if (!navigator.clipboard || !navigator.clipboard.writeText) {
+      showToast("XURMA SALE: سیستەمی زیرەکی فرۆشتن و بەڕێوەبردنی فرۆشگا.");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(message);
+      showToast("پەیامی XURMA SALE کۆپی کرا بۆ هاوبەشکردن.");
+    } catch (error) {
+      showToast("XURMA SALE — سیستەمی زیرەکی فرۆشتن و بەڕێوەبردنی فرۆشگا.");
+    }
+  });
+  document.querySelector("#drawer-modal-close").addEventListener("click", closeDrawerModal);
+  document.querySelector("#drawer-modal-done").addEventListener("click", closeDrawerModal);
+  drawerModalBackdrop.addEventListener("click", (event) => {
+    if (event.target === drawerModalBackdrop) {
+      closeDrawerModal();
+    }
+  });
   document.querySelector("#replay-intro").addEventListener("click", () => {
     closeDrawer(false);
     slideIndex = 0;
@@ -411,11 +560,35 @@
   });
 
   document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !drawerModalBackdrop.hidden) {
+      closeDrawerModal();
+      return;
+    }
+
     if (event.key === "Escape" && drawer.classList.contains("is-open")) {
+      if (!accountDropdown.hidden) {
+        accountDropdown.hidden = true;
+        accountSwitcher.setAttribute("aria-expanded", "false");
+        accountSwitcher.focus();
+        return;
+      }
       closeDrawer();
     }
 
-    if (event.key === "Tab" && drawer.classList.contains("is-open")) {
+    if (event.key === "Tab" && !drawerModalBackdrop.hidden) {
+      const modalFocusable = Array.from(
+        drawerModalBackdrop.querySelectorAll('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')
+      );
+      const first = modalFocusable[0];
+      const last = modalFocusable[modalFocusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    } else if (event.key === "Tab" && drawer.classList.contains("is-open")) {
       const focusable = Array.from(
         drawer.querySelectorAll('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')
       );
@@ -449,6 +622,7 @@
 
   renderSlide();
   renderSurveyStep();
+  applyTheme(currentTheme, false);
   icons();
   startSplash();
 })();
