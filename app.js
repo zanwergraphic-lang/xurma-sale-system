@@ -12,7 +12,17 @@
     installments: document.querySelector("#screen-installments"),
     categories: document.querySelector("#screen-categories"),
     purchases: document.querySelector("#screen-purchases"),
-    safe: document.querySelector("#screen-safe")
+    safe: document.querySelector("#screen-safe"),
+    lowStock: document.querySelector("#screen-low-stock"),
+    expiredItems: document.querySelector("#screen-expired-items"),
+    wastedItems: document.querySelector("#screen-wasted-items"),
+    deliveryCities: document.querySelector("#screen-delivery-cities"),
+    storeSettings: document.querySelector("#screen-store-settings"),
+    activities: document.querySelector("#screen-activities"),
+    tutorials: document.querySelector("#screen-tutorials"),
+    inventory: document.querySelector("#screen-inventory"),
+    pos: document.querySelector("#screen-pos"),
+    sales: document.querySelector("#screen-sales")
   };
 
   const slides = [
@@ -165,9 +175,12 @@
   const accountDropdown = document.querySelector("#account-dropdown");
   const themeToggleButtons = document.querySelectorAll("[data-theme-toggle]");
   const toastRegion = document.querySelector("#toast-region");
+  const appRoot = document.querySelector("#app");
+  const bottomNav = document.querySelector(".bottom-nav");
   const profitAmount = document.querySelector("#profit-amount");
   const visibilityToggle = document.querySelector("#visibility-toggle");
   let currentTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  appRoot.append(bottomNav, drawerBackdrop, drawer, drawerModalBackdrop);
   const drawerModalContent = {
     pro: {
       icon: "ph-crown",
@@ -227,6 +240,13 @@
       const isVisible = screenName === name;
       element.hidden = !isVisible;
       element.classList.toggle("is-visible", isVisible);
+    });
+    const showBottomNav = ["dashboard", "inventory", "sales"].includes(name);
+    bottomNav.hidden = !showBottomNav;
+    bottomNav.querySelectorAll("[data-bottom-screen]").forEach((tab) => {
+      const active = tab.dataset.bottomScreen === name;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-current", active ? "page" : "false");
     });
     icons();
   }
@@ -406,7 +426,7 @@
     drawer.setAttribute("aria-hidden", "false");
     drawer.setAttribute("role", "dialog");
     drawer.setAttribute("aria-modal", "true");
-    document.querySelector("#drawer-open").setAttribute("aria-expanded", "true");
+    document.querySelectorAll(".drawer-trigger").forEach((button) => button.setAttribute("aria-expanded", "true"));
     requestAnimationFrame(() => {
       drawerBackdrop.classList.add("is-open");
       drawer.classList.add("is-open");
@@ -420,7 +440,7 @@
       drawerBackdrop.classList.remove("is-open");
       drawer.setAttribute("aria-hidden", "true");
       drawer.removeAttribute("aria-modal");
-      document.querySelector("#drawer-open").setAttribute("aria-expanded", "false");
+      document.querySelectorAll(".drawer-trigger").forEach((button) => button.setAttribute("aria-expanded", "false"));
       window.setTimeout(() => {
         drawerBackdrop.hidden = true;
       }, 280);
@@ -517,7 +537,7 @@
   themeToggleButtons.forEach((button) => {
     button.addEventListener("click", () => applyTheme(currentTheme === "dark" ? "light" : "dark"));
   });
-  document.querySelector("#drawer-open").addEventListener("click", openDrawer);
+  document.querySelectorAll(".drawer-trigger").forEach((button) => button.addEventListener("click", openDrawer));
   drawerBackdrop.addEventListener("click", () => closeDrawer());
   accountSwitcher.addEventListener("click", () => {
     const isExpanded = accountSwitcher.getAttribute("aria-expanded") === "true";
@@ -525,7 +545,14 @@
     accountDropdown.hidden = isExpanded;
   });
   document.querySelectorAll("[data-drawer-modal]").forEach((button) => {
-    button.addEventListener("click", () => openDrawerModal(button.dataset.drawerModal));
+    button.addEventListener("click", () => {
+      if (button.dataset.drawerModal === "settings" && typeof window.openXurmaStoreSettings === "function") {
+        closeDrawer(false);
+        window.openXurmaStoreSettings();
+        return;
+      }
+      openDrawerModal(button.dataset.drawerModal);
+    });
   });
   document.querySelectorAll("[data-drawer-language]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -611,19 +638,24 @@
     }
   });
 
-  document.querySelectorAll("[data-toast]").forEach((button) => {
+  document.querySelectorAll("[data-toast]:not(.bottom-tab)").forEach((button) => {
     button.addEventListener("click", () => showToast(button.dataset.toast));
   });
 
-  document.querySelectorAll(".bottom-tab:not(.bottom-tab-center)").forEach((button) => {
+  document.querySelectorAll(".bottom-tab").forEach((button) => {
     button.addEventListener("click", () => {
-      if (button.classList.contains("is-active")) {
+      const destination = button.dataset.bottomScreen;
+      if (destination === "dashboard") {
+        showScreen("dashboard");
         return;
       }
-      document.querySelectorAll(".bottom-tab").forEach((tab) => {
-        tab.classList.toggle("is-active", tab === button);
-      });
-      showToast(button.dataset.toast);
+      if (destination && typeof window.openXurmaAppScreen === "function") {
+        window.openXurmaAppScreen(destination);
+        return;
+      }
+      if (button.dataset.toast) {
+        showToast(button.dataset.toast);
+      }
     });
   });
 
@@ -645,6 +677,23 @@
       invoices: [],
       purchases: [],
       suppliers: [],
+      waste: [],
+      deliveryCities: [],
+      activities: [],
+      storeSettings: {},
+      cart: [],
+      posCustomerId: null,
+      posReceiptInvoiceId: null,
+      posPriceMode: "retail",
+      posScanMode: "browse",
+      posCategory: "all",
+      posSortAscending: false,
+      posReturnScreen: "dashboard",
+      inventoryCategory: "all",
+      inventoryDateFilter: "all",
+      salesDateFilter: "all",
+      selectedSalesInvoiceId: null,
+      editingInventoryProductId: null,
       safeBalance: 0,
       safeTransactions: [],
       isPro: true,
@@ -661,7 +710,12 @@
       subcategoryCategoryId: null,
       purchaseTab: "purchases",
       purchaseDateFilter: "all",
-      safeMode: "deposit"
+      safeMode: "deposit",
+      lowStockSortAscending: false,
+      expiredSortAscending: false,
+      wasteSortAscending: false,
+      selectedWasteProductId: null,
+      editingCityId: null
     };
 
     const todayISO = () => {
@@ -698,6 +752,24 @@
       { id: "installment-2", customerId: "customer-2", itemTitle: "لەپتۆپی Lenovo", totalAmount: 900000, paidAmount: 300000, monthlyAmount: 100000, nextDueDate: addDaysISO(todayISO(), 8), createdAt: addDaysISO(todayISO(), -60), payments: [] },
       { id: "installment-3", customerId: "customer-3", itemTitle: "ساردکەرەوەی LG", totalAmount: 1250000, paidAmount: 250000, monthlyAmount: 100000, nextDueDate: todayISO(), createdAt: addDaysISO(todayISO(), -45), payments: [] }
     ];
+    const defaultStoreSettings = {
+      companyName: "XURMA SALE",
+      address: "سلێمانی",
+      phone1: "",
+      phone2: "",
+      companyBio: "",
+      logoDataUrl: "",
+      expiryAlertDays: 30,
+      lowStockThreshold: 5,
+      lowStockAlertDays: 5,
+      facebookUrl: "",
+      instagramUrl: "",
+      tiktokUrl: "",
+      websiteUrl: "",
+      showProductQuantities: false,
+      showRetailPrice: true,
+      taxRate: 0
+    };
     const defaults = {
       xurma_products: sampleProducts,
       xurma_categories: categoryDefaults,
@@ -706,6 +778,8 @@
       xurma_invoices: sampleInvoices,
       xurma_purchases: [],
       xurma_suppliers: [],
+      xurma_waste: [],
+      xurma_delivery_cities: [],
       xurma_safe_transactions: []
     };
 
@@ -797,7 +871,10 @@
     moduleState.invoices = loadCollection("xurma_invoices", defaults.xurma_invoices);
     moduleState.purchases = loadCollection("xurma_purchases", defaults.xurma_purchases);
     moduleState.suppliers = loadCollection("xurma_suppliers", defaults.xurma_suppliers);
+    moduleState.waste = loadCollection("xurma_waste", defaults.xurma_waste);
+    moduleState.deliveryCities = loadCollection("xurma_delivery_cities", defaults.xurma_delivery_cities);
     moduleState.safeTransactions = loadCollection("xurma_safe_transactions", defaults.xurma_safe_transactions);
+    moduleState.activities = loadCollection("xurma_activities", []);
     try {
       const storedBalance = localStorage.getItem("xurma_safe_balance");
       if (storedBalance === null) {
@@ -820,6 +897,42 @@
       }
     } catch (error) {
       storageFailure(error, "دۆخی XURMA PRO نەخوێندرایەوە.");
+    }
+    try {
+      const rawSettings = localStorage.getItem("xurma_store_settings");
+      const storedSettings = rawSettings === null ? {} : JSON.parse(rawSettings);
+      if (!storedSettings || typeof storedSettings !== "object" || Array.isArray(storedSettings)) {
+        throw new TypeError("xurma_store_settings must contain a JSON object.");
+      }
+      const lowStockValue = Number(storedSettings.lowStockThreshold ?? storedSettings.lowStockAlertDays ?? defaultStoreSettings.lowStockThreshold);
+      const expiryValue = Number(storedSettings.expiryAlertDays ?? defaultStoreSettings.expiryAlertDays);
+      const taxValue = Number(storedSettings.taxRate ?? defaultStoreSettings.taxRate);
+      moduleState.storeSettings = {
+        ...defaultStoreSettings,
+        ...storedSettings,
+        companyName: typeof storedSettings.companyName === "string" && storedSettings.companyName.trim() ? storedSettings.companyName.trim() : defaultStoreSettings.companyName,
+        address: typeof storedSettings.address === "string" ? storedSettings.address : defaultStoreSettings.address,
+        phone1: typeof storedSettings.phone1 === "string" ? storedSettings.phone1 : "",
+        phone2: typeof storedSettings.phone2 === "string" ? storedSettings.phone2 : "",
+        companyBio: typeof storedSettings.companyBio === "string" ? storedSettings.companyBio : "",
+        logoDataUrl: typeof storedSettings.logoDataUrl === "string" && storedSettings.logoDataUrl.startsWith("data:image/") ? storedSettings.logoDataUrl : "",
+        facebookUrl: typeof storedSettings.facebookUrl === "string" ? storedSettings.facebookUrl : "",
+        instagramUrl: typeof storedSettings.instagramUrl === "string" ? storedSettings.instagramUrl : "",
+        tiktokUrl: typeof storedSettings.tiktokUrl === "string" ? storedSettings.tiktokUrl : "",
+        websiteUrl: typeof storedSettings.websiteUrl === "string" ? storedSettings.websiteUrl : "",
+        expiryAlertDays: Number.isInteger(expiryValue) && expiryValue >= 0 ? expiryValue : defaultStoreSettings.expiryAlertDays,
+        lowStockThreshold: Number.isInteger(lowStockValue) && lowStockValue >= 0 ? lowStockValue : defaultStoreSettings.lowStockThreshold,
+        lowStockAlertDays: Number.isInteger(lowStockValue) && lowStockValue >= 0 ? lowStockValue : defaultStoreSettings.lowStockThreshold,
+        showProductQuantities: storedSettings.showProductQuantities === true,
+        showRetailPrice: storedSettings.showRetailPrice !== false,
+        taxRate: Number.isFinite(taxValue) && taxValue >= 0 && taxValue <= 100 ? taxValue : defaultStoreSettings.taxRate
+      };
+      if (rawSettings === null) {
+        localStorage.setItem("xurma_store_settings", JSON.stringify(moduleState.storeSettings));
+      }
+    } catch (error) {
+      storageFailure(error, "ڕێکخستنەکانی فرۆشگا نەتوانرا بخوێندرێنەوە؛ ڕێکخستنی بنەڕەت بەکاردەهێنرێت.");
+      moduleState.storeSettings = clone(defaultStoreSettings);
     }
 
     const byId = (id) => document.getElementById(id);
@@ -847,6 +960,20 @@
 
     function formatMoney(value) {
       return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(Math.round(Number(value) || 0));
+    }
+
+    function productStock(product) {
+      const value = product.stock !== undefined && product.stock !== null ? product.stock : product.qty;
+      const stock = Number(value);
+      return Number.isFinite(stock) ? stock : 0;
+    }
+
+    function productWithStock(product, stock) {
+      const updated = { ...product, stock };
+      if (Object.prototype.hasOwnProperty.call(product, "qty")) {
+        updated.qty = stock;
+      }
+      return updated;
     }
 
     function formatDate(value) {
@@ -887,7 +1014,9 @@
     }
 
     function openModuleScreen(name) {
-      if (name === "add-product") {
+      if (name === "dashboard") {
+        showScreen("dashboard");
+      } else if (name === "add-product") {
         renderCategories();
         showScreen("addProduct");
       } else if (name === "customers") {
@@ -905,8 +1034,1388 @@
       } else if (name === "safe") {
         renderSafe();
         showScreen("safe");
+      } else if (name === "low-stock") {
+        renderLowStock();
+        showScreen("lowStock");
+      } else if (name === "expired-items") {
+        renderExpiredItems();
+        showScreen("expiredItems");
+      } else if (name === "wasted-items") {
+        renderWastedItems();
+        showScreen("wastedItems");
+      } else if (name === "delivery-cities") {
+        renderDeliveryCities();
+        showScreen("deliveryCities");
+      } else if (name === "store-settings") {
+        renderStoreSettings();
+        showScreen("storeSettings");
+      } else if (name === "activities") {
+        renderActivities();
+        showScreen("activities");
+      } else if (name === "tutorials") {
+        renderTutorials();
+        showScreen("tutorials");
+      } else if (name === "inventory") {
+        renderInventory();
+        showScreen("inventory");
+      } else if (name === "pos") {
+        const current = Object.entries(screens).find(([key, screen]) => key !== "pos" && !screen.hidden);
+        moduleState.posReturnScreen = current && ["dashboard", "inventory", "sales"].includes(current[0]) ? current[0] : "dashboard";
+        renderPOS();
+        showScreen("pos");
+        if (moduleState.posScanMode === "hardware") {
+          byId("pos-hardware-input").focus();
+        }
+      } else if (name === "sales") {
+        renderSales();
+        showScreen("sales");
       }
     }
+    window.openXurmaAppScreen = openModuleScreen;
+
+    const inventoryDateModes = ["all", "today", "week", "month"];
+    const inventoryDateLabels = { all: "هەموو کات", today: "ئەمڕۆ", week: "ئەم هەفتەیە", month: "ئەم مانگە" };
+    const salesDateModes = ["all", "today", "week", "month"];
+    const salesDateLabels = { all: "هەموو کات", today: "ئەمڕۆ", week: "ئەم هەفتەیە", month: "ئەم مانگە" };
+
+    function rangeStartFor(mode) {
+      const today = todayISO();
+      if (mode === "today") {
+        return today;
+      }
+      if (mode === "week") {
+        const start = new Date(`${today}T12:00:00`);
+        start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+        return start.toISOString().slice(0, 10);
+      }
+      if (mode === "month") {
+        return `${today.slice(0, 7)}-01`;
+      }
+      return "";
+    }
+
+    function productCost(product) {
+      const value = Number(product.costPrice ?? product.cost ?? 0);
+      return Number.isFinite(value) && value >= 0 ? value : 0;
+    }
+
+    function productPrice(product) {
+      const value = Number(product.sellingPrice ?? product.price ?? 0);
+      return Number.isFinite(value) && value >= 0 ? value : 0;
+    }
+
+    function productCategory(product) {
+      return String(product.category || "بێ هاوپۆل");
+    }
+
+    function productMatchesCategory(product, categoryId) {
+      if (categoryId === "all") {
+        return true;
+      }
+      const category = moduleState.categories.find((entry) => entry.id === categoryId);
+      return product.categoryId === categoryId || Boolean(category && productCategory(product) === category.name);
+    }
+
+    function renderCategoryChips(containerId, selected, onSelect) {
+      const container = byId(containerId);
+      container.replaceChildren();
+      const categories = [{ id: "all", name: "هەموو هاوپۆلەکان" }, ...moduleState.categories];
+      categories.forEach((category) => {
+        const chip = node("button", `category-filter-chip${category.id === selected ? " is-active" : ""}`, category.name);
+        chip.type = "button";
+        chip.dataset.categoryId = category.id;
+        chip.setAttribute("aria-pressed", String(category.id === selected));
+        chip.addEventListener("click", () => onSelect(category.id));
+        container.append(chip);
+      });
+    }
+
+    function inventoryProducts() {
+      const query = byId("inventory-search").value.trim().toLocaleLowerCase();
+      const start = rangeStartFor(moduleState.inventoryDateFilter);
+      let products = moduleState.products.filter((product) => {
+        const categoryMatches = productMatchesCategory(product, moduleState.inventoryCategory);
+        const searchMatches = `${product.name} ${product.barcode || ""} ${productCategory(product)}`.toLocaleLowerCase().includes(query);
+        const created = String(product.createdAt || "").slice(0, 10);
+        return categoryMatches && searchMatches && (!start || created >= start);
+      });
+      products.sort((left, right) => new Intl.Collator("ckb").compare(left.name, right.name));
+      return products;
+    }
+
+    function renderInventory() {
+      byId("inventory-date-filter").querySelector("span").textContent = inventoryDateLabels[moduleState.inventoryDateFilter];
+      renderCategoryChips("inventory-category-chips", moduleState.inventoryCategory, (categoryId) => {
+        moduleState.inventoryCategory = categoryId;
+        renderInventory();
+      });
+      const products = inventoryProducts();
+      const quantity = products.reduce((sum, product) => sum + productStock(product), 0);
+      const cost = products.reduce((sum, product) => sum + productCost(product) * productStock(product), 0);
+      const sales = products.reduce((sum, product) => sum + productPrice(product) * productStock(product), 0);
+      byId("inventory-kpis").replaceChildren(
+        inventoryKpi("ژمارەی کاڵاکان", formatMoney(quantity), "ph-cube"),
+        inventoryKpi("تێچووی کاڵاکان", `${formatMoney(cost)} د.ع`, "ph-coins"),
+        inventoryKpi("فرۆشتنی کاڵاکان", `${formatMoney(sales)} د.ع`, "ph-chart-line-up")
+      );
+      const list = byId("inventory-products-list");
+      list.replaceChildren();
+      if (products.length === 0) {
+        list.append(emptyState());
+        populateInventoryLabelProducts();
+        return;
+      }
+      products.forEach((product) => {
+        const card = node("article", "inventory-product-card");
+        const image = node("span", "inventory-product-image");
+        if (typeof product.image === "string" && product.image.startsWith("data:image/")) {
+          const img = node("img");
+          img.src = product.image;
+          img.alt = "";
+          image.append(img);
+        } else {
+          image.innerHTML = '<i class="ph-duotone ph-package" aria-hidden="true"></i>';
+        }
+        const details = node("div", "inventory-product-details");
+        details.append(
+          node("strong", "", product.name),
+          node("span", "inventory-subtitle", `${product.barcode || "بێ بارکۆد"} · ${productCategory(product)}`)
+        );
+        const stock = productStock(product);
+        const lowThreshold = Number(moduleState.storeSettings.lowStockThreshold);
+        const cardTop = node("div", "inventory-product-top");
+        cardTop.append(image, details, node("span", `inventory-pill ${stock <= lowThreshold ? "is-danger" : "is-neutral"}`, `کۆگا: ${formatMoney(stock)}`));
+        const prices = node("div", "inventory-product-prices");
+        prices.append(
+          node("span", "", `تێچوو: ${formatMoney(productCost(product))} د.ع`),
+          node("span", "", `فرۆشتن: ${formatMoney(productPrice(product))} د.ع`)
+        );
+        const actions = node("div", "inventory-product-actions");
+        const edit = node("button", "inventory-icon-action");
+        edit.type = "button";
+        edit.dataset.inventoryEdit = product.id;
+        edit.setAttribute("aria-label", `دەستکاریکردنی ${product.name}`);
+        edit.innerHTML = '<i class="ph-duotone ph-pencil-simple" aria-hidden="true"></i>';
+        const remove = node("button", "inventory-icon-action is-danger");
+        remove.type = "button";
+        remove.dataset.inventoryDelete = product.id;
+        remove.setAttribute("aria-label", `سڕینەوەی ${product.name}`);
+        remove.innerHTML = '<i class="ph-duotone ph-trash" aria-hidden="true"></i>';
+        actions.append(edit, remove);
+        card.append(cardTop, prices, actions);
+        list.append(card);
+      });
+      populateInventoryLabelProducts();
+    }
+
+    function inventoryKpi(label, value, icon) {
+      const card = node("article", "inventory-kpi-card");
+      card.append(node("i", `ph-duotone ${icon}`), node("span", "", label), node("strong", "", value));
+      return card;
+    }
+
+    function populateInventoryLabelProducts() {
+      const select = byId("inventory-label-product");
+      const previous = select.value;
+      select.replaceChildren();
+      moduleState.products.forEach((product) => {
+        const option = node("option", "", `${product.name} · ${product.barcode || "بێ بارکۆد"}`);
+        option.value = product.id;
+        select.append(option);
+      });
+      if (moduleState.products.some((product) => product.id === previous)) {
+        select.value = previous;
+      }
+    }
+
+    function openInventoryEdit(productId) {
+      const product = moduleState.products.find((item) => item.id === productId);
+      if (!product) {
+        showToast("کاڵاکە نەدۆزرایەوە.");
+        return;
+      }
+      moduleState.editingInventoryProductId = product.id;
+      byId("inventory-edit-id").value = product.id;
+      byId("inventory-edit-name").value = product.name;
+      byId("inventory-edit-barcode").value = product.barcode || "";
+      byId("inventory-edit-stock").value = productStock(product);
+      byId("inventory-edit-cost").value = productCost(product);
+      byId("inventory-edit-price").value = productPrice(product);
+      openModal("sheet-inventory-edit");
+    }
+
+    byId("inventory-search").addEventListener("input", renderInventory);
+    byId("inventory-date-filter").addEventListener("click", () => {
+      const currentIndex = inventoryDateModes.indexOf(moduleState.inventoryDateFilter);
+      moduleState.inventoryDateFilter = inventoryDateModes[(currentIndex + 1) % inventoryDateModes.length];
+      renderInventory();
+    });
+    byId("inventory-print").addEventListener("click", printWithCompanyDetails);
+    byId("inventory-barcode-open").addEventListener("click", () => {
+      byId("inventory-barcode-form").reset();
+      openModal("sheet-inventory-barcode");
+    });
+    byId("inventory-barcode-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const barcode = normalizeDigits(byId("inventory-barcode-input").value.trim());
+      const product = moduleState.products.find((item) => normalizeDigits(String(item.barcode || "")) === barcode);
+      if (!product) {
+        showToast("هیچ کاڵایەک بەو بارکۆدە نەدۆزرایەوە.");
+        return;
+      }
+      moduleState.inventoryCategory = "all";
+      byId("inventory-search").value = barcode;
+      renderInventory();
+      closeModal(byId("sheet-inventory-barcode"));
+      byId("inventory-search").focus();
+    });
+    byId("inventory-labels-open").addEventListener("click", () => {
+      populateInventoryLabelProducts();
+      if (moduleState.products.length === 0) {
+        showToast("بۆ چاپکردنی لیبڵ، سەرەتا کاڵایەک زیاد بکە.");
+        return;
+      }
+      byId("inventory-label-form").reset();
+      byId("inventory-label-quantity").value = "1";
+      openModal("sheet-inventory-labels");
+    });
+    byId("inventory-label-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const product = moduleState.products.find((item) => item.id === byId("inventory-label-product").value);
+      const count = numberFrom(byId("inventory-label-quantity").value);
+      if (!product || !Number.isInteger(count) || count < 1 || count > 100) {
+        showToast("کاڵا و ژمارەی لیبڵەکان بە دروستی هەڵبژێرە.");
+        return;
+      }
+      const printArea = byId("inventory-label-print");
+      printArea.replaceChildren();
+      for (let index = 0; index < count; index += 1) {
+        const label = node("article", "barcode-label");
+        label.append(node("strong", "", product.name), node("span", "barcode-bars"), node("span", "barcode-value", product.barcode || ""), node("b", "", `${formatMoney(productPrice(product))} د.ع`));
+        printArea.append(label);
+      }
+      closeModal(byId("sheet-inventory-labels"));
+      printArea.hidden = false;
+      window.addEventListener("afterprint", () => { printArea.hidden = true; }, { once: true });
+      printWithCompanyDetails("inventory-label-print");
+    });
+    byId("inventory-products-list").addEventListener("click", (event) => {
+      const edit = event.target.closest("[data-inventory-edit]");
+      if (edit) {
+        openInventoryEdit(edit.dataset.inventoryEdit);
+        return;
+      }
+      const remove = event.target.closest("[data-inventory-delete]");
+      if (!remove) {
+        return;
+      }
+      const product = moduleState.products.find((item) => item.id === remove.dataset.inventoryDelete);
+      if (!product || !window.confirm(`کاڵای «${product.name}» بسڕدرێتەوە؟`)) {
+        return;
+      }
+      const nextProducts = moduleState.products.filter((item) => item.id !== product.id);
+      if (saveCollection("xurma_products", nextProducts)) {
+        moduleState.products = nextProducts;
+        renderInventory();
+        renderLowStock();
+        renderExpiredItems();
+        showToast("کاڵاکە سڕایەوە.");
+      }
+    });
+    byId("inventory-edit-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const product = moduleState.products.find((item) => item.id === moduleState.editingInventoryProductId);
+      const name = byId("inventory-edit-name").value.trim();
+      const barcode = normalizeDigits(byId("inventory-edit-barcode").value.trim());
+      const stock = numberFrom(byId("inventory-edit-stock").value);
+      const costPrice = numberFrom(byId("inventory-edit-cost").value);
+      const sellingPrice = numberFrom(byId("inventory-edit-price").value);
+      if (!product || !name || !barcode || !Number.isInteger(stock) || stock < 0 || !Number.isFinite(costPrice) || costPrice < 0 || !Number.isFinite(sellingPrice) || sellingPrice < 0) {
+        showToast("زانیارییەکانی کاڵا بە دروستی پڕبکەرەوە.");
+        return;
+      }
+      if (moduleState.products.some((item) => item.id !== product.id && item.barcode === barcode)) {
+        showToast("ئەم بارکۆدە بۆ کاڵایەکی تر بەکارهاتووە.");
+        return;
+      }
+      const updated = productWithStock({ ...product, name, barcode, costPrice, sellingPrice }, stock);
+      const nextProducts = moduleState.products.map((item) => item.id === product.id ? updated : item);
+      if (saveCollection("xurma_products", nextProducts)) {
+        moduleState.products = nextProducts;
+        moduleState.editingInventoryProductId = null;
+        closeModal(byId("sheet-inventory-edit"));
+        renderInventory();
+        renderLowStock();
+        renderExpiredItems();
+        showToast("زانیارییەکانی کاڵا نوێکرانەوە.");
+      }
+    });
+    byId("inventory-edit-delete").addEventListener("click", () => {
+      const product = moduleState.products.find((item) => item.id === moduleState.editingInventoryProductId);
+      if (!product || !window.confirm(`کاڵای «${product.name}» بسڕدرێتەوە؟`)) {
+        return;
+      }
+      const nextProducts = moduleState.products.filter((item) => item.id !== product.id);
+      if (saveCollection("xurma_products", nextProducts)) {
+        moduleState.products = nextProducts;
+        closeModal(byId("sheet-inventory-edit"));
+        renderInventory();
+        renderLowStock();
+        renderExpiredItems();
+        showToast("کاڵاکە سڕایەوە.");
+      }
+    });
+
+    function currentPosCustomer() {
+      return moduleState.customers.find((customer) => customer.id === moduleState.posCustomerId) || null;
+    }
+
+    function cartSubtotal() {
+      return moduleState.cart.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+    }
+
+    function posProducts() {
+      const query = byId("pos-product-search").value.trim().toLocaleLowerCase();
+      let products = moduleState.products.filter((product) =>
+        productStock(product) > 0 &&
+        productMatchesCategory(product, moduleState.posCategory) &&
+        `${product.name} ${product.barcode || ""} ${productCategory(product)}`.toLocaleLowerCase().includes(query)
+      );
+      if (moduleState.posSortAscending) {
+        products = products.slice().sort((left, right) => new Intl.Collator("ckb").compare(left.name, right.name));
+      }
+      return products;
+    }
+
+    function addProductToCart(product, quantity = 1) {
+      if (!product || !Number.isInteger(quantity) || quantity <= 0) {
+        showToast("کاڵا یان بڕی داواکراو دروست نییە.");
+        return false;
+      }
+      const existing = moduleState.cart.find((item) => item.productId === product.id);
+      const nextQuantity = (existing ? existing.quantity : 0) + quantity;
+      if (nextQuantity > productStock(product)) {
+        showToast(`کۆگای ${product.name} تەنها ${formatMoney(productStock(product))} دانەی ماوە.`);
+        return false;
+      }
+      const unitPrice = moduleState.posPriceMode === "wholesale"
+        ? Number(product.wholesalePrice || productPrice(product))
+        : productPrice(product);
+      if (existing) {
+        existing.quantity = nextQuantity;
+      } else {
+        moduleState.cart.push({
+          id: makeId("cart-item"),
+          productId: product.id,
+          name: product.name,
+          barcode: String(product.barcode || ""),
+          category: productCategory(product),
+          quantity,
+          unitPrice,
+          costPrice: productCost(product),
+          isCustom: false
+        });
+      }
+      renderPOS();
+      showToast(`${product.name} بۆ سەبەتە زیاد کرا.`);
+      return true;
+    }
+
+    function addCustomItem(name, price, quantity) {
+      if (!name || !Number.isFinite(price) || price <= 0 || !Number.isInteger(quantity) || quantity <= 0) {
+        showToast("ناو، نرخ و دانەی کاڵا بە دروستی بنووسە.");
+        return false;
+      }
+      moduleState.cart.push({
+        id: makeId("custom-item"),
+        productId: null,
+        name,
+        barcode: "",
+        category: "کاڵای دەستی",
+        quantity,
+        unitPrice: price,
+        costPrice: 0,
+        isCustom: true
+      });
+      renderPOS();
+      return true;
+    }
+
+    function updatePosCustomerCard() {
+      const customer = currentPosCustomer();
+      byId("pos-selected-customer").textContent = customer ? customer.name : "گەڕان بۆ کڕیارەکان";
+      byId("pos-clear-customer").hidden = !customer;
+    }
+
+    function renderPosCustomerList() {
+      const list = byId("pos-customer-list");
+      list.replaceChildren();
+      const query = byId("pos-customer-search").value.trim().toLocaleLowerCase();
+      const customers = moduleState.customers.filter((customer) =>
+        `${customer.name} ${customer.phone || ""}`.toLocaleLowerCase().includes(query)
+      );
+      if (customers.length === 0) {
+        list.append(emptyState());
+        return;
+      }
+      customers.forEach((customer) => {
+        const row = node("button", `pos-customer-option${customer.id === moduleState.posCustomerId ? " is-selected" : ""}`);
+        row.type = "button";
+        row.dataset.posCustomerId = customer.id;
+        const avatar = node("span", "pos-customer-avatar");
+        avatar.innerHTML = '<i class="ph-duotone ph-user" aria-hidden="true"></i>';
+        const copy = node("span", "pos-customer-option-copy");
+        copy.append(node("strong", "", customer.name), node("small", "", customer.phone || "ژمارەی مۆبایل نییە"));
+        const debt = node("span", "pos-customer-debt", `${formatMoney(customerDebt(customer))} د.ع`);
+        row.append(avatar, copy, debt);
+        list.append(row);
+      });
+    }
+
+    function renderPOS() {
+      byId("pos-title").textContent = moduleState.posPriceMode === "wholesale" ? "فرۆشی کۆمەڵ" : "فرۆشی تاک";
+      byId("pos-hardware-strip").hidden = moduleState.posScanMode !== "hardware";
+      byId("pos-camera-preview").hidden = moduleState.posScanMode !== "camera";
+      const scanIcon = moduleState.posScanMode === "camera" ? "ph-camera" : moduleState.posScanMode === "hardware" ? "ph-barcode" : "ph-qr-code";
+      byId("pos-scan-mode").innerHTML = `<i class="ph-duotone ${scanIcon}" aria-hidden="true"></i>`;
+      renderCategoryChips("pos-category-chips", moduleState.posCategory, (categoryId) => {
+        moduleState.posCategory = categoryId;
+        renderPOS();
+      });
+      const grid = byId("pos-product-grid");
+      grid.replaceChildren();
+      const products = posProducts();
+      if (products.length === 0) {
+        grid.append(emptyState("هیچ کاڵایەک نەدۆزرایەوە"));
+      } else {
+        products.forEach((product) => {
+          const card = node("button", "pos-product-card");
+          card.type = "button";
+          card.dataset.posProduct = product.id;
+          const thumb = node("span", "pos-product-thumb");
+          thumb.innerHTML = '<i class="ph-duotone ph-package" aria-hidden="true"></i>';
+          const name = node("strong", "", product.name);
+          const stock = node("small", "", `کۆگا: ${formatMoney(productStock(product))}`);
+          const price = node("b", "", `${formatMoney(moduleState.posPriceMode === "wholesale" ? Number(product.wholesalePrice || productPrice(product)) : productPrice(product))} د.ع`);
+          card.append(thumb, name, stock, price);
+          grid.append(card);
+        });
+      }
+      updatePosCustomerCard();
+      renderPosCartBar();
+      renderPosCustomerList();
+      renderCheckout();
+    }
+
+    function renderPosCartBar() {
+      const count = moduleState.cart.reduce((sum, item) => sum + item.quantity, 0);
+      byId("pos-cart-count-label").textContent = `${formatMoney(count)} کاڵاکان ⌄`;
+      byId("pos-cart-total-label").textContent = `${formatMoney(cartSubtotal())} د.ع`;
+    }
+
+    function renderCheckout() {
+      const lines = byId("pos-checkout-lines");
+      lines.replaceChildren();
+      if (moduleState.cart.length === 0) {
+        lines.append(emptyState("سەبەتەکە بەتاڵە"));
+      }
+      moduleState.cart.forEach((item) => {
+        const row = node("article", "pos-checkout-line");
+        const details = node("div", "pos-checkout-line-copy");
+        details.append(node("strong", "", item.name), node("small", "", `${formatMoney(item.unitPrice)} × ${formatMoney(item.quantity)} د.ع`));
+        const actions = node("div", "pos-quantity-actions");
+        const minus = node("button", "pos-quantity-button", "−");
+        minus.type = "button";
+        minus.dataset.cartMinus = item.id;
+        minus.setAttribute("aria-label", "کەمکردنەوەی دانە");
+        const quantity = node("b", "", formatMoney(item.quantity));
+        const plus = node("button", "pos-quantity-button", "+");
+        plus.type = "button";
+        plus.dataset.cartPlus = item.id;
+        plus.setAttribute("aria-label", "زیادکردنی دانە");
+        const remove = node("button", "pos-remove-item");
+        remove.type = "button";
+        remove.dataset.cartRemove = item.id;
+        remove.setAttribute("aria-label", "لابردنی کاڵا");
+        remove.innerHTML = '<i class="ph-duotone ph-trash" aria-hidden="true"></i>';
+        actions.append(minus, quantity, plus, remove);
+        row.append(details, actions);
+        lines.append(row);
+      });
+      const subtotal = cartSubtotal();
+      const discount = Math.min(Math.max(0, numberFrom(byId("pos-discount").value) || 0), subtotal);
+      const taxable = window.xurmaCalculateTax(Math.max(0, subtotal - discount));
+      const totals = byId("pos-checkout-totals");
+      totals.replaceChildren(
+        totalRow("کۆی کاڵاکان", subtotal),
+        totalRow("داشکاندن", -discount),
+        totalRow(`باج (${taxable.taxRate}%)`, taxable.taxAmount),
+        totalRow("کۆی گشتی", taxable.total, true)
+      );
+      const credit = byId("pos-payment-toggle").querySelector('[data-pos-payment="credit"]');
+      const creditSelected = credit.classList.contains("is-active");
+      byId("pos-credit-hint").hidden = !(creditSelected && !currentPosCustomer());
+      byId("pos-complete-sale").disabled = moduleState.cart.length === 0 || (creditSelected && !currentPosCustomer());
+      renderPosCartBar();
+    }
+
+    function totalRow(label, amount, isGrand = false) {
+      const row = node("div", `pos-total-row${isGrand ? " is-grand" : ""}`);
+      row.append(node("span", "", label), node("strong", "", `${amount < 0 ? "−" : ""}${formatMoney(Math.abs(amount))} د.ع`));
+      return row;
+    }
+
+    function openPosCheckout() {
+      renderCheckout();
+      openModal("sheet-pos-checkout");
+    }
+
+    function receiptMarkup(invoice) {
+      const settings = moduleState.storeSettings;
+      const items = (invoice.items || []).map((item) =>
+        `<tr><td>${escapeHtml(item.name)}</td><td>${formatMoney(item.quantity)}</td><td>${formatMoney(item.unitPrice || item.price || 0)}</td><td>${formatMoney(Number(item.quantity) * Number(item.unitPrice || item.price || 0))}</td></tr>`
+      ).join("");
+      const payment = invoice.paymentMethod === "credit" ? "قەرز" : "نەقد";
+      return `<article class="receipt-document" dir="rtl"><header>${settings.logoDataUrl ? `<img src="${escapeHtml(settings.logoDataUrl)}" alt="">` : ""}<h1>${escapeHtml(settings.companyName || "XURMA SALE")}</h1><p>${escapeHtml(settings.address || "")}</p><p>${escapeHtml([settings.phone1, settings.phone2].filter(Boolean).join(" · "))}</p></header><h2>پسووڵەی فرۆشتن</h2><p>ژمارە: ${escapeHtml(invoice.invoiceNumber || invoice.number || "")}</p><p>کڕیار: ${escapeHtml(invoice.customerName || "کڕیاری نەناسراو")}</p><p>بەروار: ${escapeHtml(invoice.date || "")}</p><table><thead><tr><th>کاڵا</th><th>دانە</th><th>نرخ</th><th>کۆی نرخ</th></tr></thead><tbody>${items}</tbody></table><p>کۆی کاڵاکان: ${formatMoney(invoice.subtotal || invoice.total)} د.ع</p><p>داشکاندن: ${formatMoney(invoice.discount || 0)} د.ع</p><p>باج: ${formatMoney(invoice.taxAmount || 0)} د.ع</p><strong class="receipt-total">کۆی گشتی: ${formatMoney(invoice.total)} د.ع</strong><p>پارەدان: ${payment}</p><footer>${escapeHtml(settings.companyBio || "")}</footer></article>`;
+    }
+
+    function escapeHtml(value) {
+      return String(value === null || value === undefined ? "" : value).replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[character]);
+    }
+
+    function shareInvoice(invoice) {
+      const text = `${moduleState.storeSettings.companyName || "XURMA SALE"}\n${invoice.invoiceNumber || invoice.number || ""}\n${invoice.items.map((item) => `${item.name} × ${item.quantity}`).join("\n")}\nکۆی گشتی: ${formatMoney(invoice.total)} د.ع`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    }
+
+    function showReceipt(invoice) {
+      moduleState.posReceiptInvoiceId = invoice.id;
+      byId("pos-receipt-summary").innerHTML = receiptMarkup(invoice);
+      openModal("sheet-pos-receipt");
+    }
+
+    function completeSale() {
+      const paymentMethod = byId("pos-payment-toggle").querySelector('[data-pos-payment].is-active')?.dataset.posPayment || "cash";
+      const customer = currentPosCustomer();
+      const subtotal = cartSubtotal();
+      const discount = numberFrom(byId("pos-discount").value);
+      if (moduleState.cart.length === 0 || !Number.isFinite(discount) || discount < 0 || discount > subtotal) {
+        showToast("سەبەتە و بڕی داشکاندن پشکنە.");
+        return;
+      }
+      if (paymentMethod === "credit" && !customer) {
+        showToast("بۆ فرۆشتنی قەرز، کڕیارێک هەڵبژێرە.");
+        return;
+      }
+      for (const item of moduleState.cart) {
+        if (!item.isCustom) {
+          const product = moduleState.products.find((entry) => entry.id === item.productId);
+          if (!product || item.quantity > productStock(product)) {
+            showToast(`کۆگای ${item.name} گۆڕاوە؛ جارێکی تر پشکنینی سەبەتە بکە.`);
+            renderPOS();
+            return;
+          }
+        }
+      }
+      const tax = window.xurmaCalculateTax(subtotal - discount);
+      const cost = moduleState.cart.reduce((sum, item) => sum + item.costPrice * item.quantity, 0);
+      const now = new Date();
+      const invoiceNumber = `XS-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}-${String(Date.now()).slice(-6)}`;
+      const invoice = {
+        id: makeId("invoice"),
+        invoiceNumber,
+        number: invoiceNumber,
+        customerId: customer ? customer.id : null,
+        customerName: customer ? customer.name : "کڕیاری نەناسراو",
+        items: moduleState.cart.map((item) => ({
+          productId: item.productId,
+          name: item.name,
+          barcode: item.barcode,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          costPrice: item.costPrice,
+          isCustom: item.isCustom
+        })),
+        subtotal,
+        discount,
+        taxAmount: tax.taxAmount,
+        total: tax.total,
+        profit: subtotal - discount - cost,
+        paymentMethod,
+        date: todayISO(),
+        timestamp: now.toISOString(),
+        paid: paymentMethod === "cash" ? tax.total : 0
+      };
+      const nextProducts = moduleState.products.map((product) => {
+        const sold = moduleState.cart.find((item) => item.productId === product.id);
+        return sold ? productWithStock(product, productStock(product) - sold.quantity) : product;
+      });
+      const nextInvoices = [invoice, ...moduleState.invoices];
+      const nextValues = {
+        xurma_products: JSON.stringify(nextProducts),
+        xurma_invoices: JSON.stringify(nextInvoices)
+      };
+      let nextCustomers = moduleState.customers;
+      if (customer) {
+        nextCustomers = moduleState.customers.map((entry) => {
+          if (entry.id !== customer.id) {
+            return entry;
+          }
+          const previousSales = Number(entry.totalSales || 0);
+          const previousProfit = Number(entry.profit || 0);
+          const updated = {
+            ...entry,
+            soldCount: Number(entry.soldCount || 0) + invoice.items.reduce((sum, item) => sum + item.quantity, 0),
+            totalSales: previousSales + invoice.total,
+            profit: previousProfit + invoice.profit
+          };
+          if (paymentMethod === "credit") {
+            const installmentsDebt = moduleState.installments
+              .filter((installment) => installment.customerId === entry.id)
+              .reduce((sum, installment) => sum + Math.max(0, Number(installment.totalAmount) - Number(installment.paidAmount)), 0);
+            const baseDebt = Object.prototype.hasOwnProperty.call(entry, "debt")
+              ? Math.max(0, Number(entry.debt) || 0)
+              : Math.max(0, customerDebt(entry) - Number(entry.balanceAdjustment || 0) - installmentsDebt);
+            updated.debt = baseDebt + invoice.total;
+          }
+          return updated;
+        });
+        nextValues.xurma_customers = JSON.stringify(nextCustomers);
+      }
+      let nextBalance = moduleState.safeBalance;
+      let nextTransactions = moduleState.safeTransactions;
+      if (paymentMethod === "cash") {
+        nextBalance += invoice.total;
+        nextTransactions = [{
+          id: makeId("safe-transaction"),
+          type: "deposit",
+          amount: invoice.total,
+          note: `فرۆشتن ${invoiceNumber}`,
+          date: invoice.date,
+          timestamp: invoice.timestamp,
+          invoiceId: invoice.id
+        }, ...moduleState.safeTransactions];
+        nextValues.xurma_safe_balance = String(nextBalance);
+        nextValues.xurma_safe_transactions = JSON.stringify(nextTransactions);
+      }
+      if (!persistValuesAtomically(nextValues, "فرۆشتنەکە پاشەکەوت نەکرا؛ هیچ گۆڕانکارییەک لە کۆگا و حسابدا نەکرا.")) {
+        return;
+      }
+      moduleState.products = nextProducts;
+      moduleState.invoices = nextInvoices;
+      moduleState.customers = nextCustomers;
+      moduleState.safeBalance = nextBalance;
+      moduleState.safeTransactions = nextTransactions;
+      moduleState.cart = [];
+      byId("pos-discount").value = "0";
+      byId("pos-payment-toggle").querySelectorAll("[data-pos-payment]").forEach((button) => {
+        button.classList.toggle("is-active", button.dataset.posPayment === "cash");
+      });
+      renderPOS();
+      renderSales();
+      renderInventory();
+      renderLowStock();
+      renderExpiredItems();
+      if (window.logXurmaActivity) {
+        window.logXurmaActivity("فرۆشتنی نوێ", `${invoiceNumber} · ${formatMoney(invoice.total)} د.ع · ${invoice.paymentMethod === "cash" ? "نەقد" : "قەرز"}`, "sale");
+      }
+      closeModal(byId("sheet-pos-checkout"));
+      showReceipt(invoice);
+      showToast("فرۆشتن بە سەرکەوتوویی تۆمار کرا.");
+    }
+
+    function printInvoice(invoice, targetId) {
+      const target = byId(targetId);
+      target.innerHTML = receiptMarkup(invoice);
+      window.addEventListener("afterprint", () => { target.replaceChildren(); }, { once: true });
+      printWithCompanyDetails(targetId, false);
+    }
+
+    byId("pos-back").addEventListener("click", () => openModuleScreen(moduleState.posReturnScreen));
+    byId("pos-price-mode").addEventListener("click", () => {
+      moduleState.posPriceMode = moduleState.posPriceMode === "retail" ? "wholesale" : "retail";
+      renderPOS();
+    });
+    byId("pos-whatsapp").addEventListener("click", () => {
+      if (moduleState.cart.length === 0) {
+        showToast("سەبەتەکە بەتاڵە.");
+        return;
+      }
+      const message = `${moduleState.storeSettings.companyName || "XURMA SALE"}\n${moduleState.cart.map((item) => `${item.name} × ${item.quantity} = ${formatMoney(item.unitPrice * item.quantity)} د.ع`).join("\n")}\nکۆی گشتی: ${formatMoney(cartSubtotal())} د.ع`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank", "noopener");
+    });
+    byId("pos-scan-mode").addEventListener("click", () => {
+      const modes = ["browse", "camera", "hardware"];
+      moduleState.posScanMode = modes[(modes.indexOf(moduleState.posScanMode) + 1) % modes.length];
+      renderPOS();
+      if (moduleState.posScanMode === "hardware") {
+        byId("pos-hardware-input").focus();
+      }
+    });
+    byId("pos-close-scan").addEventListener("click", () => {
+      moduleState.posScanMode = "browse";
+      renderPOS();
+    });
+    byId("pos-hardware-input").addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") {
+        return;
+      }
+      event.preventDefault();
+      const barcode = normalizeDigits(event.currentTarget.value.trim());
+      const product = moduleState.products.find((item) => normalizeDigits(String(item.barcode || "")) === barcode);
+      if (!product) {
+        showToast("کاڵایەک بەو بارکۆدە نەدۆزرایەوە.");
+      } else {
+        addProductToCart(product);
+        event.currentTarget.value = "";
+      }
+    });
+    byId("pos-simulate-scan").addEventListener("click", () => {
+      const product = posProducts()[0];
+      if (!product) {
+        showToast("کاڵایەکی بەردەست بۆ سکانکردن نییە.");
+        return;
+      }
+      addProductToCart(product);
+    });
+    byId("pos-product-search").addEventListener("input", renderPOS);
+    byId("pos-sort").addEventListener("click", (event) => {
+      moduleState.posSortAscending = !moduleState.posSortAscending;
+      event.currentTarget.setAttribute("aria-pressed", String(moduleState.posSortAscending));
+      renderPOS();
+    });
+    byId("pos-product-grid").addEventListener("click", (event) => {
+      const card = event.target.closest("[data-pos-product]");
+      if (card) {
+        addProductToCart(moduleState.products.find((product) => product.id === card.dataset.posProduct));
+      }
+    });
+    byId("pos-customer-open").addEventListener("click", (event) => {
+      if (event.target.closest("#pos-clear-customer")) {
+        return;
+      }
+      renderPosCustomerList();
+      openModal("sheet-pos-customer");
+    });
+    byId("pos-customer-open").addEventListener("keydown", (event) => {
+      if ((event.key === "Enter" || event.key === " ") && event.target.id !== "pos-clear-customer") {
+        event.preventDefault();
+        renderPosCustomerList();
+        openModal("sheet-pos-customer");
+      }
+    });
+    byId("pos-clear-customer").addEventListener("click", () => {
+      moduleState.posCustomerId = null;
+      renderPOS();
+    });
+    byId("pos-customer-search").addEventListener("input", renderPosCustomerList);
+    byId("pos-customer-list").addEventListener("click", (event) => {
+      const option = event.target.closest("[data-pos-customer-id]");
+      if (!option) {
+        return;
+      }
+      moduleState.posCustomerId = option.dataset.posCustomerId;
+      closeModal(byId("sheet-pos-customer"));
+      renderPOS();
+    });
+    byId("pos-new-customer-open").addEventListener("click", () => {
+      byId("pos-new-customer-form").reset();
+      openModal("sheet-pos-new-customer");
+    });
+    byId("pos-new-customer-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const name = byId("pos-new-customer-name").value.trim();
+      const phone = byId("pos-new-customer-phone").value.trim();
+      if (!name || !phone) {
+        showToast("ناو و ژمارەی مۆبایلی کڕیار پێویستن.");
+        return;
+      }
+      const customer = {
+        id: makeId("customer"),
+        code: moduleState.customers.reduce((max, entry) => Math.max(max, Number(entry.code) || 0), 0) + 1,
+        name,
+        phone,
+        address: byId("pos-new-customer-address").value.trim(),
+        email: byId("pos-new-customer-email").value.trim(),
+        notes: byId("pos-new-customer-notes").value.trim(),
+        openingDebt: 0,
+        balanceAdjustment: 0,
+        createdAt: new Date().toISOString()
+      };
+      const nextCustomers = [customer, ...moduleState.customers];
+      if (saveCollection("xurma_customers", nextCustomers)) {
+        moduleState.customers = nextCustomers;
+        moduleState.posCustomerId = customer.id;
+        closeModal(byId("sheet-pos-new-customer"));
+        closeModal(byId("sheet-pos-customer"));
+        renderPOS();
+        if (window.logXurmaActivity) {
+          window.logXurmaActivity("کڕیاری نوێ زیاد کرا", name, "customer");
+        }
+        showToast("کڕیارەکە زیاد کرا.");
+      }
+    });
+    byId("pos-custom-item-open").addEventListener("click", () => {
+      byId("pos-custom-item-form").reset();
+      byId("pos-custom-quantity").value = "1";
+      openModal("sheet-pos-custom-item");
+    });
+    byId("pos-custom-item-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (addCustomItem(byId("pos-custom-name").value.trim(), numberFrom(byId("pos-custom-price").value), numberFrom(byId("pos-custom-quantity").value))) {
+        closeModal(byId("sheet-pos-custom-item"));
+        showToast("کاڵای خێرا بۆ سەبەتە زیاد کرا.");
+      }
+    });
+    byId("pos-cart-open").addEventListener("click", openPosCheckout);
+    byId("pos-checkout-open").addEventListener("click", openPosCheckout);
+    byId("pos-checkout-lines").addEventListener("click", (event) => {
+      const minus = event.target.closest("[data-cart-minus]");
+      const plus = event.target.closest("[data-cart-plus]");
+      const remove = event.target.closest("[data-cart-remove]");
+      const itemId = minus?.dataset.cartMinus || plus?.dataset.cartPlus || remove?.dataset.cartRemove;
+      if (!itemId) {
+        return;
+      }
+      const item = moduleState.cart.find((entry) => entry.id === itemId);
+      if (!item) {
+        return;
+      }
+      if (remove) {
+        moduleState.cart = moduleState.cart.filter((entry) => entry.id !== itemId);
+      } else if (minus) {
+        item.quantity -= 1;
+        if (item.quantity <= 0) {
+          moduleState.cart = moduleState.cart.filter((entry) => entry.id !== itemId);
+        }
+      } else if (plus) {
+        if (item.isCustom) {
+          item.quantity += 1;
+        } else {
+          const product = moduleState.products.find((entry) => entry.id === item.productId);
+          if (product && item.quantity < productStock(product)) {
+            item.quantity += 1;
+          } else {
+            showToast("کۆگای بەردەست زیاتر نییە.");
+          }
+        }
+      }
+      renderPOS();
+    });
+    byId("pos-discount").addEventListener("input", renderCheckout);
+    byId("pos-payment-toggle").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-pos-payment]");
+      if (!button) {
+        return;
+      }
+      byId("pos-payment-toggle").querySelectorAll("[data-pos-payment]").forEach((option) => option.classList.toggle("is-active", option === button));
+      renderCheckout();
+    });
+    byId("pos-checkout-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      completeSale();
+    });
+    byId("pos-receipt-close").addEventListener("click", () => closeModal(byId("sheet-pos-receipt")));
+    byId("pos-receipt-print-button").addEventListener("click", () => {
+      const invoice = moduleState.invoices.find((item) => item.id === moduleState.posReceiptInvoiceId);
+      if (invoice) {
+        printInvoice(invoice, "pos-receipt-print");
+      }
+    });
+    byId("pos-receipt-whatsapp").addEventListener("click", () => {
+      const invoice = moduleState.invoices.find((item) => item.id === moduleState.posReceiptInvoiceId);
+      if (invoice) {
+        shareInvoice(invoice);
+      }
+    });
+
+    function invoiceDate(invoice) {
+      return String(invoice.timestamp || invoice.date || "").slice(0, 10);
+    }
+
+    function visibleSalesInvoices() {
+      const query = byId("sales-search").value.trim().toLocaleLowerCase();
+      const start = rangeStartFor(moduleState.salesDateFilter);
+      return moduleState.invoices.filter((invoice) => {
+        if (start && invoiceDate(invoice) < start) {
+          return false;
+        }
+        const items = Array.isArray(invoice.items) ? invoice.items : [];
+        const itemSearch = items.map((item) => `${item.name || ""} ${item.barcode || ""}`).join(" ");
+        const text = `${invoice.invoiceNumber || invoice.number || ""} ${invoice.customerName || customerName(invoice.customerId)} ${itemSearch}`.toLocaleLowerCase();
+        return text.includes(query);
+      }).slice().sort((left, right) => String(right.timestamp || right.date || "").localeCompare(String(left.timestamp || left.date || "")));
+    }
+
+    function renderSales() {
+      byId("sales-date-range-label").textContent = salesDateLabels[moduleState.salesDateFilter];
+      const list = byId("sales-list");
+      list.replaceChildren();
+      const invoices = visibleSalesInvoices();
+      if (invoices.length === 0) {
+        list.append(emptyState());
+        return;
+      }
+      invoices.forEach((invoice) => {
+        const method = invoice.paymentMethod || (Number(invoice.paid) >= Number(invoice.total) ? "cash" : "credit");
+        const card = node("button", `sales-invoice-card${invoice.returnedAt || invoice.status === "returned" ? " is-returned" : ""}`);
+        card.type = "button";
+        card.dataset.salesInvoice = invoice.id;
+        const top = node("div", "sales-invoice-top");
+        top.append(node("strong", "", `#${invoice.invoiceNumber || invoice.number || "—"}`), node("span", `sales-payment-badge ${method === "cash" ? "is-cash" : "is-credit"}`, method === "cash" ? "نەقد" : "قەرز"));
+        if (invoice.returnedAt || invoice.status === "returned") {
+          top.append(node("span", "sales-returned-badge", "گەڕێندراوەتەوە"));
+        }
+        const meta = node("div", "sales-invoice-meta");
+        meta.append(
+          node("span", "", invoice.customerName || customerName(invoice.customerId)),
+          node("time", "", formatDate(invoiceDate(invoice)))
+        );
+        const summary = node("div", "sales-invoice-summary");
+        summary.append(node("strong", "", `${formatMoney(invoice.total)} د.ع`), node("span", "", `قازانج: ${formatMoney(invoice.profit || 0)} د.ع`));
+        card.append(top, meta, summary);
+        list.append(card);
+      });
+    }
+
+    function renderInvoiceDetails(invoice) {
+      const content = byId("sales-invoice-content");
+      content.replaceChildren();
+      content.append(
+        node("p", "invoice-detail-number", `#${invoice.invoiceNumber || invoice.number || "—"}`),
+        node("p", "", `${invoice.customerName || customerName(invoice.customerId)} · ${formatDate(invoiceDate(invoice))}`)
+      );
+      const items = node("div", "invoice-detail-items");
+      (invoice.items || []).forEach((item) => {
+        items.append(node("div", "invoice-detail-item", `${item.name} · ${formatMoney(item.quantity)} × ${formatMoney(item.unitPrice || item.price || 0)} د.ع`));
+      });
+      content.append(items, node("strong", "invoice-detail-total", `کۆی گشتی: ${formatMoney(invoice.total)} د.ع`));
+      byId("sales-invoice-return").hidden = Boolean(invoice.returnedAt || invoice.status === "returned");
+    }
+
+    byId("sales-search").addEventListener("input", renderSales);
+    byId("sales-date-range").addEventListener("click", cycleSalesDateFilter);
+    byId("sales-date-cycle").addEventListener("click", cycleSalesDateFilter);
+    function cycleSalesDateFilter() {
+      const currentIndex = salesDateModes.indexOf(moduleState.salesDateFilter);
+      moduleState.salesDateFilter = salesDateModes[(currentIndex + 1) % salesDateModes.length];
+      renderSales();
+    }
+    byId("sales-print").addEventListener("click", printWithCompanyDetails);
+    byId("sales-list").addEventListener("click", (event) => {
+      const card = event.target.closest("[data-sales-invoice]");
+      if (!card) {
+        return;
+      }
+      const invoice = moduleState.invoices.find((item) => item.id === card.dataset.salesInvoice);
+      if (!invoice) {
+        return;
+      }
+      moduleState.selectedSalesInvoiceId = invoice.id;
+      renderInvoiceDetails(invoice);
+      openModal("modal-sales-invoice");
+    });
+    byId("sales-invoice-print").addEventListener("click", () => {
+      const invoice = moduleState.invoices.find((item) => item.id === moduleState.selectedSalesInvoiceId);
+      if (invoice) {
+        printInvoice(invoice, "sales-invoice-print");
+      }
+    });
+    byId("sales-invoice-whatsapp").addEventListener("click", () => {
+      const invoice = moduleState.invoices.find((item) => item.id === moduleState.selectedSalesInvoiceId);
+      if (invoice) {
+        shareInvoice(invoice);
+      }
+    });
+    byId("sales-invoice-return").addEventListener("click", () => {
+      const invoice = moduleState.invoices.find((item) => item.id === moduleState.selectedSalesInvoiceId);
+      if (!invoice || invoice.returnedAt || invoice.status === "returned") {
+        showToast("ئەم پسووڵەیە پێشتر گەڕێندراوەتەوە.");
+        return;
+      }
+      const method = invoice.paymentMethod || (Number(invoice.paid) >= Number(invoice.total) ? "cash" : "credit");
+      if (method === "cash" && moduleState.safeBalance < Number(invoice.total)) {
+        showToast("باڵانسی قاسە بۆ گەڕاندنەوەی تەواوی ئەم پسووڵەیە بەس نییە.");
+        return;
+      }
+      const stockDeductions = [];
+      for (const item of invoice.items || []) {
+        if (item.isCustom) {
+          continue;
+        }
+        const product = moduleState.products.find((entry) =>
+          entry.id === item.productId || (item.barcode && entry.barcode === item.barcode) || entry.name === item.name
+        );
+        if (product && Number.isInteger(Number(item.quantity)) && Number(item.quantity) > 0) {
+          stockDeductions.push({ product, quantity: Number(item.quantity) });
+        } else if (item.productId || item.barcode) {
+          showToast(`کاڵای «${item.name}» نەدۆزرایەوە؛ گەڕاندنەوەکە جێبەجێ نەکرا.`);
+          return;
+        }
+      }
+      if (!window.confirm(`دڵنیایت لە گەڕاندنەوەی پسووڵەی ${invoice.invoiceNumber || invoice.number || ""}؟`)) {
+        return;
+      }
+      const nextProducts = moduleState.products.map((product) => {
+        const restore = stockDeductions.filter((entry) => entry.product.id === product.id).reduce((sum, entry) => sum + entry.quantity, 0);
+        return restore ? productWithStock(product, productStock(product) + restore) : product;
+      });
+      const now = new Date().toISOString();
+      const nextInvoices = moduleState.invoices.map((item) =>
+        item.id === invoice.id ? { ...item, returnedAt: now, status: "returned" } : item
+      );
+      const values = {
+        xurma_products: JSON.stringify(nextProducts),
+        xurma_invoices: JSON.stringify(nextInvoices)
+      };
+      let nextBalance = moduleState.safeBalance;
+      let nextTransactions = moduleState.safeTransactions;
+      if (method === "cash") {
+        nextBalance -= Number(invoice.total);
+        nextTransactions = [{
+          id: makeId("safe-transaction"),
+          type: "withdrawal",
+          amount: Number(invoice.total),
+          note: `گەڕاندنەوەی فرۆشتن ${invoice.invoiceNumber || invoice.number || ""}`,
+          date: todayISO(),
+          timestamp: now,
+          invoiceId: invoice.id
+        }, ...moduleState.safeTransactions];
+        values.xurma_safe_balance = String(nextBalance);
+        values.xurma_safe_transactions = JSON.stringify(nextTransactions);
+      }
+      let nextCustomers = moduleState.customers;
+      const customer = moduleState.customers.find((entry) => entry.id === invoice.customerId);
+      if (customer) {
+        nextCustomers = moduleState.customers.map((entry) => {
+          if (entry.id !== customer.id) {
+            return entry;
+          }
+          const updated = {
+            ...entry,
+            soldCount: Math.max(0, Number(entry.soldCount || 0) - (invoice.items || []).reduce((sum, item) => sum + Number(item.quantity || 0), 0)),
+            totalSales: Math.max(0, Number(entry.totalSales || 0) - Number(invoice.total || 0)),
+            profit: Math.max(0, Number(entry.profit || 0) - Number(invoice.profit || 0))
+          };
+          if (method === "credit" && Object.prototype.hasOwnProperty.call(entry, "debt")) {
+            updated.debt = Math.max(0, Number(entry.debt || 0) - Number(invoice.total || 0));
+          }
+          return updated;
+        });
+        values.xurma_customers = JSON.stringify(nextCustomers);
+      }
+      if (!persistValuesAtomically(values, "گەڕاندنەوەی فرۆشتن پاشەکەوت نەکرا؛ داتاکان وەک خۆیان ماونەتەوە.")) {
+        return;
+      }
+      moduleState.products = nextProducts;
+      moduleState.invoices = nextInvoices;
+      moduleState.customers = nextCustomers;
+      moduleState.safeBalance = nextBalance;
+      moduleState.safeTransactions = nextTransactions;
+      renderSales();
+      renderInvoiceDetails(nextInvoices.find((entry) => entry.id === invoice.id));
+      renderInventory();
+      renderLowStock();
+      renderExpiredItems();
+      closeModal(byId("modal-sales-invoice"));
+      if (window.logXurmaActivity) {
+        window.logXurmaActivity("فرۆشتن گەڕێندرایەوە", invoice.invoiceNumber || invoice.number || "", "sale");
+      }
+      showToast("فرۆشتن گەڕێندرایەوە و کۆگا نوێکرایەوە.");
+    });
+
+    function renderStoreLogo() {
+      const image = byId("store-logo-preview");
+      const placeholder = byId("store-logo-placeholder");
+      const logo = moduleState.storeSettings.logoDataUrl;
+      image.hidden = !logo;
+      placeholder.hidden = Boolean(logo);
+      if (logo) {
+        image.src = logo;
+      } else {
+        image.removeAttribute("src");
+      }
+    }
+
+    function renderStoreSettings() {
+      const settings = moduleState.storeSettings;
+      const values = {
+        "setting-company-name": settings.companyName,
+        "setting-address": settings.address,
+        "setting-phone1": settings.phone1,
+        "setting-phone2": settings.phone2,
+        "setting-company-bio": settings.companyBio,
+        "setting-expiry-days": settings.expiryAlertDays,
+        "setting-low-stock": settings.lowStockThreshold,
+        "setting-facebook": settings.facebookUrl,
+        "setting-instagram": settings.instagramUrl,
+        "setting-tiktok": settings.tiktokUrl,
+        "setting-website": settings.websiteUrl,
+        "setting-tax-rate": settings.taxRate
+      };
+      Object.entries(values).forEach(([id, value]) => {
+        byId(id).value = value === null || value === undefined ? "" : String(value);
+      });
+      byId("setting-show-quantity").checked = settings.showProductQuantities;
+      byId("setting-show-price").checked = settings.showRetailPrice;
+      renderStoreLogo();
+    }
+
+    function updatePrintCompanyHeader() {
+      const settings = moduleState.storeSettings;
+      const logo = byId("print-company-logo");
+      logo.hidden = !settings.logoDataUrl;
+      if (settings.logoDataUrl) {
+        logo.src = settings.logoDataUrl;
+      } else {
+        logo.removeAttribute("src");
+      }
+      byId("print-company-name").textContent = settings.companyName;
+      byId("print-company-address").textContent = settings.address;
+      byId("print-company-phones").textContent = [settings.phone1, settings.phone2].filter(Boolean).map((phone) => `+964 ${phone}`).join(" · ");
+      byId("print-company-bio").textContent = settings.companyBio;
+    }
+
+    function printWithCompanyDetails(targetId, includeHeader = true) {
+      const header = byId("print-company-header");
+      updatePrintCompanyHeader();
+      header.hidden = !includeHeader;
+      if (targetId) {
+        document.body.dataset.printTarget = targetId;
+      }
+      window.addEventListener("afterprint", () => {
+        header.hidden = true;
+        if (targetId) {
+          delete document.body.dataset.printTarget;
+        }
+      }, { once: true });
+      window.print();
+    }
+
+    function saveStoreSettings(settings) {
+      if (saveCollection("xurma_store_settings", settings)) {
+        moduleState.storeSettings = settings;
+        renderLowStock();
+        renderExpiredItems();
+        updatePrintCompanyHeader();
+        return true;
+      }
+      return false;
+    }
+
+    window.openXurmaStoreSettings = () => {
+      renderStoreSettings();
+      showScreen("storeSettings");
+    };
+    window.xurmaGetStoreSettings = () => ({ ...moduleState.storeSettings });
+    window.xurmaCalculateTax = (subtotal) => {
+      const amount = numberFrom(subtotal);
+      if (!Number.isFinite(amount) || amount < 0) {
+        throw new TypeError("Checkout subtotal must be a non-negative number.");
+      }
+      const taxRate = Number(moduleState.storeSettings.taxRate) || 0;
+      const taxAmount = Math.round(amount * taxRate / 100);
+      return { subtotal: amount, taxRate, taxAmount, total: amount + taxAmount };
+    };
+
+    function logXurmaActivity(title, detail, category = "system") {
+      const entry = {
+        id: makeId("activity"),
+        title: String(title || "").trim(),
+        detail: String(detail || "").trim(),
+        category: String(category || "system"),
+        timestamp: new Date().toISOString()
+      };
+      if (!entry.title) {
+        return false;
+      }
+      const nextActivities = [entry, ...moduleState.activities];
+      if (!saveCollection("xurma_activities", nextActivities)) {
+        return false;
+      }
+      moduleState.activities = nextActivities;
+      if (!byId("screen-activities").hidden) {
+        renderActivities();
+      }
+      return entry;
+    }
+
+    window.logXurmaActivity = logXurmaActivity;
+
+    const activityIcons = {
+      product: "ph-package",
+      customer: "ph-user-plus",
+      installment: "ph-calendar-check",
+      safe: "ph-vault",
+      waste: "ph-trash",
+      sale: "ph-receipt",
+      settings: "ph-gear-six",
+      system: "ph-bell"
+    };
+
+    function activityTime(value) {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) {
+        return "—";
+      }
+      return new Intl.DateTimeFormat("ckb-IQ", { dateStyle: "medium", timeStyle: "short" }).format(date);
+    }
+
+    function renderActivities() {
+      const list = byId("activities-list");
+      list.replaceChildren();
+      byId("activities-clear").hidden = moduleState.activities.length === 0;
+      const query = byId("activities-search").value.trim().toLocaleLowerCase();
+      const activities = moduleState.activities
+        .filter((entry) => `${entry.title} ${entry.detail}`.toLocaleLowerCase().includes(query))
+        .slice()
+        .sort((left, right) => String(right.timestamp || "").localeCompare(String(left.timestamp || "")));
+      if (activities.length === 0) {
+        list.append(emptyState());
+        return;
+      }
+      activities.forEach((entry) => {
+        const card = node("article", "activity-card");
+        const badge = node("span", "activity-icon-badge");
+        const iconName = activityIcons[entry.category] || activityIcons.system;
+        badge.innerHTML = `<i class="ph-duotone ${iconName}" aria-hidden="true"></i>`;
+        const copy = node("div", "activity-copy");
+        copy.append(node("strong", "", entry.title));
+        if (entry.detail) {
+          copy.append(node("p", "", entry.detail));
+        }
+        const time = node("time", "activity-time", activityTime(entry.timestamp));
+        if (entry.timestamp) {
+          time.dateTime = entry.timestamp;
+        }
+        card.append(badge, copy, time);
+        list.append(card);
+      });
+    }
+
+    const tutorials = [
+      { title: "زیادکردنی کاڵا و هاوپۆلەکان", steps: ["لە داشبۆرد «زیادکردنی کاڵا» بکەرەوە و بارکۆد و ناو بنووسە.", "هاوپۆل هەڵبژێرە؛ بۆ هاوپۆلی نوێ دوگمەی + بەکاربهێنە.", "تێچوو، نرخی فرۆشتن و کۆگا پڕبکەرەوە و «زیادکردنی کاڵا» دابگرە."] },
+      { title: "زیادکردنی هاوپۆلی لاوەکی و کاڵاکان و جۆری کاڵاکان لە ئەپی XURMA SALE", steps: ["لە داشبۆرد بەشی «هاوپۆل» بکەرەوە.", "لەسەر هاوپۆلێک دوگمەی شێوەکان هەڵبژێرە و هاوپۆلی لاوەکی زیاد بکە.", "لە فۆڕمی کاڵادا هاوپۆل و جۆری کاڵاکە دیاری بکە و پاشەکەوتی بکە."] },
+      { title: "بەشی کڕیارەکان لە ئەپی XURMA SALE", steps: ["«کڕیارەکان» بکەرەوە و دوگمەی زیادکردنی کڕیار دابگرە.", "ناو و ژمارەی مۆبایل بنووسە؛ ناونیشان و قەرزی سەرەتایی دەتوانیت زیاد بکەیت.", "پاش پاشەکەوتکردن، کارتی کڕیار بکەرەوە بۆ بینینی ڕاپۆرت و قیستەکانی."] },
+      { title: "ڕێکخستنەکانی فرۆشگا لە ئەپی XURMA SALE", steps: ["لە داشبۆرد «ڕێکخستنی فرۆشگا» بکەرەوە.", "زانیاری کۆمپانیا، ژمارەکان، ئاگادارکردنەوەی کۆگا و ڕێژەی باج ڕێکبخە.", "«نوێکردنەوە» دابگرە بۆ پاشەکەوتکردن و نوێکردنەوەی ئاگادارییەکان."] },
+      { title: "بەشی فرۆشتن و دروستکردنی پسوولە لە ئەپی XURMA SALE", steps: ["لە ناوبەری خوارەوە بەشی فرۆشتن بکەرەوە.", "کاڵاکان و بڕی فرۆشتن هەڵبژێرە و کڕیار دیاری بکە.", "وردەکارییەکان پشکنە و پسوولەکە چاپ یان پاشەکەوت بکە."] },
+      { title: "بەشی کڕین و فرۆشتن بە قەرز و بە نەقد لە ئەپی XURMA SALE", steps: ["لە بەشی فرۆشتن، جۆری پارەدان دیاری بکە.", "بۆ نەقد، بڕی پارەی وەرگیراو تەواو بکە؛ بۆ قەرز کڕیار هەڵبژێرە.", "کۆی گشتی و بڕی ماوە پشکنە و مامەڵەکە تەواو بکە."] },
+      { title: "بەشی چالاکیەکان لە ئەپی XURMA SALE", steps: ["لە داشبۆرد «چالاکییەکان» بکەرەوە.", "چالاکییەکان بە کاتی نوێترینەوە دەردەکەون؛ گەڕان بۆ دۆزینەوەی تۆمارێک بەکاربهێنە.", "بۆ نوێکردنەوەی ڕاپۆرت، دووبارە بگەڕێوە یان تۆمارەکان پاک بکەرەوە."] },
+      { title: "بەشی قیستەکان لە ئەپی XURMA SALE", steps: ["«قیستەکان» بکەرەوە و قیستی نوێ زیاد بکە.", "کڕیار، ناوی کاڵا، کۆی قیست و بڕی مانگانە دیاری بکە.", "بەرواری قیستی داهاتوو پشکنە؛ وەرگرتنی پارە لە کارتی قیست تۆمار بکە."] },
+      { title: "بەشی قاسە لە ئەپلیکەیشنی XURMA SALE", steps: ["لە داشبۆرد «قاسە» بکەرەوە و باڵانسی ئێستا ببینە.", "دوگمەی + هەڵبژێرە و «پارە دانان» یان «پارە ڕاکێشان» دیاری بکە.", "بڕ و بەروار بنووسە و دوای پاشەکەوتکردن مێژووی مامەڵەکان بپشکنە."] },
+      { title: "ڕاپۆرتەکان لە ئەپی XURMA SALE", steps: ["لە ناوبەری خوارەوە بەشی ڕاپۆرتەکان بکەرەوە.", "ماوەی کات و جۆری ڕاپۆرت هەڵبژێرە.", "کۆی فرۆش، قازانج و قەرز پشکنە و ئەگەر پێویست بوو چاپی بکە."] },
+      { title: "دروستکردنی فرۆشگای ئۆنلاین لە ئەپی XURMA SALE", steps: ["لە داشبۆرد دوگمەی فرۆشگای ئۆنلاین بکەرەوە.", "زانیاری فرۆشگا، لۆگۆ و ڕێکخستنەکانی پیشاندانی کاڵا دابنێ.", "پێش بڵاوکردنەوە، ناو و لینکی فرۆشگا پشکنە."] },
+      { title: "چۆنیەتی دروستکردنی زیاتر لە دراو و هەژمار و فرۆشگایەک لە ئەپی XURMA SALE", steps: ["لە ڕێکخستنەکانی هەژمار، هەژمارێکی نوێ زیاد بکە.", "دراو و ناوی فرۆشگای دووەم دیاری بکە.", "بە پێی پێویست بگۆڕە بۆ هەژماری چالاک و ڕاپۆرتی هەر هەژمارێک جیاواز ببینە."] },
+      { title: "چۆنیەتی بەشداریکردن لە پلانەکانی ئەپی XURMA SALE", steps: ["بەشی XURMA PRO لە داشبۆرد یان لیستی لاوەکی بکەرەوە.", "تایبەتمەندی و پلانە بەردەستەکان بخوێنەوە.", "پلانی گونجاو هەڵبژێرە و زانیاری داواکراو تەواو بکە."] },
+      { title: "چۆنیەتی باکئەپکردن و پاراستنی داتاکان لە فەوتان لە ئەپی XURMA SALE", steps: ["لە لیستی لاوەکی «پاراستنی داتاکان لە فەوتان» بکەرەوە.", "شوێنی هەڵگرتنی باکئەپ و هەژماری پەیوەندیدار دیاری بکە.", "باکئەپ دروست بکە و دوای تەواوبوون دڵنیابە لە هەڵگرتنی فایلەکە."] },
+      { title: "چۆنیەتی بەکارهێنانی ئەپی XURMA SALE لەسەر دیسکتۆپ و لاپتۆپ", steps: ["XURMA SALE لە وێبگەڕی نوێدا بکەرەوە.", "بۆ بەکارهێنانی ئاسان، پەڕەکە بکە بە shortcut یان web app.", "بە کیبۆرد و ماوس لە فۆڕم و پەڕەکاندا بجوڵێ و پێش چاپ پێشبینینەکە ببینە."] },
+      { title: "جۆرەکانی داشکاندن لە ئەپی XURMA SALE و گۆڕینی نرخ لە کاتی فرۆشتن", steps: ["لە فۆڕمی فرۆشتن، کاڵا و نرخی بنەڕەتی دیاری بکە.", "جۆری داشکاندن (ڕێژە یان بڕ) و نرخە نوێیەکە دابنێ.", "پێش تەواوکردن، کۆی نوێ و قازانج پشکنە."] },
+      { title: "چارەسەری کێشەی کارنەکردنی باک ئەپ لە ئەپی XURMA SALE", steps: ["پەیوەندی ئینتەرنێت و هەژماری هەڵبژێردراو پشکنە.", "شوێنی بەردەست و مۆڵەتی هەڵگرتنی فایل دڵنیا بکە.", "ئەگەر هەڵەکە بەردەوام بوو، دووبارە هەوڵ بدە و لە پشتیوانی یارمەتی بخوازە."] },
+      { title: "گەڕاندنەوەی کاڵای فرۆشراو لە ئەپی XURMA SALE", steps: ["لە مێژووی فرۆشتن پسوولەی کڕیار بدۆزەوە.", "کاڵا و بڕی گەڕاوە هەڵبژێرە و مەرجی گەڕاندنەوە پشکنە.", "گەڕاندنەوە پاشەکەوت بکە و بڕی کۆگا و حسابی کڕیار نوێ بکەرەوە."] },
+      { title: "کڕینی کاڵای بۆ کۆگا لە ئەپی XURMA SALE", steps: ["لە داشبۆرد «کڕینەکان» بکەرەوە و دابینکەر هەڵبژێرە.", "ناوی کاڵا، دانە و نرخی کڕین بنووسە.", "پسوولەی کڕین پاشەکەوت بکە و دڵنیابە کۆگای کاڵاکە زیاد بووە."] },
+      { title: "بەکارهێنانی ١ ئەکاونت لە ٢ مۆبایلی جیاوازەوە لە ئەپی XURMA SALE", steps: ["هەمان هەژماری XURMA لە مۆبایلی دووەمدا بەکاربهێنە.", "هەژمار و فرۆشگای دروست هەڵبژێرە پێش ئەوەی مامەڵە بکەیت.", "باکئەپ/هاوکاتکردن پشکنە و لە یەک کاتدا داتای یەکسان بەکاربهێنە."] },
+      { title: "چۆنیەتی پرینتکردنی وەسڵ لە ڕێگەی ئەپی XURMA SALE", steps: ["پسوولە یان کەشف‌حسابی پێویست بکەرەوە.", "دوگمەی چاپ دابگرە و لە پێشبینینی چاپدا قەبارەی کاغەز هەڵبژێرە.", "پرینتەر دیاری بکە و چاپ بکە؛ ناوی فرۆشگا و زانیاری پسوولە بپشکنە."] },
+      { title: "چۆنیەتی بەکارهێنانی بەشی قیستەکانی ئەپی XURMA SALE وەکو قەرز", steps: ["بۆ کڕیار قیستێکی نوێ دروست بکە و کۆی قەرز بنووسە.", "بڕی پارەی وەرگیراو و ماوەی پارەدان دیاری بکە.", "هەر پارەدانێک وەک وەرگرتنی قیست تۆمار بکە و بڕی ماوە پشکنە."] }
+    ];
+
+    function renderTutorials() {
+      const list = byId("tutorial-list");
+      list.replaceChildren();
+      tutorials.forEach((tutorial, index) => {
+        const card = node("button", "tutorial-card");
+        card.type = "button";
+        card.dataset.tutorialIndex = String(index);
+        const number = node("span", "tutorial-number-badge", String(index + 1));
+        const title = node("span", "tutorial-card-title", tutorial.title);
+        const play = node("span", "tutorial-play-button");
+        play.innerHTML = '<i class="ph-fill ph-play" aria-hidden="true"></i>';
+        card.append(number, title, play);
+        list.append(card);
+      });
+    }
+
+    byId("store-settings-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const expiryAlertDays = numberFrom(byId("setting-expiry-days").value);
+      const lowStockThreshold = numberFrom(byId("setting-low-stock").value);
+      const taxRate = numberFrom(byId("setting-tax-rate").value);
+      if (!byId("setting-company-name").value.trim() || !Number.isInteger(expiryAlertDays) || expiryAlertDays < 0 || !Number.isInteger(lowStockThreshold) || lowStockThreshold < 0 || !Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) {
+        showToast("ناوی کۆمپانیا، ئاگادارکردنەوەی کۆگا و ڕێژەی باج بە دروستی بنووسە.");
+        return;
+      }
+      const nextSettings = {
+        companyName: byId("setting-company-name").value.trim(),
+        address: byId("setting-address").value.trim(),
+        phone1: byId("setting-phone1").value.trim(),
+        phone2: byId("setting-phone2").value.trim(),
+        companyBio: byId("setting-company-bio").value.trim(),
+        logoDataUrl: moduleState.storeSettings.logoDataUrl || "",
+        expiryAlertDays,
+        lowStockThreshold,
+        lowStockAlertDays: lowStockThreshold,
+        facebookUrl: byId("setting-facebook").value.trim(),
+        instagramUrl: byId("setting-instagram").value.trim(),
+        tiktokUrl: byId("setting-tiktok").value.trim(),
+        websiteUrl: byId("setting-website").value.trim(),
+        showProductQuantities: byId("setting-show-quantity").checked,
+        showRetailPrice: byId("setting-show-price").checked,
+        taxRate
+      };
+      if (saveStoreSettings(nextSettings)) {
+        window.logXurmaActivity("ڕێکخستنەکانی فرۆشگا نوێکرانەوە", `${nextSettings.companyName} · باج ${nextSettings.taxRate}%`, "settings");
+        showToast("ڕێکخستنەکانی فرۆشگا پاشەکەوت کران.");
+      }
+    });
+
+    byId("store-logo-input").addEventListener("change", (event) => {
+      const file = event.currentTarget.files && event.currentTarget.files[0];
+      if (!file) {
+        return;
+      }
+      if (!file.type.startsWith("image/") || file.size > 2 * 1024 * 1024) {
+        event.currentTarget.value = "";
+        showToast("وێنەیەکی دروست لە قەبارەی کەمتر لە ٢ مێگابایت هەڵبژێرە.");
+        return;
+      }
+      const reader = new FileReader();
+      reader.addEventListener("load", () => {
+        if (typeof reader.result !== "string") {
+          showToast("لۆگۆکە نەتوانرا بخوێندرێتەوە.");
+          return;
+        }
+        moduleState.storeSettings.logoDataUrl = reader.result;
+        renderStoreLogo();
+      });
+      reader.addEventListener("error", () => showToast("هەڵەیەک لە خوێندنەوەی وێنەی لۆگۆ ڕوویدا."));
+      reader.readAsDataURL(file);
+    });
+
+    byId("activities-search").addEventListener("input", renderActivities);
+    byId("activities-clear").addEventListener("click", () => {
+      if (saveCollection("xurma_activities", [])) {
+        moduleState.activities = [];
+        renderActivities();
+        showToast("تۆماری چالاکییەکان پاککرایەوە.");
+      }
+    });
+    byId("tutorial-list").addEventListener("click", (event) => {
+      const card = event.target.closest("[data-tutorial-index]");
+      if (!card) {
+        return;
+      }
+      const tutorial = tutorials[Number(card.dataset.tutorialIndex)];
+      if (!tutorial) {
+        return;
+      }
+      byId("tutorial-detail-number").textContent = String(Number(card.dataset.tutorialIndex) + 1);
+      byId("tutorial-detail-title").textContent = tutorial.title;
+      const steps = byId("tutorial-detail-steps");
+      steps.replaceChildren();
+      tutorial.steps.forEach((step) => steps.append(node("li", "", step)));
+      openModal("sheet-tutorial-detail");
+    });
 
     document.querySelectorAll("[data-open-screen]").forEach((button) => {
       button.addEventListener("click", () => openModuleScreen(button.dataset.openScreen));
@@ -1323,6 +2832,7 @@
       };
       if (saveCollection("xurma_products", [...moduleState.products, product])) {
         resetProductForm();
+        window.logXurmaActivity("کاڵای نوێ زیاد کرا", `${product.name} · ${product.barcode}`, "product");
         showToast("کاڵاکە بە سەرکەوتوویی زیاد کرا.");
       }
     });
@@ -1500,7 +3010,9 @@
     }
 
     function customerInvoices(customerId) {
-      return moduleState.invoices.filter((invoice) => invoice.customerId === customerId);
+      return moduleState.invoices.filter((invoice) =>
+        invoice.customerId === customerId && !invoice.returnedAt && invoice.status !== "returned"
+      );
     }
 
     function customerInstallments(customerId) {
@@ -1512,8 +3024,11 @@
     }
 
     function customerDebt(customer) {
-      const invoiceDebt = customerInvoices(customer.id).reduce((total, invoice) => total + Math.max(0, Number(invoice.total) - Number(invoice.paid)), 0);
       const installmentDebt = customerInstallments(customer.id).reduce((total, installment) => total + installmentRemaining(installment), 0);
+      if (Object.prototype.hasOwnProperty.call(customer, "debt") && Number.isFinite(Number(customer.debt))) {
+        return Math.max(0, Number(customer.debt) + Number(customer.balanceAdjustment || 0) + installmentDebt);
+      }
+      const invoiceDebt = customerInvoices(customer.id).reduce((total, invoice) => total + Math.max(0, Number(invoice.total) - Number(invoice.paid)), 0);
       return Math.max(0, Number(customer.openingDebt || 0) + Number(customer.balanceAdjustment || 0) + invoiceDebt + installmentDebt);
     }
 
@@ -1565,8 +3080,8 @@
       event.currentTarget.setAttribute("aria-label", moduleState.customerSortAscending ? "گەڕانەوە بۆ ڕیزبەندی بنەڕەت" : "ڕیزکردن بە پیتی A-Z");
       renderCustomers();
     });
-    byId("customer-print").addEventListener("click", () => window.print());
-    byId("customer-details-print").addEventListener("click", () => window.print());
+    byId("customer-print").addEventListener("click", printWithCompanyDetails);
+    byId("customer-details-print").addEventListener("click", printWithCompanyDetails);
     byId("add-customer-open").addEventListener("click", () => {
       byId("customer-form").reset();
       byId("customer-opening-debt").value = "0";
@@ -1598,6 +3113,7 @@
       if (saveCollection("xurma_customers", [...moduleState.customers, customer])) {
         closeModal(byId("modal-add-customer"));
         renderCustomers();
+        window.logXurmaActivity("کڕیاری نوێ زیاد کرا", `${customer.name} · ${customer.phone}`, "customer");
         showToast("کڕیارەکە زیاد کرا.");
       }
     });
@@ -1749,7 +3265,7 @@
       heading.append(node("h2", "", "پسوولەکان"));
       const print = node("button", "text-action", "چاپکردنی کەشف حساب");
       print.type = "button";
-      print.addEventListener("click", () => window.print());
+      print.addEventListener("click", printWithCompanyDetails);
       heading.append(print);
       panel.append(heading);
       if (invoices.length === 0) {
@@ -1972,7 +3488,7 @@
       closeModal(byId("modal-installment-filter"));
       renderInstallments();
     });
-    byId("installment-print").addEventListener("click", () => window.print());
+    byId("installment-print").addEventListener("click", printWithCompanyDetails);
     byId("add-installment-open").addEventListener("click", () => {
       const select = byId("installment-customer");
       select.replaceChildren();
@@ -2014,6 +3530,7 @@
       if (saveCollection("xurma_installments", [...moduleState.installments, installment])) {
         closeModal(byId("modal-add-installment"));
         renderInstallments();
+        window.logXurmaActivity("قیستی نوێ تۆمار کرا", `${itemTitle} · ${formatMoney(totalAmount)} د.ع`, "installment");
         showToast("قیستەکە تۆمار کرا.");
       }
     });
@@ -2155,7 +3672,7 @@
       moduleState.purchaseDateFilter = filters[(currentIndex + 1) % filters.length];
       renderPurchases();
     });
-    byId("purchase-print").addEventListener("click", () => window.print());
+    byId("purchase-print").addEventListener("click", printWithCompanyDetails);
     byId("purchase-fab").addEventListener("click", () => {
       if (moduleState.purchaseTab === "suppliers") {
         byId("supplier-form").reset();
@@ -2322,7 +3839,449 @@
         moduleState.safeTransactions = nextTransactions;
         closeModal(byId("sheet-safe-form"));
         renderSafe();
+        window.logXurmaActivity(deposit ? "پارە بۆ قاسە زیاد کرا" : "پارە لە قاسە ڕاکێشرا", `${formatMoney(amount)} د.ع · ${date}`, "safe");
         showToast(deposit ? "پارەکە بۆ قاسە زیاد کرا." : "پارەکە لە قاسە ڕاکێشرا.");
+      }
+    });
+
+    function validISODate(value) {
+      const dateString = String(value || "").slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+        return null;
+      }
+      const date = new Date(`${dateString}T12:00:00`);
+      return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== dateString ? null : dateString;
+    }
+
+    function sortByProductName(products, ascending) {
+      const sorted = products.slice();
+      if (ascending) {
+        sorted.sort((left, right) => new Intl.Collator("ckb").compare(left.name, right.name));
+      }
+      return sorted;
+    }
+
+    function bindInventorySort(buttonId, stateKey, render) {
+      byId(buttonId).addEventListener("click", (event) => {
+        moduleState[stateKey] = !moduleState[stateKey];
+        event.currentTarget.setAttribute("aria-pressed", String(moduleState[stateKey]));
+        event.currentTarget.setAttribute("aria-label", moduleState[stateKey] ? "گەڕانەوە بۆ ڕیزبەندی بنەڕەت" : "ڕیزکردن بە پیتی A-Z");
+        render();
+      });
+    }
+
+    function csvCell(value) {
+      return `"${String(value === null || value === undefined ? "" : value).replace(/"/g, '""')}"`;
+    }
+
+    function downloadCSV(fileName, rows) {
+      try {
+        const content = `\uFEFF${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}`;
+        const file = new Blob([content], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(file);
+        const link = node("a");
+        link.href = url;
+        link.download = fileName;
+        link.hidden = true;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast("فایلی CSV دابەزێنرا.");
+      } catch (error) {
+        console.error("XURMA SALE CSV download error:", error);
+        showToast("فایلی CSV دروست نەکرا؛ جارێکی تر هەوڵ بدە.");
+      }
+    }
+
+    function lowStockProducts() {
+      const query = byId("low-stock-search").value.trim().toLocaleLowerCase();
+      const threshold = Number(moduleState.storeSettings.lowStockThreshold);
+      const products = moduleState.products.filter((product) => {
+        return productStock(product) <= threshold && `${product.name} ${product.barcode || ""}`.toLocaleLowerCase().includes(query);
+      });
+      return sortByProductName(products, moduleState.lowStockSortAscending);
+    }
+
+    function renderLowStock() {
+      const list = byId("low-stock-list");
+      list.replaceChildren();
+      const products = lowStockProducts();
+      if (products.length === 0) {
+        list.append(emptyState());
+        return;
+      }
+      products.forEach((product) => {
+        const stock = productStock(product);
+        const threshold = Number(moduleState.storeSettings.lowStockThreshold);
+        const card = node("article", "inventory-card");
+        const info = node("div", "inventory-card-copy");
+        info.append(node("strong", "", product.name));
+        info.append(node("span", "inventory-subtitle", `${product.category || "بێ هاوپۆل"} · ${product.barcode || "بێ بارکۆد"}`));
+        const meta = node("div", "inventory-card-meta");
+        const pill = node("span", `inventory-pill ${stock <= Math.max(1, threshold / 2) ? "is-danger" : "is-warning"}`, `ماوە: ${formatMoney(stock)} دانە`);
+        meta.append(pill);
+        const restock = node("button", "inventory-action restock-action");
+        restock.type = "button";
+        restock.dataset.restockProduct = product.id;
+        restock.innerHTML = '<i class="ph-bold ph-plus" aria-hidden="true"></i><span>زیادکردنی کۆگا</span>';
+        card.append(info, meta, restock);
+        list.append(card);
+      });
+    }
+
+    byId("low-stock-search").addEventListener("input", renderLowStock);
+    bindInventorySort("low-stock-sort", "lowStockSortAscending", renderLowStock);
+    byId("low-stock-export").addEventListener("click", () => {
+      const products = lowStockProducts();
+      const rows = [["ناوی کاڵا", "هاوپۆل", "بارکۆد", "دانەی ماوە", "ئاگاداری کەمترین کۆگا"]];
+      products.forEach((product) => rows.push([
+        product.name,
+        product.category || "",
+        product.barcode || "",
+        productStock(product),
+        Number(moduleState.storeSettings.lowStockThreshold)
+      ]));
+      downloadCSV(`xurma-low-stock-${todayISO()}.csv`, rows);
+    });
+    byId("low-stock-list").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-restock-product]");
+      if (!button) {
+        return;
+      }
+      const product = moduleState.products.find((item) => item.id === button.dataset.restockProduct);
+      if (!product) {
+        showToast("کاڵاکە نەدۆزرایەوە.");
+        return;
+      }
+      const answer = window.prompt(`چەند دانە زیاد بکرێت بۆ ${product.name}؟`, "1");
+      if (answer === null || !answer.trim()) {
+        return;
+      }
+      const quantity = numberFrom(answer);
+      if (!Number.isInteger(quantity) || quantity <= 0) {
+        showToast("بڕی زیادکردنی کۆگا دەبێت ژمارەیەکی تەواوی پۆزەتیڤ بێت.");
+        return;
+      }
+      const nextProducts = moduleState.products.map((item) =>
+        item.id === product.id ? productWithStock(item, productStock(item) + quantity) : item
+      );
+      if (saveCollection("xurma_products", nextProducts)) {
+        moduleState.products = nextProducts;
+        renderLowStock();
+        renderExpiredItems();
+        showToast(`${quantity} دانە بۆ کۆگای ${product.name} زیاد کرا.`);
+      }
+    });
+
+    function expiringProducts() {
+      const today = todayISO();
+      const limit = addDaysISO(today, Number(moduleState.storeSettings.expiryAlertDays));
+      const query = byId("expired-items-search").value.trim().toLocaleLowerCase();
+      const products = moduleState.products.filter((product) => {
+        const expiryDate = validISODate(product.expiryDate);
+        return expiryDate && expiryDate <= limit && `${product.name} ${product.barcode || ""}`.toLocaleLowerCase().includes(query);
+      });
+      return sortByProductName(products, moduleState.expiredSortAscending);
+    }
+
+    function renderExpiredItems() {
+      const list = byId("expired-items-list");
+      list.replaceChildren();
+      const products = expiringProducts();
+      if (products.length === 0) {
+        list.append(emptyState());
+        return;
+      }
+      const today = todayISO();
+      products.forEach((product) => {
+        const stock = productStock(product);
+        const expired = validISODate(product.expiryDate) < today;
+        const card = node("article", "inventory-card");
+        const info = node("div", "inventory-card-copy");
+        info.append(node("strong", "", product.name));
+        info.append(node("span", "inventory-subtitle", `بەرواری بەسەرچوون: ${validISODate(product.expiryDate)}`));
+        const meta = node("div", "inventory-card-meta");
+        meta.append(
+          node("span", "inventory-pill is-neutral", `کۆگا: ${formatMoney(stock)} دانە`),
+          node("span", `inventory-pill ${expired ? "is-danger" : "is-warning"}`, expired ? "بەسەرچووە" : "نزیکە لە بەسەرچوون")
+        );
+        const moveToWaste = node("button", "inventory-action waste-action");
+        moveToWaste.type = "button";
+        moveToWaste.dataset.expiredWasteProduct = product.id;
+        moveToWaste.disabled = stock <= 0;
+        moveToWaste.innerHTML = '<i class="ph-duotone ph-trash" aria-hidden="true"></i><span>گواستنەوە بۆ بەفیڕۆچوو</span>';
+        if (stock > 0) {
+          moveToWaste.setAttribute("aria-label", `گواستنەوەی ${product.name} بۆ بەفیڕۆچوو`);
+        } else {
+          moveToWaste.title = "کۆگای ئەم کاڵایە بەتاڵە";
+        }
+        card.append(info, meta, moveToWaste);
+        list.append(card);
+      });
+    }
+
+    byId("expired-items-search").addEventListener("input", renderExpiredItems);
+    bindInventorySort("expired-items-sort", "expiredSortAscending", renderExpiredItems);
+    byId("expired-items-export").addEventListener("click", () => {
+      const rows = [["ناوی کاڵا", "بارکۆد", "بەرواری بەسەرچوون", "دانەی کۆگا", "دۆخ"]];
+      const today = todayISO();
+      expiringProducts().forEach((product) => rows.push([
+        product.name,
+        product.barcode || "",
+        validISODate(product.expiryDate),
+        productStock(product),
+        validISODate(product.expiryDate) < today ? "بەسەرچووە" : "نزیکە لە بەسەرچوون"
+      ]));
+      downloadCSV(`xurma-expiring-items-${todayISO()}.csv`, rows);
+    });
+    byId("expired-items-list").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-expired-waste-product]");
+      if (!button || button.disabled) {
+        return;
+      }
+      const product = moduleState.products.find((item) => item.id === button.dataset.expiredWasteProduct);
+      if (product) {
+        openWasteSheet(product.id, productStock(product));
+      }
+    });
+
+    function populateWasteProducts(selectedProductId, suggestedQuantity) {
+      const select = byId("waste-product");
+      select.replaceChildren();
+      const placeholder = node("option", "", moduleState.products.length ? "گەڕان بۆ کاڵاکان" : "هیچ کاڵایەک تۆمار نەکراوە");
+      placeholder.value = "";
+      placeholder.disabled = true;
+      placeholder.selected = true;
+      select.append(placeholder);
+      moduleState.products.forEach((product) => {
+        const stock = productStock(product);
+        const option = node("option", "", `${product.name} (بەردەست: ${formatMoney(stock)})`);
+        option.value = product.id;
+        option.disabled = stock <= 0;
+        select.append(option);
+      });
+      const quantity = byId("waste-quantity");
+      const selectedProduct = moduleState.products.find((product) => product.id === selectedProductId);
+      quantity.value = selectedProduct && suggestedQuantity > 0 ? String(Math.min(suggestedQuantity, productStock(selectedProduct))) : "";
+      quantity.max = selectedProduct ? String(productStock(selectedProduct)) : "";
+      select.value = selectedProduct ? selectedProduct.id : "";
+      moduleState.selectedWasteProductId = selectedProduct ? selectedProduct.id : null;
+    }
+
+    function openWasteSheet(productId, suggestedQuantity) {
+      byId("waste-form").reset();
+      populateWasteProducts(productId || "", Number(suggestedQuantity) || 0);
+      openModal("sheet-add-waste");
+    }
+
+    byId("add-waste-open").addEventListener("click", () => openWasteSheet());
+    byId("waste-product").addEventListener("change", (event) => {
+      const product = moduleState.products.find((item) => item.id === event.currentTarget.value);
+      moduleState.selectedWasteProductId = product ? product.id : null;
+      byId("waste-quantity").max = product ? String(productStock(product)) : "";
+      if (product && !byId("waste-quantity").value) {
+        byId("waste-quantity").value = productStock(product) >= 1 ? "1" : String(productStock(product));
+      }
+    });
+    byId("waste-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const product = moduleState.products.find((item) => item.id === byId("waste-product").value);
+      const quantity = numberFrom(byId("waste-quantity").value);
+      if (!product || !Number.isInteger(quantity) || quantity <= 0) {
+        showToast("کاڵا و دانەی بەفیڕۆچوو بە دروستی هەڵبژێرە.");
+        return;
+      }
+      const available = productStock(product);
+      if (quantity > available) {
+        byId("waste-quantity").value = String(available);
+        showToast(`دانەی بەردەست تەنها ${formatMoney(available)} دانەیە.`);
+        return;
+      }
+      const cost = Number(product.costPrice);
+      if (!Number.isFinite(cost) || cost < 0) {
+        showToast("نرخی کڕینی کاڵاکە بە دروستی تۆمار نەکراوە.");
+        return;
+      }
+      const lossAmount = quantity * cost;
+      if (!Number.isFinite(lossAmount)) {
+        showToast("بڕی زیانی دارایی لە سنووری ژمێریاری زیاترە.");
+        return;
+      }
+      const record = {
+        id: makeId("waste"),
+        productId: product.id,
+        productName: product.name,
+        barcode: product.barcode || "",
+        qty: quantity,
+        lossAmount,
+        reason: byId("waste-reason").value.trim(),
+        date: todayISO(),
+        createdAt: new Date().toISOString()
+      };
+      const nextProducts = moduleState.products.map((item) =>
+        item.id === product.id ? productWithStock(item, productStock(item) - quantity) : item
+      );
+      const nextWaste = [record, ...moduleState.waste];
+      if (persistValuesAtomically({
+        xurma_products: JSON.stringify(nextProducts),
+        xurma_waste: JSON.stringify(nextWaste)
+      }, "کاڵای بەفیڕۆچوو و کۆگاکەی بە تەواوی پاشەکەوت نەکران.")) {
+        moduleState.products = nextProducts;
+        moduleState.waste = nextWaste;
+        moduleState.selectedWasteProductId = null;
+        closeModal(byId("sheet-add-waste"));
+        renderWastedItems();
+        renderLowStock();
+        renderExpiredItems();
+        window.logXurmaActivity("کاڵای بەفیڕۆچوو تۆمار کرا", `${product.name} · ${quantity} دانە · زیان ${formatMoney(lossAmount)} د.ع`, "waste");
+        showToast(`کاڵای بەفیڕۆچوو تۆمار کرا؛ زیان: ${formatMoney(lossAmount)} د.ع.`);
+      }
+    });
+
+    function wasteRecords() {
+      const query = byId("wasted-items-search").value.trim().toLocaleLowerCase();
+      const records = moduleState.waste.filter((record) =>
+        `${record.productName} ${record.barcode || ""} ${record.reason || ""}`.toLocaleLowerCase().includes(query)
+      );
+      if (moduleState.wasteSortAscending) {
+        records.sort((left, right) => new Intl.Collator("ckb").compare(left.productName, right.productName));
+      } else {
+        records.sort((left, right) => String(right.createdAt || right.date).localeCompare(String(left.createdAt || left.date)));
+      }
+      return records;
+    }
+
+    function renderWastedItems() {
+      const list = byId("wasted-items-list");
+      list.replaceChildren();
+      const records = wasteRecords();
+      if (records.length === 0) {
+        list.append(emptyState());
+        return;
+      }
+      records.forEach((record) => {
+        const card = node("article", "waste-record-card");
+        const top = node("div", "waste-record-top");
+        top.append(node("strong", "", record.productName), node("span", "inventory-pill is-danger", `-${formatMoney(record.qty)} دانە`));
+        const details = node("div", "waste-record-details");
+        details.append(
+          node("span", "waste-loss", `زیان: ${formatMoney(record.lossAmount)} د.ع`),
+          node("span", "", formatDate(record.date))
+        );
+        card.append(top, details, node("p", "waste-reason", `هۆکار: ${record.reason || "تۆمار نەکراوە"}`));
+        list.append(card);
+      });
+    }
+
+    byId("wasted-items-search").addEventListener("input", renderWastedItems);
+    bindInventorySort("wasted-items-sort", "wasteSortAscending", renderWastedItems);
+    byId("wasted-items-export").addEventListener("click", () => {
+      const rows = [["ناوی کاڵا", "بارکۆد", "دانەی بەفیڕۆچوو", "زیانی دارایی", "هۆکار", "بەروار"]];
+      wasteRecords().forEach((record) => rows.push([
+        record.productName,
+        record.barcode || "",
+        record.qty,
+        record.lossAmount,
+        record.reason || "",
+        record.date
+      ]));
+      downloadCSV(`xurma-waste-${todayISO()}.csv`, rows);
+    });
+
+    function renderDeliveryCities() {
+      const list = byId("delivery-city-list");
+      list.replaceChildren();
+      const query = byId("delivery-city-search").value.trim().toLocaleLowerCase();
+      const cities = moduleState.deliveryCities.filter((city) => city.name.toLocaleLowerCase().includes(query));
+      if (cities.length === 0) {
+        list.append(emptyState());
+        return;
+      }
+      cities.forEach((city) => {
+        const card = node("article", "delivery-city-card");
+        const copy = node("div", "delivery-city-copy");
+        copy.append(node("strong", "", city.name));
+        copy.append(node("span", "delivery-city-fee", `نرخی گەیاندن: ${formatMoney(city.fee)} د.ع`));
+        const actions = node("div", "delivery-city-actions");
+        const edit = node("button", "city-icon-button");
+        edit.type = "button";
+        edit.dataset.editCity = city.id;
+        edit.setAttribute("aria-label", `دەستکاریکردنی ${city.name}`);
+        edit.innerHTML = '<i class="ph-duotone ph-pencil-simple" aria-hidden="true"></i>';
+        const remove = node("button", "city-icon-button city-delete-button");
+        remove.type = "button";
+        remove.dataset.deleteCity = city.id;
+        remove.setAttribute("aria-label", `سڕینەوەی ${city.name}`);
+        remove.innerHTML = '<i class="ph-duotone ph-trash" aria-hidden="true"></i>';
+        actions.append(edit, remove);
+        card.append(copy, actions);
+        list.append(card);
+      });
+    }
+
+    byId("delivery-city-search").addEventListener("input", renderDeliveryCities);
+    byId("add-city-open").addEventListener("click", () => {
+      moduleState.editingCityId = null;
+      byId("delivery-city-form").reset();
+      byId("delivery-city-form-title").textContent = "زیادکردنی شار";
+      byId("delivery-city-submit").textContent = "زیادکردن";
+      openModal("sheet-add-city");
+    });
+    byId("delivery-city-list").addEventListener("click", (event) => {
+      const edit = event.target.closest("[data-edit-city]");
+      if (edit) {
+        const city = moduleState.deliveryCities.find((item) => item.id === edit.dataset.editCity);
+        if (!city) {
+          showToast("شاری گەیاندن نەدۆزرایەوە.");
+          return;
+        }
+        moduleState.editingCityId = city.id;
+        byId("delivery-city-name").value = city.name;
+        byId("delivery-city-fee").value = String(city.fee);
+        byId("delivery-city-form-title").textContent = "دەستکاریکردنی شاری گەیاندن";
+        byId("delivery-city-submit").textContent = "نوێکردنەوە";
+        openModal("sheet-add-city");
+        return;
+      }
+      const remove = event.target.closest("[data-delete-city]");
+      if (remove) {
+        const city = moduleState.deliveryCities.find((item) => item.id === remove.dataset.deleteCity);
+        if (!city) {
+          showToast("شاری گەیاندن نەدۆزرایەوە.");
+          return;
+        }
+        const nextCities = moduleState.deliveryCities.filter((item) => item.id !== city.id);
+        if (saveCollection("xurma_delivery_cities", nextCities)) {
+          moduleState.deliveryCities = nextCities;
+          renderDeliveryCities();
+          showToast("شاری گەیاندن سڕایەوە.");
+        }
+      }
+    });
+    byId("delivery-city-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const name = byId("delivery-city-name").value.trim();
+      const fee = numberFrom(byId("delivery-city-fee").value);
+      if (!name || !Number.isInteger(fee) || fee < 0) {
+        showToast("ناوی شار و نرخی گەیاندن بە دروستی پڕبکەرەوە.");
+        return;
+      }
+      if (moduleState.deliveryCities.some((city) => city.id !== moduleState.editingCityId && city.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+        showToast("ئەم شارە پێشتر زیادکراوە.");
+        return;
+      }
+      const editing = moduleState.deliveryCities.find((city) => city.id === moduleState.editingCityId);
+      const city = editing ? { ...editing, name, fee } : { id: makeId("city"), name, fee, createdAt: new Date().toISOString() };
+      const nextCities = editing
+        ? moduleState.deliveryCities.map((item) => item.id === editing.id ? city : item)
+        : [...moduleState.deliveryCities, city];
+      if (saveCollection("xurma_delivery_cities", nextCities)) {
+        moduleState.deliveryCities = nextCities;
+        closeModal(byId("sheet-add-city"));
+        moduleState.editingCityId = null;
+        renderDeliveryCities();
+        showToast(editing ? "زانیارییەکانی شار نوێکرانەوە." : "شاری گەیاندن زیاد کرا.");
       }
     });
 

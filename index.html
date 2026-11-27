@@ -221,10 +221,10 @@
             <section class="action-section" aria-labelledby="stock-actions-title">
               <div class="section-title-row"><div><span class="eyebrow">چاودێری کۆگا</span><h2 id="stock-actions-title">ئاگادارییەکان</h2></div><span class="section-count">٠٢</span></div>
               <div class="action-container action-grid-4">
-                <button class="action-card" type="button" data-toast="کاڵای کەمبووەکانت لێرە دەبینیت."><span class="action-icon icon-amber"><i class="ph-duotone ph-warning-circle" aria-hidden="true"></i></span><span>کاڵا کەمبووەکان</span></button>
-                <button class="action-card" type="button" data-toast="کاڵا بەسەرچووەکانت لێرە دەبینیت."><span class="action-icon icon-rose"><i class="ph-duotone ph-clock-countdown" aria-hidden="true"></i></span><span>کاڵا بەسەرچووەکان</span></button>
-                <button class="action-card" type="button" data-toast="کاڵا بەفیڕۆچووەکانت لێرە دەبینیت."><span class="action-icon icon-blue"><i class="ph-duotone ph-trash" aria-hidden="true"></i></span><span>کاڵا بەفیڕۆچووەکان</span></button>
-                <button class="action-card delivery-action" type="button" data-toast="شارەکانی گەیاندن بە زوویی دەکرێتەوە."><span class="action-icon icon-green"><i class="ph-duotone ph-truck" aria-hidden="true"></i></span><span>شارەکانی گەیاندن</span><span class="new-badge">نوێ</span></button>
+                <button class="action-card" type="button" data-open-screen="low-stock"><span class="action-icon icon-amber"><i class="ph-duotone ph-warning-circle" aria-hidden="true"></i></span><span>کاڵا کەمبووەکان</span></button>
+                <button class="action-card" type="button" data-open-screen="expired-items"><span class="action-icon icon-rose"><i class="ph-duotone ph-clock-countdown" aria-hidden="true"></i></span><span>کاڵا بەسەرچووەکان</span></button>
+                <button class="action-card" type="button" data-open-screen="wasted-items"><span class="action-icon icon-blue"><i class="ph-duotone ph-trash" aria-hidden="true"></i></span><span>کاڵا بەفیڕۆچووەکان</span></button>
+                <button class="action-card delivery-action" type="button" data-open-screen="delivery-cities"><span class="action-icon icon-green"><i class="ph-duotone ph-truck" aria-hidden="true"></i></span><span>شارەکانی گەیاندن</span><span class="new-badge">نوێ</span></button>
               </div>
             </section>
 
@@ -239,9 +239,9 @@
             <section class="action-section settings-section" aria-labelledby="more-actions-title">
               <div class="section-title-row"><div><span class="eyebrow">زیاتر لە XURMA</span><h2 id="more-actions-title">ئامراز و ڕێکخستنەکان</h2></div><span class="section-count">٠٣</span></div>
               <div class="action-container action-grid-3">
-                <button class="action-card" type="button" data-toast="ڕێکخستنی فرۆشگا بە زوویی دەکرێتەوە."><span class="action-icon icon-terracotta"><i class="ph-duotone ph-gear-six" aria-hidden="true"></i></span><span>ڕێکخستنی فرۆشگا</span></button>
-                <button class="action-card" type="button" data-toast="چالاکییەکانی فرۆشگاکەت لێرە دەردەکەون."><span class="action-icon icon-gold"><i class="ph-duotone ph-clock-counter-clockwise" aria-hidden="true"></i></span><span>چالاکییەکان</span></button>
-                <button class="action-card" type="button" data-toast="فێرکارییەکان بە زوویی بەردەست دەبن."><span class="action-icon icon-blue"><i class="ph-duotone ph-graduation-cap" aria-hidden="true"></i></span><span>فێرکارییەکان</span></button>
+                <button class="action-card" type="button" data-open-screen="store-settings"><span class="action-icon icon-terracotta"><i class="ph-duotone ph-gear-six" aria-hidden="true"></i></span><span>ڕێکخستنی فرۆشگا</span></button>
+                <button class="action-card" type="button" data-open-screen="activities"><span class="action-icon icon-gold"><i class="ph-duotone ph-clock-counter-clockwise" aria-hidden="true"></i></span><span>چالاکییەکان</span></button>
+                <button class="action-card" type="button" data-open-screen="tutorials"><span class="action-icon icon-blue"><i class="ph-duotone ph-graduation-cap" aria-hidden="true"></i></span><span>فێرکارییەکان</span></button>
               </div>
             </section>
 
@@ -250,10 +250,10 @@
         </div>
 
         <nav class="bottom-nav" aria-label="ناوبەری خوارەوە">
-          <button class="bottom-tab is-active" type="button" data-toast="لە پەڕەی سەرەکیت."><i class="ph-duotone ph-house" aria-hidden="true"></i><span>سەرەکی</span></button>
-          <button class="bottom-tab" type="button" data-toast="بەشی کۆگا بە زوویی دەکرێتەوە."><i class="ph-duotone ph-cube" aria-hidden="true"></i><span>کۆگا</span></button>
-          <button class="bottom-tab bottom-tab-center" type="button" data-toast="سکانەری بارکۆد و QR بە زوویی دەستبەجێ دەبێت." aria-label="سکانکردنی کاڵا"><span class="scanner-button"><i class="ph-bold ph-qr-code" aria-hidden="true"></i></span></button>
-          <button class="bottom-tab" type="button" data-toast="فرۆشتنەکانت بە زوویی دەبینیت."><i class="ph-duotone ph-receipt" aria-hidden="true"></i><span>فرۆشتنەکان</span></button>
+          <button class="bottom-tab is-active" type="button" data-bottom-screen="dashboard"><i class="ph-duotone ph-house" aria-hidden="true"></i><span>سەرەکی</span></button>
+          <button class="bottom-tab" type="button" data-bottom-screen="inventory"><i class="ph-duotone ph-cube" aria-hidden="true"></i><span>کۆگا</span></button>
+          <button class="bottom-tab bottom-tab-center" type="button" data-bottom-screen="pos" aria-label="فرۆشی تاک / سکانکردنی کاڵا"><span class="scanner-button"><i class="ph-bold ph-qr-code" aria-hidden="true"></i></span></button>
+          <button class="bottom-tab" type="button" data-bottom-screen="sales"><i class="ph-duotone ph-receipt" aria-hidden="true"></i><span>فرۆشتنەکان</span></button>
           <button class="bottom-tab" type="button" data-toast="ڕاپۆرتەکانت بە زوویی دەبینیت."><i class="ph-duotone ph-chart-line-up" aria-hidden="true"></i><span>ڕاپۆرتەکان</span></button>
         </nav>
 
@@ -324,6 +324,253 @@
       </section>
 
       <div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
+      <section class="print-company-header" id="print-company-header" aria-hidden="true" hidden>
+        <img id="print-company-logo" alt="">
+        <div><strong id="print-company-name"></strong><span id="print-company-address"></span><span id="print-company-phones"></span><span id="print-company-bio"></span></div>
+      </section>
+
+      <section class="screen module-screen store-settings-screen" id="screen-store-settings" aria-labelledby="store-settings-title" hidden>
+        <header class="store-settings-hero">
+          <div class="store-settings-topbar">
+            <button class="module-back settings-back" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><i class="ph-bold ph-arrow-right" aria-hidden="true"></i></button>
+            <h1 id="store-settings-title">ڕێکخستنەکان</h1>
+            <span class="module-header-spacer" aria-hidden="true"></span>
+          </div>
+          <div class="store-logo-block">
+            <label class="store-logo-picker" for="store-logo-input" aria-label="هەڵبژاردنی لۆگۆی کۆمپانیا">
+              <img id="store-logo-preview" alt="" hidden>
+              <i class="ph-duotone ph-storefront" id="store-logo-placeholder" aria-hidden="true"></i>
+              <span class="store-logo-camera"><i class="ph-duotone ph-camera" aria-hidden="true"></i></span>
+              <input id="store-logo-input" type="file" accept="image/*" hidden>
+            </label>
+            <strong>لۆگۆی کۆمپانیا</strong>
+          </div>
+        </header>
+        <div class="module-scroll store-settings-scroll">
+          <form class="store-settings-form" id="store-settings-form">
+            <section class="store-settings-card" aria-labelledby="receipt-settings-title">
+              <h2 id="receipt-settings-title"><i class="ph-duotone ph-receipt" aria-hidden="true"></i> ڕێکخستنی پسووڵە</h2>
+              <div class="form-field"><label for="setting-company-name">ناوی کۆمپانیا</label><input id="setting-company-name" name="companyName" required maxlength="100"></div>
+              <div class="form-field"><label for="setting-address">ناونیشان</label><input id="setting-address" name="address" maxlength="160"></div>
+              <div class="form-field"><label for="setting-phone1">ژ.مۆبایل</label><div class="phone-input-wrap"><span>+964</span><input id="setting-phone1" name="phone1" type="tel" inputmode="tel" maxlength="30"></div></div>
+              <div class="form-field"><label for="setting-phone2">ژ.مۆبایلی 2</label><div class="phone-input-wrap"><span>+964</span><input id="setting-phone2" name="phone2" type="tel" inputmode="tel" maxlength="30"></div></div>
+              <div class="form-field"><label for="setting-company-bio">کورتەی کۆمپانیاکەت</label><textarea id="setting-company-bio" name="companyBio" rows="3" maxlength="300"></textarea></div>
+            </section>
+            <section class="store-settings-card" aria-labelledby="inventory-settings-title">
+              <h2 id="inventory-settings-title"><i class="ph-duotone ph-package" aria-hidden="true"></i> ڕێکخستنەکانی کاڵا</h2>
+              <div class="form-field"><label for="setting-expiry-days">چەند ڕۆژ پێش بەسەرچوون ئاگادارت بکاتەوە</label><input id="setting-expiry-days" name="expiryAlertDays" type="number" inputmode="numeric" min="0" max="3650" step="1" required></div>
+              <div class="form-field"><label for="setting-low-stock">چەند کاڵات بمێنێت ئاگادارت بکاتەوە لە کەمبون</label><input id="setting-low-stock" name="lowStockThreshold" type="number" inputmode="numeric" min="0" step="1" required></div>
+            </section>
+            <section class="store-settings-card" aria-labelledby="online-store-settings-title">
+              <h2 id="online-store-settings-title"><i class="ph-duotone ph-storefront" aria-hidden="true"></i> ڕێکخستنەکانی فرۆشگاکەت</h2>
+              <div class="form-field"><label for="setting-facebook">لینکی پەیجی فەیسبووکت بۆ فرۆشگا</label><input id="setting-facebook" name="facebookUrl" type="url" inputmode="url" placeholder="https://"></div>
+              <div class="form-field"><label for="setting-instagram">لینکی پەیجی ئینستاگرامت بۆ فرۆشگا</label><input id="setting-instagram" name="instagramUrl" type="url" inputmode="url" placeholder="https://"></div>
+              <div class="form-field"><label for="setting-tiktok">لینکی پەیجی تیکتۆکت بۆ فرۆشگا</label><input id="setting-tiktok" name="tiktokUrl" type="url" inputmode="url" placeholder="https://"></div>
+              <div class="form-field"><label for="setting-website">لینکی وێبسایتەکەت بۆ فرۆشگا</label><input id="setting-website" name="websiteUrl" type="url" inputmode="url" placeholder="https://"></div>
+              <label class="settings-switch-row"><span>پیشاندانی ژمارەی کاڵاکان لە فرۆشگا ئۆنلاینەکەت</span><input id="setting-show-quantity" name="showProductQuantities" type="checkbox"><span class="settings-switch" aria-hidden="true"></span></label>
+              <label class="settings-switch-row"><span>پیشاندانی نرخی فرۆشی تاک لە فرۆشگای ئۆنلاین</span><input id="setting-show-price" name="showRetailPrice" type="checkbox"><span class="settings-switch" aria-hidden="true"></span></label>
+            </section>
+            <section class="store-settings-card" aria-labelledby="tax-settings-title">
+              <h2 id="tax-settings-title"><i class="ph-duotone ph-percent" aria-hidden="true"></i> ڕێکخستنی باج</h2>
+              <div class="form-field"><label for="setting-tax-rate">ڕێژەی باج (%)</label><input id="setting-tax-rate" name="taxRate" type="number" inputmode="decimal" min="0" max="100" step="0.01" required></div>
+              <p class="settings-help">ڕێژەی باج بنووسە وەک ڕێژەی سەدی (نموونە: 15 واتا 15%)</p>
+            </section>
+            <button class="module-primary-button settings-submit" type="submit">نوێکردنەوە</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="screen module-screen" id="screen-activities" aria-labelledby="activities-title" hidden>
+        <header class="module-header">
+          <button class="module-back" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><i class="ph-bold ph-arrow-right" aria-hidden="true"></i></button>
+          <h1 id="activities-title">چالاکییەکان</h1>
+          <button class="module-header-action activity-clear" id="activities-clear" type="button" aria-label="پاککردنەوەی چالاکییەکان" hidden><i class="ph-duotone ph-trash" aria-hidden="true"></i></button>
+        </header>
+        <div class="module-scroll activity-scroll">
+          <label class="module-search activity-search"><i class="ph-duotone ph-magnifying-glass" aria-hidden="true"></i><input id="activities-search" type="search" placeholder="گەڕان" aria-label="گەڕان لە چالاکییەکان"></label>
+          <div class="module-list activity-list" id="activities-list" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section class="screen module-screen" id="screen-tutorials" aria-labelledby="tutorials-title" hidden>
+        <header class="module-header">
+          <button class="module-back" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><i class="ph-bold ph-arrow-right" aria-hidden="true"></i></button>
+          <h1 id="tutorials-title">فێرکارییەکان</h1>
+          <span class="module-header-spacer" aria-hidden="true"></span>
+        </header>
+        <div class="module-scroll tutorials-scroll">
+          <div class="tutorial-list" id="tutorial-list"></div>
+        </div>
+      </section>
+
+      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-tutorial-detail" hidden>
+        <section class="filter-bottom-sheet module-bottom-sheet tutorial-detail-sheet" role="dialog" aria-modal="true" aria-labelledby="tutorial-detail-title">
+          <span class="sheet-handle" aria-hidden="true"></span>
+          <div class="tutorial-detail-heading"><span class="tutorial-number-badge" id="tutorial-detail-number"></span><h2 id="tutorial-detail-title"></h2></div>
+          <ol class="tutorial-steps" id="tutorial-detail-steps"></ol>
+          <div class="modal-actions"><button class="module-primary-button" type="button" data-close-modal>داخستن</button></div>
+        </section>
+      </div>
+
+      <section class="screen module-screen inventory-screen" id="screen-inventory" aria-labelledby="inventory-title" hidden>
+        <header class="dashboard-header inventory-header">
+          <div class="header-leading">
+            <button class="icon-button drawer-trigger" type="button" aria-label="کردنەوەی لیستی لاوەکی"><i class="ph-bold ph-list" aria-hidden="true"></i></button>
+            <button class="pro-crown" type="button" data-toast="XURMA PRO بە زوویی بۆت ئامادە دەبێت." aria-label="XURMA PRO"><i class="ph-duotone ph-crown" aria-hidden="true"></i></button>
+          </div>
+          <button class="brand-home-button" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><i class="ph-duotone ph-storefront" aria-hidden="true"></i><span>XURMA <b>SALE</b></span></button>
+        </header>
+        <div class="module-scroll inventory-screen-scroll">
+          <div class="inventory-screen-content">
+            <h1 class="visually-hidden" id="inventory-title">کۆگا</h1>
+            <div class="inventory-search-actions">
+              <label class="module-search"><i class="ph-duotone ph-magnifying-glass" aria-hidden="true"></i><input id="inventory-search" type="search" placeholder="گەڕان" aria-label="گەڕان لە کاڵاکان"></label>
+              <div class="inventory-action-grid">
+                <button class="toolbar-action" id="inventory-date-filter" type="button" aria-label="پاڵاوتنی بەرواری کاڵاکان"><i class="ph-duotone ph-calendar-blank" aria-hidden="true"></i><span>هەموو کات</span></button>
+                <button class="toolbar-action" id="inventory-barcode-open" type="button" aria-label="گەڕان بە بارکۆد"><i class="ph-duotone ph-qr-code" aria-hidden="true"></i></button>
+                <button class="toolbar-action" id="inventory-print" type="button" aria-label="چاپکردنی ڕاپۆرتی کۆگا"><i class="ph-duotone ph-printer" aria-hidden="true"></i></button>
+                <button class="toolbar-action" id="inventory-labels-open" type="button" aria-label="چاپکردنی لیبڵی بارکۆد"><i class="ph-duotone ph-tag" aria-hidden="true"></i></button>
+              </div>
+            </div>
+            <div class="inventory-category-chips" id="inventory-category-chips" role="group" aria-label="پاڵاوتن بە هاوپۆل"></div>
+            <div class="inventory-kpis" id="inventory-kpis" aria-live="polite"></div>
+            <div class="module-list inventory-products-list" id="inventory-products-list" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen module-screen pos-screen" id="screen-pos" aria-labelledby="pos-title" hidden>
+        <header class="pos-header">
+          <button class="module-back" id="pos-back" type="button" aria-label="گەڕانەوە بۆ پەڕەی پێشوو"><i class="ph-bold ph-arrow-right" aria-hidden="true"></i></button>
+          <button class="pos-price-mode" id="pos-price-mode" type="button" aria-label="گۆڕینی نرخی فرۆشتن و جوملە"><span id="pos-title">فرۆشی تاک</span><i class="ph-bold ph-caret-down" aria-hidden="true"></i></button>
+          <button class="pos-whatsapp" id="pos-whatsapp" type="button" aria-label="ناردنی پوختەی فرۆشتن بۆ WhatsApp"><i class="ph-duotone ph-whatsapp-logo" aria-hidden="true"></i></button>
+        </header>
+        <div class="module-scroll pos-scroll">
+          <div class="pos-content">
+            <div class="pos-hardware-strip" id="pos-hardware-strip" hidden>
+              <label class="module-search"><i class="ph-duotone ph-barcode" aria-hidden="true"></i><input id="pos-hardware-input" type="text" autocomplete="off" placeholder="تکایە کلیک لێرە بکە و کاڵاکانت بە بارکۆد سکانەر سکان..." aria-label="سکانکردنی بارکۆد"></label>
+              <button class="pos-close-scan" id="pos-close-scan" type="button" aria-label="داخستن"><i class="ph-bold ph-x" aria-hidden="true"></i></button>
+            </div>
+            <div class="pos-camera-preview" id="pos-camera-preview" hidden>
+              <span class="camera-viewfinder" aria-hidden="true"><i class="ph-duotone ph-qr-code"></i></span>
+              <button id="pos-simulate-scan" type="button">سکانکردنی تاقیکاری</button>
+            </div>
+            <div class="pos-customer-card" id="pos-customer-open" role="button" tabindex="0" aria-label="هەڵبژاردنی کڕیار">
+              <span class="pos-customer-icon"><i class="ph-duotone ph-user-circle" aria-hidden="true"></i></span>
+              <span class="pos-customer-copy"><small>ناوی کڕیار</small><strong id="pos-selected-customer">گەڕان بۆ کڕیارەکان</strong></span>
+              <button class="pos-clear-customer" id="pos-clear-customer" type="button" aria-label="لابردنی کڕیار" hidden><i class="ph-bold ph-x" aria-hidden="true"></i></button>
+              <i class="ph-bold ph-caret-down pos-customer-chevron" aria-hidden="true"></i>
+            </div>
+            <div class="pos-toolbar">
+              <label class="module-search"><i class="ph-duotone ph-magnifying-glass" aria-hidden="true"></i><input id="pos-product-search" type="search" placeholder="گەڕان" aria-label="گەڕان لە کاڵاکان"></label>
+              <button class="toolbar-action pos-tool-button" id="pos-scan-mode" type="button" aria-label="گۆڕینی شێوازی سکانکردن"><i class="ph-duotone ph-qr-code" aria-hidden="true"></i></button>
+              <button class="toolbar-action pos-tool-button" id="pos-custom-item-open" type="button" aria-label="زیادکردنی کاڵای خێرا"><i class="ph-duotone ph-note-pencil" aria-hidden="true"></i></button>
+              <button class="toolbar-action pos-sort" id="pos-sort" type="button" aria-label="ڕیزکردن بە پیتی A-Z" aria-pressed="false"><i class="ph-bold ph-sort-ascending" aria-hidden="true"></i></button>
+            </div>
+            <div class="inventory-category-chips pos-category-chips" id="pos-category-chips" role="group" aria-label="پاڵاوتن بە هاوپۆل"></div>
+            <div class="pos-product-grid" id="pos-product-grid" aria-live="polite"></div>
+          </div>
+        </div>
+        <div class="pos-cart-bar" id="pos-cart-bar">
+          <button class="pos-cart-count" id="pos-cart-open" type="button"><small>کاڵا زیادکراوەکان</small><strong id="pos-cart-count-label">0 کاڵاکان ⌄</strong></button>
+          <button class="pos-cart-total" id="pos-checkout-open" type="button"><i class="ph-duotone ph-shopping-bag" aria-hidden="true"></i><strong id="pos-cart-total-label">0 د.ع</strong></button>
+        </div>
+      </section>
+
+      <section class="screen module-screen sales-screen" id="screen-sales" aria-labelledby="sales-title" hidden>
+        <header class="dashboard-header sales-header">
+          <div class="header-leading">
+            <button class="icon-button drawer-trigger" type="button" aria-label="کردنەوەی لیستی لاوەکی"><i class="ph-bold ph-list" aria-hidden="true"></i></button>
+            <button class="pro-crown" type="button" data-toast="XURMA PRO بە زوویی بۆت ئامادە دەبێت." aria-label="XURMA PRO"><i class="ph-duotone ph-crown" aria-hidden="true"></i></button>
+          </div>
+          <button class="brand-home-button" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><i class="ph-duotone ph-storefront" aria-hidden="true"></i><span>XURMA <b>SALE</b></span></button>
+        </header>
+        <div class="module-scroll sales-scroll">
+          <div class="sales-content">
+            <h1 class="visually-hidden" id="sales-title">فرۆشتنەکان</h1>
+            <button class="sales-date-banner" id="sales-date-range" type="button"><span><i class="ph-duotone ph-calendar-blank" aria-hidden="true"></i><span>بەرواری فرۆشتن</span></span><strong id="sales-date-range-label">هەموو کات</strong></button>
+            <div class="module-toolbar sales-toolbar">
+              <label class="module-search"><i class="ph-duotone ph-magnifying-glass" aria-hidden="true"></i><input id="sales-search" type="search" placeholder="دەتوانیت بە بارکۆدی کاڵای فرۆشراو بگەڕێیت..." aria-label="گەڕان لە فرۆشتنەکان"></label>
+              <button class="toolbar-action" id="sales-date-cycle" type="button" aria-label="گۆڕینی پاڵاوتنی بەرواری فرۆشتن"><i class="ph-duotone ph-calendar-blank" aria-hidden="true"></i></button>
+              <button class="toolbar-action" id="sales-print" type="button" aria-label="چاپکردنی ڕاپۆرتی فرۆشتن"><i class="ph-duotone ph-printer" aria-hidden="true"></i></button>
+            </div>
+            <div class="module-list sales-list" id="sales-list" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="pos-receipt-print" id="pos-receipt-print" hidden aria-label="پسووڵەی فرۆشتن"></section>
+      <section class="inventory-label-print" id="inventory-label-print" hidden aria-label="لیبڵی بارکۆدی کاڵا"></section>
+
+      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-inventory-barcode" hidden>
+        <form class="filter-bottom-sheet module-bottom-sheet module-modal-form" id="inventory-barcode-form" role="dialog" aria-modal="true" aria-labelledby="inventory-barcode-title">
+          <span class="sheet-handle" aria-hidden="true"></span><h2 id="inventory-barcode-title">گەڕان بە بارکۆد</h2>
+          <div class="module-sheet-fields"><div class="form-field"><label for="inventory-barcode-input">بارکۆد</label><input id="inventory-barcode-input" autocomplete="off" placeholder="بارکۆدی کاڵا بنووسە" required></div></div>
+          <div class="modal-actions"><button class="module-secondary-button" type="button" data-close-modal>داخستن</button><button class="module-primary-button" type="submit">گەڕان</button></div>
+        </form>
+      </div>
+      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-inventory-labels" hidden>
+        <form class="filter-bottom-sheet module-bottom-sheet module-modal-form" id="inventory-label-form" role="dialog" aria-modal="true" aria-labelledby="inventory-label-title">
+          <span class="sheet-handle" aria-hidden="true"></span><h2 id="inventory-label-title">چاپکردنی لیبڵی بارکۆد</h2>
+          <div class="module-sheet-fields"><div class="form-field"><label for="inventory-label-product">کاڵا</label><select id="inventory-label-product" required></select></div><div class="form-field"><label for="inventory-label-quantity">ژمارەی لیبڵ</label><input id="inventory-label-quantity" type="number" min="1" max="100" step="1" value="1" required></div></div>
+          <div class="modal-actions"><button class="module-secondary-button" type="button" data-close-modal>داخستن</button><button class="module-primary-button" type="submit"><i class="ph-duotone ph-printer" aria-hidden="true"></i> چاپکردنی لیبڵەکان</button></div>
+        </form>
+      </div>
+      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-inventory-edit" hidden>
+        <form class="filter-bottom-sheet module-bottom-sheet module-modal-form" id="inventory-edit-form" role="dialog" aria-modal="true" aria-labelledby="inventory-edit-title">
+          <span class="sheet-handle" aria-hidden="true"></span><h2 id="inventory-edit-title">دەستکاریکردنی کاڵا</h2><input id="inventory-edit-id" type="hidden">
+          <div class="module-sheet-fields"><div class="form-field"><label for="inventory-edit-name">ناوی کاڵا</label><input id="inventory-edit-name" required></div><div class="form-field"><label for="inventory-edit-barcode">بارکۆد</label><input id="inventory-edit-barcode" required></div><div class="form-field"><label for="inventory-edit-stock">دانەی کۆگا</label><input id="inventory-edit-stock" type="number" min="0" step="1" required></div><div class="form-field"><label for="inventory-edit-cost">تێچوو</label><input id="inventory-edit-cost" type="number" min="0" step="1" required></div><div class="form-field"><label for="inventory-edit-price">نرخی فرۆشتن</label><input id="inventory-edit-price" type="number" min="0" step="1" required></div></div>
+          <div class="modal-actions"><button class="module-danger-button" id="inventory-edit-delete" type="button">سڕینەوە</button><button class="module-primary-button" type="submit">نوێکردنەوە</button></div>
+        </form>
+      </div>
+      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-pos-customer" hidden>
+        <section class="filter-bottom-sheet module-bottom-sheet pos-customer-sheet" role="dialog" aria-modal="true" aria-labelledby="pos-customer-title">
+          <span class="sheet-handle" aria-hidden="true"></span><div class="sheet-title-row"><h2 id="pos-customer-title">ناوی کڕیار</h2><button class="module-secondary-button" id="pos-new-customer-open" type="button">+ زیادکردن</button></div>
+          <label class="module-search"><i class="ph-duotone ph-magnifying-glass" aria-hidden="true"></i><input id="pos-customer-search" type="search" placeholder="گەڕان بۆ کڕیارەکان"></label>
+          <div class="module-list pos-customer-list" id="pos-customer-list"></div>
+          <div class="modal-actions"><button class="module-secondary-button" type="button" data-close-modal>داخستن</button></div>
+        </section>
+      </div>
+      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-pos-new-customer" hidden>
+        <form class="filter-bottom-sheet module-bottom-sheet module-modal-form" id="pos-new-customer-form" role="dialog" aria-modal="true" aria-labelledby="pos-new-customer-title">
+          <span class="sheet-handle" aria-hidden="true"></span><h2 id="pos-new-customer-title">زیادکردنی کڕیارێکی نوێ</h2>
+          <div class="module-sheet-fields"><div class="form-field"><label for="pos-new-customer-name">ناو *</label><input id="pos-new-customer-name" required></div><div class="form-field"><label for="pos-new-customer-phone">ژ.مۆبایل *</label><input id="pos-new-customer-phone" type="tel" required></div><div class="form-field"><label for="pos-new-customer-address">ناونیشان</label><input id="pos-new-customer-address"></div><div class="form-field"><label for="pos-new-customer-email">ئیمەیڵ</label><input id="pos-new-customer-email" type="email"></div><div class="form-field"><label for="pos-new-customer-notes">تێبینی</label><textarea id="pos-new-customer-notes" rows="2"></textarea></div></div>
+          <div class="modal-actions"><button class="module-secondary-button" type="button" data-close-modal>داخستن</button><button class="module-primary-button" type="submit">زیادکردن</button></div>
+        </form>
+      </div>
+      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-pos-custom-item" hidden>
+        <form class="filter-bottom-sheet module-bottom-sheet module-modal-form" id="pos-custom-item-form" role="dialog" aria-modal="true" aria-labelledby="pos-custom-item-title">
+          <span class="sheet-handle" aria-hidden="true"></span><h2 id="pos-custom-item-title">زیادکردنی کاڵای خێرا</h2>
+          <div class="module-sheet-fields"><div class="form-field"><label for="pos-custom-name">ناوی کاڵا</label><input id="pos-custom-name" required></div><div class="form-field"><label for="pos-custom-price">نرخ</label><input id="pos-custom-price" type="number" min="1" step="1" required></div><div class="form-field"><label for="pos-custom-quantity">دانە</label><input id="pos-custom-quantity" type="number" min="1" step="1" value="1" required></div></div>
+          <div class="modal-actions"><button class="module-secondary-button" type="button" data-close-modal>داخستن</button><button class="module-primary-button" type="submit">زیادکردن بۆ سەبەتە</button></div>
+        </form>
+      </div>
+      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-pos-checkout" hidden>
+        <form class="filter-bottom-sheet module-bottom-sheet pos-checkout-sheet" id="pos-checkout-form" role="dialog" aria-modal="true" aria-labelledby="pos-checkout-title">
+          <span class="sheet-handle" aria-hidden="true"></span><h2 id="pos-checkout-title">پێداچوونەوە بە فرۆشتن</h2>
+          <div class="pos-checkout-lines" id="pos-checkout-lines"></div>
+          <div class="pos-checkout-fields"><div class="form-field"><label for="pos-discount">داشکاندن IQD</label><input id="pos-discount" type="number" min="0" step="1" value="0"></div><div class="pos-checkout-totals" id="pos-checkout-totals"></div></div>
+          <div class="pos-payment-toggle" id="pos-payment-toggle" role="group" aria-label="شێوازی پارەدان"><button type="button" data-pos-payment="cash" class="is-active">نەقد</button><button type="button" data-pos-payment="credit">قەرز</button></div>
+          <p class="pos-credit-hint" id="pos-credit-hint" hidden>بۆ فرۆشتنی قەرز، کڕیارێک هەڵبژێرە.</p>
+          <button class="module-primary-button pos-complete-sale" id="pos-complete-sale" type="submit"><i class="ph-bold ph-check-circle" aria-hidden="true"></i> تەواوکردنی فرۆشتن و پرینت</button>
+          <div class="modal-actions"><button class="module-secondary-button" type="button" data-close-modal>گەڕانەوە بۆ سەبەتە</button></div>
+        </form>
+      </div>
+      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-pos-receipt" hidden>
+        <section class="filter-bottom-sheet module-bottom-sheet pos-receipt-sheet" role="dialog" aria-modal="true" aria-labelledby="pos-receipt-title">
+          <span class="sheet-handle" aria-hidden="true"></span><h2 id="pos-receipt-title">پسووڵەی فرۆشتن</h2><div id="pos-receipt-summary"></div>
+          <div class="modal-actions"><button class="module-secondary-button" id="pos-receipt-whatsapp" type="button"><i class="ph-duotone ph-whatsapp-logo"></i> WhatsApp</button><button class="module-primary-button" id="pos-receipt-print-button" type="button"><i class="ph-duotone ph-printer"></i> چاپکردنی وەسڵ</button></div>
+          <button class="module-secondary-button pos-receipt-close" id="pos-receipt-close" type="button">داخستن</button>
+        </section>
+      </div>
+      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="modal-sales-invoice" hidden>
+        <section class="filter-bottom-sheet module-bottom-sheet sales-invoice-sheet" role="dialog" aria-modal="true" aria-labelledby="sales-invoice-title">
+          <span class="sheet-handle" aria-hidden="true"></span><h2 id="sales-invoice-title">وردەکاری پسووڵە</h2><div id="sales-invoice-content"></div>
+          <div class="sales-invoice-actions"><button class="module-secondary-button" id="sales-invoice-return" type="button"><i class="ph-duotone ph-arrow-u-up-left"></i> گەڕاندنەوەی کاڵا</button><button class="module-secondary-button" id="sales-invoice-whatsapp" type="button"><i class="ph-duotone ph-whatsapp-logo"></i> WhatsApp</button><button class="module-primary-button" id="sales-invoice-print" type="button"><i class="ph-duotone ph-printer"></i> پرینتکردنی وەسڵ</button></div>
+          <button class="module-secondary-button pos-receipt-close" type="button" data-close-modal>داخستن</button>
+        </section>
+      </div>
+      <section class="sales-invoice-print" id="sales-invoice-print" hidden aria-label="پسووڵەی فرۆشتن"></section>
 
       <section class="screen module-screen" id="screen-add-product" aria-labelledby="add-product-title" hidden>
         <header class="module-header">
@@ -524,6 +771,92 @@
         </div>
         <button class="module-fab" id="safe-add-open" type="button" aria-label="زیادکردنی مامەڵە"><i class="ph-bold ph-plus" aria-hidden="true"></i></button>
       </section>
+
+      <section class="screen module-screen" id="screen-low-stock" aria-labelledby="low-stock-title" hidden>
+        <header class="module-header">
+          <button class="module-back" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><i class="ph-bold ph-arrow-right" aria-hidden="true"></i></button>
+          <h1 id="low-stock-title">کاڵا کەمبووەکان</h1>
+          <button class="module-header-action csv-trigger" id="low-stock-export" type="button" aria-label="داگرتنی فایلی کاڵا کەمبووەکان"><i class="ph-duotone ph-file-xls" aria-hidden="true"></i></button>
+        </header>
+        <div class="module-scroll inventory-scroll">
+          <div class="module-toolbar inventory-toolbar">
+            <label class="module-search"><i class="ph-duotone ph-magnifying-glass" aria-hidden="true"></i><input id="low-stock-search" type="search" placeholder="گەڕان" aria-label="گەڕان بە ناو یان بارکۆد"></label>
+            <button class="toolbar-action inventory-sort" id="low-stock-sort" type="button" aria-label="ڕیزکردن بە پیتی A-Z" aria-pressed="false"><i class="ph-bold ph-sort-ascending" aria-hidden="true"></i></button>
+          </div>
+          <div class="module-list inventory-list" id="low-stock-list" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section class="screen module-screen" id="screen-expired-items" aria-labelledby="expired-items-title" hidden>
+        <header class="module-header">
+          <button class="module-back" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><i class="ph-bold ph-arrow-right" aria-hidden="true"></i></button>
+          <h1 id="expired-items-title">کاڵا بەسەرچووەکان</h1>
+          <button class="module-header-action csv-trigger" id="expired-items-export" type="button" aria-label="داگرتنی فایلی کاڵای بەسەرچوو"><i class="ph-duotone ph-file-xls" aria-hidden="true"></i></button>
+        </header>
+        <div class="module-scroll inventory-scroll">
+          <div class="module-toolbar inventory-toolbar">
+            <label class="module-search"><i class="ph-duotone ph-magnifying-glass" aria-hidden="true"></i><input id="expired-items-search" type="search" placeholder="گەڕان" aria-label="گەڕان بە ناو یان بارکۆد"></label>
+            <button class="toolbar-action inventory-sort" id="expired-items-sort" type="button" aria-label="ڕیزکردن بە پیتی A-Z" aria-pressed="false"><i class="ph-bold ph-sort-ascending" aria-hidden="true"></i></button>
+          </div>
+          <div class="module-list inventory-list" id="expired-items-list" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section class="screen module-screen" id="screen-wasted-items" aria-labelledby="wasted-items-title" hidden>
+        <header class="module-header">
+          <button class="module-back" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><i class="ph-bold ph-arrow-right" aria-hidden="true"></i></button>
+          <h1 id="wasted-items-title">کاڵا بەفیڕۆچووەکان</h1>
+          <button class="module-header-action csv-trigger" id="wasted-items-export" type="button" aria-label="داگرتنی تۆماری کاڵای بەفیڕۆچوو"><i class="ph-duotone ph-file-xls" aria-hidden="true"></i></button>
+        </header>
+        <div class="module-scroll inventory-scroll">
+          <div class="module-toolbar inventory-toolbar">
+            <label class="module-search"><i class="ph-duotone ph-magnifying-glass" aria-hidden="true"></i><input id="wasted-items-search" type="search" placeholder="گەڕان" aria-label="گەڕان لە تۆماری بەفیڕۆچوون"></label>
+            <button class="toolbar-action inventory-sort" id="wasted-items-sort" type="button" aria-label="ڕیزکردن بە پیتی A-Z" aria-pressed="false"><i class="ph-bold ph-sort-ascending" aria-hidden="true"></i></button>
+          </div>
+          <div class="module-list inventory-list" id="wasted-items-list" aria-live="polite"></div>
+        </div>
+        <button class="module-fab" id="add-waste-open" type="button" aria-label="زیادکردنی کاڵای بەفیڕۆچوو"><i class="ph-duotone ph-plus-square" aria-hidden="true"></i></button>
+      </section>
+
+      <section class="screen module-screen" id="screen-delivery-cities" aria-labelledby="delivery-cities-title" hidden>
+        <header class="module-header">
+          <button class="module-back" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><i class="ph-bold ph-arrow-right" aria-hidden="true"></i></button>
+          <h1 id="delivery-cities-title">شارەکانی گەیاندن</h1>
+          <span class="module-header-spacer" aria-hidden="true"></span>
+        </header>
+        <div class="module-scroll city-scroll">
+          <div class="module-toolbar city-toolbar">
+            <label class="module-search"><i class="ph-duotone ph-magnifying-glass" aria-hidden="true"></i><input id="delivery-city-search" type="search" placeholder="گەڕان" aria-label="گەڕان لە شارەکانی گەیاندن"></label>
+          </div>
+          <div class="module-list city-list" id="delivery-city-list" aria-live="polite"></div>
+        </div>
+        <button class="module-fab" id="add-city-open" type="button" aria-label="زیادکردنی شار"><i class="ph-bold ph-plus" aria-hidden="true"></i></button>
+      </section>
+
+      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-add-waste" hidden>
+        <form class="filter-bottom-sheet module-bottom-sheet module-modal-form" id="waste-form" role="dialog" aria-modal="true" aria-labelledby="waste-form-title">
+          <span class="sheet-handle" aria-hidden="true"></span>
+          <h2 id="waste-form-title">زیادکردنی کاڵای بەفیڕۆچووەی نوێ</h2>
+          <div class="module-sheet-fields">
+            <div class="form-field"><label for="waste-product">کاڵا *</label><select id="waste-product" required><option value="" selected disabled>گەڕان بۆ کاڵاکان</option></select></div>
+            <div class="form-field"><label for="waste-quantity">دانەی کاڵا *</label><input id="waste-quantity" type="number" min="1" step="1" placeholder="دانەی کاڵا" required></div>
+            <div class="form-field"><label for="waste-reason">هۆکار</label><textarea id="waste-reason" rows="2" placeholder="هۆکار" maxlength="240"></textarea></div>
+          </div>
+          <div class="modal-actions"><button class="module-secondary-button" type="button" data-close-modal>داخستن</button><button class="module-primary-button" type="submit">زیادکردن</button></div>
+        </form>
+      </div>
+
+      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-add-city" hidden>
+        <form class="filter-bottom-sheet module-bottom-sheet module-modal-form" id="delivery-city-form" role="dialog" aria-modal="true" aria-labelledby="delivery-city-form-title">
+          <span class="sheet-handle" aria-hidden="true"></span>
+          <h2 id="delivery-city-form-title">زیادکردنی شار</h2>
+          <div class="module-sheet-fields">
+            <div class="form-field"><label for="delivery-city-name">ناوی شار</label><input id="delivery-city-name" placeholder="ناوی شار" maxlength="80" required></div>
+            <div class="form-field"><label for="delivery-city-fee">نرخی گەیاندن</label><input id="delivery-city-fee" type="number" min="0" step="1" placeholder="نرخی گەیاندن" required></div>
+          </div>
+          <div class="modal-actions"><button class="module-secondary-button" type="button" data-close-modal>پاشگەزبوونەوە</button><button class="module-primary-button" id="delivery-city-submit" type="submit">زیادکردن</button></div>
+        </form>
+      </div>
 
       <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-add-category" hidden>
         <form class="filter-bottom-sheet module-bottom-sheet module-modal-form" id="category-manager-form" role="dialog" aria-modal="true" aria-labelledby="category-manager-title">
