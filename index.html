@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="ckb" dir="rtl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#5C1D16">
+    <meta name="description" content="XURMA SALE — سیستەمی زیرەکی فرۆشتن و بەڕێوەبردنی فرۆشگا.">
+    <title>XURMA SALE - سیستەمی فرۆشتن</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://unpkg.com/lucide@latest" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <main class="app-frame" id="app">
+      <section class="screen splash-screen is-visible" id="splash-screen" aria-label="پێشوازی">
+        <svg class="kilim-pattern splash-pattern" viewBox="0 0 240 240" aria-hidden="true">
+          <defs>
+            <pattern id="splash-kilim" width="72" height="72" patternUnits="userSpaceOnUse">
+              <path d="M36 4 68 36 36 68 4 36Z M36 18 54 36 36 54 18 36Z" fill="none" stroke="white" stroke-width="1.4"/>
+              <path d="M36 27 45 36 36 45 27 36Z" fill="white"/>
+            </pattern>
+          </defs>
+          <rect width="240" height="240" fill="url(#splash-kilim)"/>
+        </svg>
+        <button class="splash-skip" id="splash-skip" type="button" aria-label="بازدانەوەی پێشوازی">
+          <span class="brand-emblem brand-emblem-large" aria-hidden="true">
+            <svg viewBox="0 0 72 72" role="img">
+              <path d="M36 54V31M36 34C25 29 21 22 22 14c9 2 15 7 17 16M37 33c3-10 10-15 19-16 0 9-5 16-18 20M34 35C25 35 18 31 14 25c7-3 15-2 23 5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.3"/>
+              <path d="M28 52h18l-3 9H31z" fill="currentColor" opacity=".92"/>
+              <path d="M27 48h20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3"/>
+              <path d="m49 48 7 7-7 7m7-7H45" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/>
+            </svg>
+          </span>
+          <span class="splash-wordmark">XURMA <b>SALE</b></span>
+          <span class="splash-welcome">بەخێربێیت بۆ XURMA SALE</span>
+          <span class="splash-tap">بۆ بەردەوامبوون پەنجە لێبدە</span>
+        </button>
+        <span class="splash-version">XURMA DIGITAL · 01</span>
+      </section>
+
+      <section class="screen setup-screen" id="language-screen" aria-labelledby="language-title" hidden>
+        <div class="setup-content">
+          <header class="setup-header">
+            <a class="small-brand" href="#" aria-label="XURMA SALE">
+              <span class="brand-emblem brand-emblem-small" aria-hidden="true">
+                <svg viewBox="0 0 72 72"><path d="M36 54V31M36 34C25 29 21 22 22 14c9 2 15 7 17 16M37 33c3-10 10-15 19-16 0 9-5 16-18 20M34 35C25 35 18 31 14 25c7-3 15-2 23 5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.3"/><path d="M28 52h18l-3 9H31z" fill="currentColor"/><path d="M27 48h20m2 0 7 7-7 7m7-7H45" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/></svg>
+              </span>
+              <span>XURMA SALE</span>
+            </a>
+            <span class="step-kicker">بەخێربێیت <span>01 / 03</span></span>
+          </header>
+
+          <div class="setup-heading">
+            <span class="eyebrow">یەکەم هەنگاو</span>
+            <h1 id="language-title">زمان هەڵبژێرە</h1>
+            <p>زمانی دڵخوازت هەڵبژێرە بۆ بەکارهێنانی XURMA SALE.</p>
+          </div>
+
+          <div class="language-grid" id="language-options" role="radiogroup" aria-label="زمانی ئەپ">
+            <button class="language-option is-selected" type="button" role="radio" aria-checked="true" data-language="ckb">
+              <svg class="flag" viewBox="0 0 42 28" aria-label="ئاڵای کوردستان">
+                <rect width="42" height="9.34" fill="#E53935"/><rect y="9.33" width="42" height="9.34" fill="#fff"/><rect y="18.66" width="42" height="9.34" fill="#168447"/>
+                <circle cx="21" cy="14" r="5.2" fill="#F6C343"/>
+                <g stroke="#F6C343" stroke-width="1.25" transform="translate(21 14)">
+                  <path d="M0-8v2M0 6v2M-8 0h2M6 0h2M-5.7-5.7l1.4 1.4M4.3 4.3l1.4 1.4M5.7-5.7 4.3-4.3M-4.3 4.3l-1.4 1.4"/>
+                </g>
+              </svg>
+              <span class="language-name">کوردی</span><span class="language-native">کوردیی ناوەندی</span>
+              <span class="language-check"><i data-lucide="check"></i></span>
+            </button>
+            <button class="language-option" type="button" role="radio" aria-checked="false" data-language="en">
+              <svg class="flag" viewBox="0 0 42 28" aria-label="ئاڵای بەریتانیا"><rect width="42" height="28" fill="#21468B"/><path d="m0 0 42 28M42 0 0 28" stroke="#fff" stroke-width="6"/><path d="m0 0 42 28M42 0 0 28" stroke="#C8102E" stroke-width="2.3"/><path d="M21 0v28M0 14h42" stroke="#fff" stroke-width="9"/><path d="M21 0v28M0 14h42" stroke="#C8102E" stroke-width="4.3"/></svg>
+              <span class="language-name">English</span><span class="language-native">United Kingdom</span>
+              <span class="language-check"><i data-lucide="check"></i></span>
+            </button>
+            <button class="language-option" type="button" role="radio" aria-checked="false" data-language="ar">
+              <svg class="flag" viewBox="0 0 42 28" aria-label="ئاڵای عێراق"><rect width="42" height="9.34" fill="#CE1126"/><rect y="9.33" width="42" height="9.34" fill="#fff"/><rect y="18.66" width="42" height="9.34" fill="#111"/><text x="21" y="16.5" fill="#168447" text-anchor="middle" font-size="5" font-weight="700">الله أكبر</text></svg>
+              <span class="language-name">العربية</span><span class="language-native">العراق</span>
+              <span class="language-check"><i data-lucide="check"></i></span>
+            </button>
+            <button class="language-option" type="button" role="radio" aria-checked="false" data-language="es">
+              <svg class="flag" viewBox="0 0 42 28" aria-label="ئاڵای ئیسپانیا"><rect width="42" height="7" fill="#AA151B"/><rect y="7" width="42" height="14" fill="#F1BF00"/><rect y="21" width="42" height="7" fill="#AA151B"/><path d="M12 11h3v7h-3z" fill="#AA151B"/></svg>
+              <span class="language-name">Español</span><span class="language-native">España</span>
+              <span class="language-check"><i data-lucide="check"></i></span>
+            </button>
+            <button class="language-option" type="button" role="radio" aria-checked="false" data-language="pt">
+              <svg class="flag" viewBox="0 0 42 28" aria-label="ئاڵای پورتوگال"><rect width="17" height="28" fill="#046A38"/><rect x="17" width="25" height="28" fill="#DA291C"/><circle cx="17" cy="14" r="5" fill="#F7D116"/><circle cx="17" cy="14" r="2.8" fill="#fff"/></svg>
+              <span class="language-name">Português</span><span class="language-native">Portugal</span>
+              <span class="language-check"><i data-lucide="check"></i></span>
+            </button>
+            <button class="language-option" type="button" role="radio" aria-checked="false" data-language="fr">
+              <svg class="flag" viewBox="0 0 42 28" aria-label="ئاڵای فەڕەنسا"><rect width="14" height="28" fill="#002395"/><rect x="14" width="14" height="28" fill="#fff"/><rect x="28" width="14" height="28" fill="#ED2939"/></svg>
+              <span class="language-name">Français</span><span class="language-native">France</span>
+              <span class="language-check"><i data-lucide="check"></i></span>
+            </button>
+            <button class="language-option" type="button" role="radio" aria-checked="false" data-language="de">
+              <svg class="flag" viewBox="0 0 42 28" aria-label="ئاڵای ئەڵمانیا"><rect width="42" height="9.34" fill="#111"/><rect y="9.33" width="42" height="9.34" fill="#D00"/><rect y="18.66" width="42" height="9.34" fill="#FFCE00"/></svg>
+              <span class="language-name">Deutsch</span><span class="language-native">Deutschland</span>
+              <span class="language-check"><i data-lucide="check"></i></span>
+            </button>
+          </div>
+
+          <footer class="setup-footer">
+            <button class="primary-button" id="language-continue" type="button">
+              <span>بەردەوامبوون</span><i data-lucide="arrow-left"></i>
+            </button>
+            <span class="secure-caption"><i data-lucide="shield-check"></i> ئەزموونێکی تایبەت و پارێزراو</span>
+          </footer>
+        </div>
+      </section>
+
+      <section class="screen onboarding-screen" id="onboarding-screen" aria-label="پێشەکی ئەپ" hidden>
+        <header class="flow-header">
+          <a class="small-brand" href="#" aria-label="XURMA SALE">
+            <span class="brand-emblem brand-emblem-small" aria-hidden="true"><svg viewBox="0 0 72 72"><path d="M36 54V31M36 34C25 29 21 22 22 14c9 2 15 7 17 16M37 33c3-10 10-15 19-16 0 9-5 16-18 20M34 35C25 35 18 31 14 25c7-3 15-2 23 5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.3"/><path d="M28 52h18l-3 9H31z" fill="currentColor"/><path d="M27 48h20m2 0 7 7-7 7m7-7H45" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/></svg></span>
+            <span>XURMA SALE</span>
+          </a>
+          <button class="text-button" id="skip-onboarding" type="button">بازدانەوە <i data-lucide="arrow-left"></i></button>
+        </header>
+        <div class="onboarding-body">
+          <div class="onboarding-art" id="onboarding-art" aria-hidden="true"></div>
+          <div class="onboarding-copy">
+            <span class="eyebrow" id="onboarding-kicker">XURMA SALE · 01</span>
+            <h1 id="onboarding-title"></h1>
+            <p id="onboarding-description"></p>
+          </div>
+          <div class="slide-dots" id="slide-dots" aria-label="پێشکەوتنی پێشەکی"></div>
+        </div>
+        <footer class="flow-footer onboarding-footer">
+          <button class="primary-button" id="onboarding-next" type="button"><span>دواتر</span><i data-lucide="arrow-left"></i></button>
+          <span class="footer-note">XURMA SALE <span>·</span> بۆ فرۆشگایەکی زیرەک</span>
+        </footer>
+      </section>
+
+      <section class="screen survey-screen" id="survey-screen" aria-labelledby="survey-question" hidden>
+        <header class="flow-header">
+          <button class="back-button" id="survey-back" type="button" aria-label="گەڕانەوە"><i data-lucide="arrow-right"></i></button>
+          <a class="small-brand" href="#" aria-label="XURMA SALE">
+            <span class="brand-emblem brand-emblem-small" aria-hidden="true"><svg viewBox="0 0 72 72"><path d="M36 54V31M36 34C25 29 21 22 22 14c9 2 15 7 17 16M37 33c3-10 10-15 19-16 0 9-5 16-18 20M34 35C25 35 18 31 14 25c7-3 15-2 23 5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.3"/><path d="M28 52h18l-3 9H31z" fill="currentColor"/><path d="M27 48h20m2 0 7 7-7 7m7-7H45" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/></svg></span>
+            <span>XURMA SALE</span>
+          </a>
+          <span class="step-kicker">ڕێکخستنی سەرەتایی</span>
+        </header>
+        <div class="survey-content">
+          <div class="survey-progress">
+            <span class="eyebrow" id="survey-step-label">هەنگاوی ١ لە ٤</span>
+            <div class="survey-progress-track" id="survey-progress" aria-label="پێشکەوتنی پرسیارنامە"></div>
+          </div>
+          <div class="survey-heading">
+            <span class="survey-icon"><i data-lucide="store"></i></span>
+            <h1 id="survey-question"></h1>
+            <p id="survey-hint">وەڵامی نزیکترین بۆ خۆت هەڵبژێرە</p>
+          </div>
+          <div class="survey-options" id="survey-options" role="radiogroup" aria-labelledby="survey-question"></div>
+          <p class="privacy-note"><i data-lucide="lock-keyhole"></i><span>ئێمە فیدباکەکانتان بە گرنگ وەردەگرین و بەکاریدەهێنین بۆ باشترکردنی ئەپەکەمان. داتاکانتان لای ئێمە سەلامەتن و تەنها بۆ دابینکردنی ئەزموونێکی باشتر بۆتان بەکاردەهێنرێت.</span></p>
+          <button class="primary-button survey-submit" id="survey-next" type="button" disabled><span>دواتر</span><i data-lucide="arrow-left"></i></button>
+        </div>
+      </section>
+
+      <section class="screen dashboard-screen" id="dashboard-screen" aria-label="پەڕەی سەرەکی" hidden>
+        <header class="dashboard-header">
+          <div class="header-leading">
+            <button class="icon-button drawer-trigger" id="drawer-open" type="button" aria-label="کردنەوەی لیستی لاوەکی"><i data-lucide="menu"></i></button>
+            <button class="pro-crown" type="button" data-toast="XURMA PRO بە زوویی بۆت ئامادە دەبێت." aria-label="XURMA PRO"><i data-lucide="crown"></i></button>
+          </div>
+          <a class="dashboard-brand" href="#" aria-label="XURMA SALE - سەرەکی">
+            <span class="dashboard-wordmark">XURMA <b>SALE</b><small>بەڕێوەبردنی فرۆشگا</small></span>
+            <span class="brand-emblem dashboard-emblem" aria-hidden="true">
+              <svg viewBox="0 0 72 72"><path d="M36 54V31M36 34C25 29 21 22 22 14c9 2 15 7 17 16M37 33c3-10 10-15 19-16 0 9-5 16-18 20M34 35C25 35 18 31 14 25c7-3 15-2 23 5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.3"/><path d="M28 52h18l-3 9H31z" fill="currentColor"/><path d="M27 48h20m2 0 7 7-7 7m7-7H45" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/></svg>
+            </span>
+          </a>
+        </header>
+
+        <div class="dashboard-scroll">
+          <div class="dashboard-content">
+            <section class="hero-card" aria-label="پوختەی دارایی">
+              <svg class="kilim-pattern hero-pattern" viewBox="0 0 240 240" aria-hidden="true"><defs><pattern id="hero-kilim" width="70" height="70" patternUnits="userSpaceOnUse"><path d="M35 3 67 35 35 67 3 35Z M35 16 54 35 35 54 16 35Z" fill="none" stroke="white" stroke-width="1.3"/><path d="M35 26 44 35 35 44 26 35Z" fill="white"/></pattern></defs><rect width="240" height="240" fill="url(#hero-kilim)"/></svg>
+              <div class="hero-top">
+                <div class="hero-top-tools">
+                  <div class="hero-period"><i data-lucide="calendar-days"></i><span>کۆتا ٣٠ ڕۆژ</span></div>
+                  <button class="visibility-toggle" id="visibility-toggle" type="button" aria-label="شاردنەوەی زانیاری دارایی" aria-pressed="false"><i data-lucide="eye"></i></button>
+                </div>
+                <div class="hero-label">کۆی قازانجی فرۆشی نەقدی</div>
+                <div class="hero-amount-row"><strong class="hero-profit" id="profit-amount">0</strong><span>دینار</span></div>
+                <div class="hero-caption">پوختەی دارایی فرۆشگاکەت</div>
+              </div>
+              <div class="hero-bottom">
+                <div class="hero-metric"><span>کۆی فرۆشی نەقدی</span><strong><bdi>0</bdi> دینار</strong></div>
+                <span class="hero-divider"></span>
+                <div class="hero-metric"><span>پسوولەکان</span><strong>0</strong></div>
+              </div>
+            </section>
+
+            <section class="action-section" aria-labelledby="daily-actions-title">
+              <div class="section-title-row"><div><span class="eyebrow">خزمەتگوزارییە خێراکان</span><h2 id="daily-actions-title">بەڕێوەبردنی ڕۆژانە</h2></div><span class="section-count">٠١</span></div>
+              <div class="action-container action-grid-6">
+                <button class="action-card" type="button" data-toast="بەشی زیادکردنی کاڵا بە زوویی دەکرێتەوە."><span class="action-icon icon-terracotta"><i data-lucide="package-plus"></i></span><span>زیادکردنی کاڵا</span></button>
+                <button class="action-card" type="button" data-toast="بەشی کڕیارەکان بە زوویی دەکرێتەوە."><span class="action-icon icon-gold"><i data-lucide="users-round"></i></span><span>کڕیارەکان</span></button>
+                <button class="action-card" type="button" data-toast="بەشی قیستەکان بە زوویی دەکرێتەوە."><span class="action-icon icon-green"><i data-lucide="hand-coins"></i></span><span>قیستەکان</span></button>
+                <button class="action-card" type="button" data-toast="بەشی هاوپۆلەکان بە زوویی دەکرێتەوە."><span class="action-icon icon-plum"><i data-lucide="tags"></i></span><span>هاوپۆل</span></button>
+                <button class="action-card" type="button" data-toast="بەشی کڕینەکان بە زوویی دەکرێتەوە."><span class="action-icon icon-blue"><i data-lucide="shopping-bag"></i></span><span>کڕینەکان</span></button>
+                <button class="action-card" type="button" data-toast="بەشی قاسە بە زوویی دەکرێتەوە."><span class="action-icon icon-rose"><i data-lucide="wallet"></i></span><span>قاسە</span></button>
+              </div>
+            </section>
+
+            <button class="store-promo" type="button" data-toast="دروستکردنی فرۆشگای ئۆنلاین بە زوویی دەستبەجێ دەبێت.">
+              <svg class="kilim-pattern promo-pattern" viewBox="0 0 240 240" aria-hidden="true"><defs><pattern id="promo-kilim" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M32 2 62 32 32 62 2 32Z M32 15 49 32 32 49 15 32Z" fill="none" stroke="white" stroke-width="1.4"/><path d="M32 25 39 32 32 39 25 32Z" fill="white"/></pattern></defs><rect width="240" height="240" fill="url(#promo-kilim)"/></svg>
+              <span class="store-promo-content"><span class="promo-eyebrow"><i data-lucide="sparkles"></i> فرۆشگاکەت، لە هەموو شوێنێک</span><strong>فرۆشگای ئۆنلاین دروست بکە</strong><span class="promo-button">دروستکردنی فرۆشگا <i data-lucide="arrow-left"></i></span></span>
+              <span class="store-illustration" aria-hidden="true"><i data-lucide="store"></i><i data-lucide="shopping-bag"></i></span>
+            </button>
+
+            <section class="action-section" aria-labelledby="stock-actions-title">
+              <div class="section-title-row"><div><span class="eyebrow">چاودێری کۆگا</span><h2 id="stock-actions-title">ئاگادارییەکان</h2></div><span class="section-count">٠٢</span></div>
+              <div class="action-container action-grid-4">
+                <button class="action-card" type="button" data-toast="کاڵای کەمبووەکانت لێرە دەبینیت."><span class="action-icon icon-amber"><i data-lucide="package-search"></i></span><span>کاڵا کەمبووەکان</span></button>
+                <button class="action-card" type="button" data-toast="کاڵا بەسەرچووەکانت لێرە دەبینیت."><span class="action-icon icon-rose"><i data-lucide="calendar-x-2"></i></span><span>کاڵا بەسەرچووەکان</span></button>
+                <button class="action-card" type="button" data-toast="کاڵا بەفیڕۆچووەکانت لێرە دەبینیت."><span class="action-icon icon-blue"><i data-lucide="package-x"></i></span><span>کاڵا بەفیڕۆچووەکان</span></button>
+                <button class="action-card delivery-action" type="button" data-toast="شارەکانی گەیاندن بە زوویی دەکرێتەوە."><span class="action-icon icon-green"><i data-lucide="map-pinned"></i></span><span>شارەکانی گەیاندن</span><span class="new-badge">نوێ</span></button>
+              </div>
+            </section>
+
+            <section class="pro-banner" aria-labelledby="pro-title">
+              <svg class="kilim-pattern pro-pattern" viewBox="0 0 240 240" aria-hidden="true"><defs><pattern id="pro-kilim" width="68" height="68" patternUnits="userSpaceOnUse"><path d="M34 3 65 34 34 65 3 34Z M34 17 51 34 34 51 17 34Z" fill="none" stroke="#A84E24" stroke-width="1.4"/></pattern></defs><rect width="240" height="240" fill="url(#pro-kilim)"/></svg>
+              <div class="pro-banner-head"><span class="pro-mark"><i data-lucide="crown"></i> XURMA PRO</span><span class="pro-sparkle">✦</span></div>
+              <h2 id="pro-title">بزنسەکەت گەورەترە و پێویستت بە سیستەمە؟</h2>
+              <p>بەڕێوەبەری زیرەک XURMA PRO بە گونجاوترین نرخ بەردەستە</p>
+              <div class="feature-chips"><span>قەرزەکان</span><span>ڕاپۆرتی ورد</span><span>ئۆنلاین و ئۆفلاین</span><span>کڕین و دابینکەر و مەندوب</span></div>
+              <button class="pro-cta" type="button" data-toast="تیمی XURMA PRO بە زوویی پەیوەندیت پێوە دەکات.">لێرە کلیک بکە بۆ بینینی زانیاری زیاتر <i data-lucide="arrow-left"></i></button>
+            </section>
+
+            <section class="action-section settings-section" aria-labelledby="more-actions-title">
+              <div class="section-title-row"><div><span class="eyebrow">زیاتر لە XURMA</span><h2 id="more-actions-title">ئامراز و ڕێکخستنەکان</h2></div><span class="section-count">٠٣</span></div>
+              <div class="action-container action-grid-3">
+                <button class="action-card" type="button" data-toast="ڕێکخستنی فرۆشگا بە زوویی دەکرێتەوە."><span class="action-icon icon-terracotta"><i data-lucide="settings-2"></i></span><span>ڕێکخستنی فرۆشگا</span></button>
+                <button class="action-card" type="button" data-toast="چالاکییەکانی فرۆشگاکەت لێرە دەردەکەون."><span class="action-icon icon-gold"><i data-lucide="activity"></i></span><span>چالاکییەکان</span></button>
+                <button class="action-card" type="button" data-toast="فێرکارییەکان بە زوویی بەردەست دەبن."><span class="action-icon icon-blue"><i data-lucide="graduation-cap"></i></span><span>فێرکارییەکان</span></button>
+              </div>
+            </section>
+
+            <footer class="dashboard-footer"><span class="brand-emblem footer-emblem" aria-hidden="true"><svg viewBox="0 0 72 72"><path d="M36 54V31M36 34C25 29 21 22 22 14c9 2 15 7 17 16M37 33c3-10 10-15 19-16 0 9-5 16-18 20M34 35C25 35 18 31 14 25c7-3 15-2 23 5" fill="none" stroke="currentColor" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M28 52h18l-3 9H31z" fill="currentColor"/></svg></span><span>دروستکراوە بە <b>XURMA DIGITAL</b></span></footer>
+          </div>
+        </div>
+
+        <nav class="bottom-nav" aria-label="ناوبەری خوارەوە">
+          <button class="bottom-tab is-active" type="button" data-toast="لە پەڕەی سەرەکیت."><i data-lucide="house"></i><span>سەرەکی</span></button>
+          <button class="bottom-tab" type="button" data-toast="بەشی کۆگا بە زوویی دەکرێتەوە."><i data-lucide="boxes"></i><span>کۆگا</span></button>
+          <button class="bottom-tab bottom-tab-center" type="button" data-toast="سکانەری بارکۆد و QR بە زوویی دەستبەجێ دەبێت." aria-label="سکانکردنی کاڵا"><span class="scanner-button"><i data-lucide="scan-line"></i></span></button>
+          <button class="bottom-tab" type="button" data-toast="فرۆشتنەکانت بە زوویی دەبینیت."><i data-lucide="receipt-text"></i><span>فرۆشتنەکان</span></button>
+          <button class="bottom-tab" type="button" data-toast="ڕاپۆرتەکانت بە زوویی دەبینیت."><i data-lucide="chart-no-axes-combined"></i><span>ڕاپۆرتەکان</span></button>
+        </nav>
+
+        <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+        <aside class="side-drawer" id="side-drawer" aria-label="لیستی لاوەکی" aria-hidden="true">
+          <div class="drawer-head">
+            <a class="dashboard-brand" href="#" aria-label="XURMA SALE">
+              <span class="brand-emblem dashboard-emblem" aria-hidden="true"><svg viewBox="0 0 72 72"><path d="M36 54V31M36 34C25 29 21 22 22 14c9 2 15 7 17 16M37 33c3-10 10-15 19-16 0 9-5 16-18 20M34 35C25 35 18 31 14 25c7-3 15-2 23 5" fill="none" stroke="currentColor" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M28 52h18l-3 9H31z" fill="currentColor"/><path d="M27 48h20m2 0 7 7-7 7m7-7H45" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <span class="dashboard-wordmark">XURMA <b>SALE</b><small>بەڕێوەبردنی فرۆشگا</small></span>
+            </a>
+            <button class="icon-button drawer-close" id="drawer-close" type="button" aria-label="داخستنی لیست"><i data-lucide="x"></i></button>
+          </div>
+          <div class="drawer-profile"><span class="profile-avatar"><i data-lucide="store"></i></span><span><b>فرۆشگای من</b><small>بەخێربێیت بۆ XURMA</small></span><i class="profile-chevron" data-lucide="chevron-left"></i></div>
+          <div class="drawer-links">
+            <button type="button" data-toast="پڕۆفایلی فرۆشگاکەت."><i data-lucide="store"></i><span>زانیاری فرۆشگا</span><i data-lucide="chevron-left"></i></button>
+            <button type="button" data-toast="ڕێکخستنەکان بە زوویی دەکرێنەوە."><i data-lucide="settings-2"></i><span>ڕێکخستنەکان</span><i data-lucide="chevron-left"></i></button>
+            <button type="button" data-toast="یارمەتی و فێرکارییەکان."><i data-lucide="circle-help"></i><span>یارمەتی و پشتیوانی</span><i data-lucide="chevron-left"></i></button>
+          </div>
+          <div class="drawer-bottom">
+            <button class="replay-intro" id="replay-intro" type="button"><i data-lucide="rotate-ccw"></i><span>پیشاندانەوەی پێشەکی ئەپ</span><i data-lucide="chevron-left"></i></button>
+            <span class="drawer-version">XURMA SALE <span>·</span> وەشانی 1.0</span>
+          </div>
+        </aside>
+        <div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
+      </section>
+    </main>
+  </body>
+</html>
