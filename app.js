@@ -1,5 +1,27 @@
 (() => {
   const STORAGE_KEY = "xurma-sale-onboarding-complete";
+  const SUPABASE_URL = "https://qgrdsjisxfmgphcgwrld.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_8iCpQrSoQu_TpzB_N_H5F5";
+  const supabaseClient = window.supabase && typeof window.supabase.createClient === "function"
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+    : null;
+  let currentAuthUser = null;
+  let currentAuthProfile = null;
+  let cloudAccountReady = false;
+  let subscriptionBlocked = false;
+  const authenticatedScreens = new Set([
+    "dashboard", "addProduct", "customers", "customerDetails", "installments", "debts",
+    "categories", "purchases", "safe", "lowStock", "expiredItems", "wastedItems",
+    "deliveryCities", "storeSettings", "activities", "tutorials", "inventory", "pos",
+    "sales", "reports", "backup", "appLanguage", "appSettings"
+  ]);
+  const subscriptionPlanNames = {
+    trial: "٧ ڕۆژ تاقیکردنەوە",
+    free: "پلانی سەرەتایی",
+    monthly: "پلانی مانگانە",
+    semiannual: "پلانی ٦ مانگی",
+    annual: "پلانی ساڵانە"
+  };
   const I18N = {
     ckb: {
       home: "سەرەکی", inventory: "کۆگا", sales: "فرۆشتنەکان", reports: "ڕاپۆرتەکان",
@@ -86,6 +108,8 @@
     language: document.querySelector("#language-screen"),
     onboarding: document.querySelector("#onboarding-screen"),
     survey: document.querySelector("#survey-screen"),
+    login: document.querySelector("#login-screen"),
+    signup: document.querySelector("#signup-screen"),
     dashboard: document.querySelector("#dashboard-screen"),
     addProduct: document.querySelector("#screen-add-product"),
     customers: document.querySelector("#screen-customers"),
@@ -141,7 +165,7 @@
     },
     {
       title: "داتاکانت پارێزراون",
-      description: "داتاکانت پارێزراون و دەتوانیت بەردەوام کۆپییەک لە داتاکنت لە گۆگڵ درایڤەکەی خۆتدا هەڵبگریت و بە هیچ شێوەیەک ئێمە ناتوانین داتاکانت ببینین",
+      description: "داتاکانت لەسەر ئامێرەکەت و لە هەوری XURMA SALE هەڵدەگیرێن بۆ ئەوەی لە ئامێرە جیاوازەکان دەستت پێیان بگات؛ هەمیشە باکئەپێکی زیاتر هەڵبگرە.",
       illustration: "secure"
     }
   ];
@@ -385,6 +409,11 @@
   }
 
   function showScreen(name) {
+    if (authenticatedScreens.has(name) && !cloudAccountReady) {
+      name = "login";
+    } else if (authenticatedScreens.has(name) && subscriptionBlocked) {
+      name = "subscriptions";
+    }
     Object.entries(screens).forEach(([screenName, element]) => {
       const isVisible = screenName === name;
       element.hidden = !isVisible;
@@ -938,6 +967,15 @@
       selectedRestockProductId: null,
       editingCityId: null
     };
+    let cloudSyncTimer = null;
+    let cloudSyncInFlight = false;
+    let cloudSyncDirty = false;
+    let cloudSyncSuppressed = false;
+    let cloudRealtimeChannel = null;
+    let subscriptionExpiryTimer = null;
+    let authLoadPromise = null;
+    let authLoadUserId = "";
+    let authLoadGeneration = 0;
 
     const todayISO = () => {
       const today = new Date();
@@ -1051,6 +1089,7 @@
       try {
         localStorage.setItem(key, JSON.stringify(nextValue));
         moduleState[stateKey] = nextValue;
+        queueCloudSync();
         return true;
       } catch (error) {
         storageFailure(error, "داتاکە پاشەکەوت نەکرا. شوێنی بەردەست لە بیرگەکە بپشکنە.");
@@ -1067,6 +1106,7 @@
           localStorage.setItem(key, value);
           written.push(key);
         });
+        queueCloudSync();
         return true;
       } catch (error) {
         written.reverse().forEach((key) => {
@@ -1353,7 +1393,7 @@
     }
 
     const profileMetadataKeys = new Set(["xurma_store_profiles", "xurma_active_store_profile"]);
-    const profileGlobalKeys = new Set(["xurma_language", "xurma_app_prefs", "xurma-theme", "xurma_last_backup_at", "xurma_plan", "xurma_auto_backup_snapshot", "xurma_auto_backup_date"]);
+    const profileGlobalKeys = new Set(["xurma_language", "xurma_app_prefs", "xurma-theme", "xurma_last_backup_at", "xurma_plan", "xurma_auto_backup_snapshot", "xurma_auto_backup_date", "xurma_cloud_local_pending_user"]);
     let storeProfiles = [];
     let activeStoreProfileId = "";
 
@@ -1361,7 +1401,7 @@
       const data = {};
       for (let index = 0; index < localStorage.length; index += 1) {
         const key = localStorage.key(index);
-        if (key && key.startsWith("xurma_") && !profileMetadataKeys.has(key) && !profileGlobalKeys.has(key)) {
+        if (key && key.startsWith("xurma_") && !key.startsWith("xurma_cloud_cached_profile_") && !profileMetadataKeys.has(key) && !profileGlobalKeys.has(key)) {
           data[key] = localStorage.getItem(key);
         }
       }
@@ -1483,7 +1523,7 @@
       const removeKeys = [];
       for (let index = 0; index < localStorage.length; index += 1) {
         const key = localStorage.key(index);
-        if (key && key.startsWith("xurma_") && !profileMetadataKeys.has(key) && !profileGlobalKeys.has(key)) {
+        if (key && key.startsWith("xurma_") && !key.startsWith("xurma_cloud_cached_profile_") && !profileMetadataKeys.has(key) && !profileGlobalKeys.has(key)) {
           removeKeys.push(key);
         }
       }
@@ -1492,6 +1532,7 @@
         xurma_store_profiles: JSON.stringify(nextProfiles),
         xurma_active_store_profile: profileId
       }, removeKeys)) {
+        if (!markLocalStoreForCloudSync()) return;
         window.location.reload();
       }
     }
@@ -1518,7 +1559,7 @@
         const removeKeys = [];
         for (let index = 0; index < localStorage.length; index += 1) {
           const key = localStorage.key(index);
-          if (key && key.startsWith("xurma_") && !profileMetadataKeys.has(key) && !profileGlobalKeys.has(key)) {
+          if (key && key.startsWith("xurma_") && !key.startsWith("xurma_cloud_cached_profile_") && !profileMetadataKeys.has(key) && !profileGlobalKeys.has(key)) {
             removeKeys.push(key);
           }
         }
@@ -1529,6 +1570,7 @@
         }, removeKeys)) {
           return false;
         }
+        if (!markLocalStoreForCloudSync()) return false;
         window.location.reload();
         return true;
       }
@@ -1601,11 +1643,543 @@
     window.xurmaDeleteStoreProfile = (profileId) => confirmDataAction(`delete-profile:${profileId}`);
     initializeStoreProfiles();
 
+    function markLocalStoreForCloudSync() {
+      if (!currentAuthUser || !cloudAccountReady) return true;
+      try {
+        localStorage.setItem("xurma_cloud_local_pending_user", currentAuthUser.id);
+        return true;
+      } catch (error) {
+        storageFailure(error, "داتای نوێ پاشەکەوت کرا، بەڵام نەتوانرا بۆ هەور نیشانە بکرێت. پێش نوێکردنەوە دووبارە هەوڵ بدە.");
+        return false;
+      }
+    }
+
+    function setCloudSyncStatus(state, detail = "") {
+      const badge = byId("cloud-sync-status");
+      if (!badge) return;
+      badge.hidden = !currentAuthUser;
+      const labels = {
+        saving: "پاشەکەوت دەکرێت لە هەور…",
+        saved: "پاشەکەوتکرا لە هەور ☁️",
+        offline: "ئینتەرنێت نییە؛ داتا لە ئامێرەکە پارێزراوە",
+        error: "پاشەکەوت لە هەور سەرکەوتوو نەبوو"
+      };
+      badge.textContent = labels[state] || "";
+      badge.title = detail || labels[state] || "";
+      badge.dataset.syncState = state;
+    }
+
+    function collectCloudStorePayload() {
+      return {
+        user_id: currentAuthUser.id,
+        products: moduleState.products,
+        sales: moduleState.invoices,
+        customers: moduleState.customers,
+        debts: moduleState.debtsLedger,
+        installments: moduleState.installments,
+        settings: {
+          ...moduleState.storeSettings,
+          xurmaSale: {
+            categories: moduleState.categories,
+            purchases: moduleState.purchases,
+            suppliers: moduleState.suppliers,
+            waste: moduleState.waste,
+            deliveryCities: moduleState.deliveryCities,
+            activities: moduleState.activities,
+            safeTransactions: moduleState.safeTransactions,
+            safeBalance: moduleState.safeBalance,
+            currency: moduleState.currency
+          }
+        }
+      };
+    }
+
+    async function syncStoreData() {
+      if (!supabaseClient || !currentAuthUser || !cloudAccountReady) return false;
+      if (cloudSyncInFlight) {
+        cloudSyncDirty = true;
+        return false;
+      }
+      if (!navigator.onLine) {
+        cloudSyncDirty = true;
+        setCloudSyncStatus("offline");
+        return false;
+      }
+      cloudSyncInFlight = true;
+      cloudSyncDirty = false;
+      setCloudSyncStatus("saving");
+      let saved = false;
+      try {
+        const { error } = await supabaseClient
+          .from("store_data")
+          .upsert(collectCloudStorePayload(), { onConflict: "user_id" });
+        if (error) {
+          setCloudSyncStatus("error", error.message);
+          cloudSyncDirty = true;
+          return false;
+        }
+        saved = true;
+        setCloudSyncStatus("saved");
+        return true;
+      } catch (error) {
+        setCloudSyncStatus("error", error instanceof Error ? error.message : String(error));
+        cloudSyncDirty = true;
+        return false;
+      } finally {
+        cloudSyncInFlight = false;
+        if (saved && cloudSyncDirty) queueCloudSync();
+      }
+    }
+
+    function queueCloudSync() {
+      if (cloudSyncSuppressed || !currentAuthUser || !cloudAccountReady) return;
+      cloudSyncDirty = true;
+      if (!navigator.onLine) {
+        setCloudSyncStatus("offline");
+        return;
+      }
+      setCloudSyncStatus("saving");
+      window.clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = window.setTimeout(() => {
+        syncStoreData();
+      }, 450);
+    }
+
+    function applyCloudStoreRow(row) {
+      const cloudSettings = row.settings && typeof row.settings === "object" && !Array.isArray(row.settings)
+        ? row.settings
+        : {};
+      const extras = cloudSettings.xurmaSale && typeof cloudSettings.xurmaSale === "object" && !Array.isArray(cloudSettings.xurmaSale)
+        ? cloudSettings.xurmaSale
+        : {};
+      const settings = { ...defaultStoreSettings, ...cloudSettings };
+      delete settings.xurmaSale;
+      const arrayJSON = (value, fallback = []) => JSON.stringify(Array.isArray(value) ? value : fallback);
+      const safeBalance = Number(extras.safeBalance);
+      const currency = extras.currency === "USD" ? "USD" : "IQD";
+      const values = {
+        xurma_products: arrayJSON(row.products),
+        xurma_invoices: arrayJSON(row.sales),
+        xurma_customers: arrayJSON(row.customers),
+        xurma_debts_ledger: arrayJSON(row.debts),
+        xurma_installments: arrayJSON(row.installments),
+        xurma_categories: arrayJSON(extras.categories, categoryDefaults),
+        xurma_purchases: arrayJSON(extras.purchases),
+        xurma_suppliers: arrayJSON(extras.suppliers),
+        xurma_waste: arrayJSON(extras.waste),
+        xurma_delivery_cities: arrayJSON(extras.deliveryCities),
+        xurma_activities: arrayJSON(extras.activities),
+        xurma_safe_transactions: arrayJSON(extras.safeTransactions),
+        xurma_safe_balance: String(Number.isFinite(safeBalance) && safeBalance >= 0 ? safeBalance : 0),
+        xurma_currency: currency,
+        xurma_store_settings: JSON.stringify(settings)
+      };
+      cloudSyncSuppressed = true;
+      try {
+        if (!writeStorageAtomically(values)) {
+          throw new Error("Cloud data could not be saved to local storage.");
+        }
+        moduleState.products = JSON.parse(values.xurma_products);
+        moduleState.invoices = JSON.parse(values.xurma_invoices);
+        moduleState.customers = JSON.parse(values.xurma_customers);
+        moduleState.debtsLedger = JSON.parse(values.xurma_debts_ledger);
+        moduleState.installments = JSON.parse(values.xurma_installments);
+        moduleState.categories = JSON.parse(values.xurma_categories);
+        moduleState.purchases = JSON.parse(values.xurma_purchases);
+        moduleState.suppliers = JSON.parse(values.xurma_suppliers);
+        moduleState.waste = JSON.parse(values.xurma_waste);
+        moduleState.deliveryCities = JSON.parse(values.xurma_delivery_cities);
+        moduleState.activities = JSON.parse(values.xurma_activities);
+        moduleState.safeTransactions = JSON.parse(values.xurma_safe_transactions);
+        moduleState.safeBalance = Number(values.xurma_safe_balance);
+        moduleState.currency = currency;
+        moduleState.storeSettings = settings;
+        const refreshedProfiles = storeProfiles.map((profile) => profile.id === activeStoreProfileId
+          ? { ...profile, data: { ...profile.data, ...values } }
+          : profile);
+        if (refreshedProfiles.some((profile) => profile.id === activeStoreProfileId)) {
+          if (!writeStorageAtomically({ xurma_store_profiles: JSON.stringify(refreshedProfiles) })) {
+            throw new Error("Cloud data could not be saved to the active store profile.");
+          }
+          storeProfiles = refreshedProfiles;
+          renderStoreProfiles();
+        }
+      } finally {
+        cloudSyncSuppressed = false;
+      }
+    }
+
+    async function fetchCloudProfile(userId) {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const { data, error } = await supabaseClient
+          .from("profiles")
+          .select("plan_type, subscription_status, expires_at, is_admin")
+          .eq("id", userId)
+          .maybeSingle();
+        if (error) throw error;
+        if (data) return data;
+        if (attempt < 2) {
+          await new Promise((resolve) => window.setTimeout(resolve, 350));
+        }
+      }
+      throw new Error("پڕۆفایلی هەژمارەکەت نەدۆزرایەوە.");
+    }
+
+    function cacheCloudProfile(userId, profile) {
+      try {
+        localStorage.setItem(`xurma_cloud_cached_profile_${userId}`, JSON.stringify(profile));
+      } catch (error) {
+        storageFailure(error, "زانیاری هەژماری هەور لەسەر ئەم ئامێرە کۆپی نەکرا.");
+      }
+    }
+
+    function readCachedCloudProfile(userId) {
+      try {
+        const raw = localStorage.getItem(`xurma_cloud_cached_profile_${userId}`);
+        if (raw === null) return null;
+        const profile = JSON.parse(raw);
+        if (!profile || typeof profile !== "object" || Array.isArray(profile)) {
+          throw new TypeError("Cached cloud profile has an invalid format.");
+        }
+        return profile;
+      } catch (error) {
+        storageFailure(error, "زانیاری هەژماری پاشەکەوتکراو نەتوانرا بخوێندرێتەوە.");
+        return null;
+      }
+    }
+
+    function isCloudNetworkError(error) {
+      const message = error instanceof Error ? error.message : String(error || "");
+      return !navigator.onLine || error instanceof TypeError || /failed to fetch|network|timeout|connection/i.test(message);
+    }
+
+    function getSubscriptionPlanKey(profile) {
+      const planType = String(profile.plan_type || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+      const planKeys = {
+        trial: "trial", trialing: "trial", "7_day_trial": "trial", trial_7_days: "trial",
+        free: "free", monthly: "monthly", month: "monthly", "1_month": "monthly",
+        semiannual: "semiannual", "6_month": "semiannual", "6_months": "semiannual",
+        annual: "annual", yearly: "annual", "12_month": "annual", "12_months": "annual"
+      };
+      return planKeys[planType] || "free";
+    }
+
+    function refreshSubscriptionAccess(profile) {
+      const planKey = getSubscriptionPlanKey(profile);
+      const isAdmin = profile.is_admin === true;
+      const expiresAt = profile.expires_at ? Date.parse(profile.expires_at) : NaN;
+      const remainingDays = Number.isFinite(expiresAt)
+        ? Math.max(0, Math.ceil((expiresAt - Date.now()) / 86400000))
+        : null;
+      const status = String(profile.subscription_status || "").toLowerCase();
+      subscriptionBlocked = !isAdmin && (
+        status === "expired" ||
+        status === "suspended" ||
+        (Number.isFinite(expiresAt) && expiresAt <= Date.now())
+      );
+      window.clearTimeout(subscriptionExpiryTimer);
+      if (!isAdmin && Number.isFinite(expiresAt) && expiresAt > Date.now()) {
+        subscriptionExpiryTimer = window.setTimeout(() => {
+          if (!currentAuthProfile) return;
+          refreshSubscriptionAccess(currentAuthProfile);
+          if (subscriptionBlocked) showScreen("subscriptions");
+        }, Math.min(expiresAt - Date.now() + 10, 2147483647));
+      }
+      const planLabel = isAdmin ? "بەڕێوەبەری سیستەم" : (subscriptionPlanNames[planKey] || String(profile.plan_type || "پلانی سەرەتایی"));
+      const summary = remainingDays === null ? planLabel : `${planLabel} · ${remainingDays} ڕۆژ ماوە`;
+      byId("cloud-plan-summary").textContent = summary;
+      byId("cloud-plan-summary").hidden = false;
+      byId("settings-account-email").textContent = currentAuthUser ? currentAuthUser.email || "هەژماری هەور" : "هەژماری هەور";
+      byId("settings-plan-summary").textContent = summary;
+      const notice = byId("subscription-account-notice");
+      notice.hidden = !subscriptionBlocked;
+      if (subscriptionBlocked) {
+        byId("subscription-account-message").textContent = status === "suspended"
+          ? "هەژمارەکەت بەهۆی وەستاندنەوە دەستی پێ ناگات."
+          : "ماوەی بەشدارییەکەت بەسەرچووە.";
+      }
+      moduleState.plan = isAdmin || planKey === "trial" ? "annual" : (planKey in planRank ? planKey : "free");
+      moduleState.selectedPlan = moduleState.plan;
+      moduleState.isPro = moduleState.plan !== "free";
+      renderSubscriptionPlans();
+    }
+
+    function subscribeToStoreChanges(userId) {
+      if (cloudRealtimeChannel) {
+        supabaseClient.removeChannel(cloudRealtimeChannel).catch(() => {});
+      }
+      cloudRealtimeChannel = supabaseClient
+        .channel(`store-data-${userId}`)
+        .on("postgres_changes", {
+          event: "*",
+          schema: "public",
+          table: "store_data",
+          filter: `user_id=eq.${userId}`
+        }, (change) => {
+          if (currentAuthUser?.id !== userId || !cloudAccountReady || cloudSyncDirty || cloudSyncInFlight) return;
+          if (change.eventType === "DELETE") {
+            setCloudSyncStatus("error", "The cloud store_data row was removed.");
+            return;
+          }
+          try {
+            applyCloudStoreRow(change.new);
+            setCloudSyncStatus("saved");
+            renderVisibleDataScreen();
+          } catch (error) {
+            setCloudSyncStatus("error", error instanceof Error ? error.message : String(error));
+          }
+        })
+        .subscribe((status) => {
+          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            setCloudSyncStatus("error", `Realtime subscription: ${status}`);
+          }
+        });
+    }
+
+    async function loadAuthenticatedUser(user) {
+      if (!supabaseClient || !user) return;
+      if (cloudAccountReady && currentAuthUser && currentAuthUser.id === user.id) return;
+      if (authLoadUserId === user.id && authLoadPromise) return authLoadPromise;
+      const generation = ++authLoadGeneration;
+      authLoadUserId = user.id;
+      currentAuthUser = user;
+      cloudAccountReady = false;
+      authLoadPromise = (async () => {
+        try {
+          let profile;
+          let storeResult;
+          let useLocalCache = false;
+          try {
+            profile = await fetchCloudProfile(user.id);
+            cacheCloudProfile(user.id, profile);
+            storeResult = await supabaseClient.from("store_data").select("*").eq("user_id", user.id).maybeSingle();
+            if (storeResult.error) throw storeResult.error;
+          } catch (error) {
+            const cachedProfile = isCloudNetworkError(error) ? readCachedCloudProfile(user.id) : null;
+            if (!cachedProfile) throw error;
+            profile = cachedProfile;
+            storeResult = { data: null, error: null };
+            useLocalCache = true;
+          }
+          if (generation !== authLoadGeneration || currentAuthUser?.id !== user.id) return;
+          currentAuthProfile = profile;
+          let preserveLocalData = false;
+          try {
+            preserveLocalData = localStorage.getItem("xurma_cloud_local_pending_user") === user.id;
+            if (preserveLocalData) localStorage.removeItem("xurma_cloud_local_pending_user");
+          } catch (error) {
+            throw new Error(`Local cloud migration state could not be read: ${error instanceof Error ? error.message : String(error)}`);
+          }
+          preserveLocalData = preserveLocalData || useLocalCache;
+          if (storeResult.data && !preserveLocalData) {
+            applyCloudStoreRow(storeResult.data);
+          }
+          refreshSubscriptionAccess(profile);
+          cloudAccountReady = true;
+          if (!useLocalCache) subscribeToStoreChanges(user.id);
+          if (useLocalCache) {
+            cloudSyncDirty = true;
+            setCloudSyncStatus(navigator.onLine ? "error" : "offline", "Cloud is unavailable; using the last local data and subscription status.");
+          } else if (storeResult.data && !preserveLocalData) {
+            setCloudSyncStatus("saved");
+          } else {
+            cloudSyncDirty = true;
+            await syncStoreData();
+          }
+          if (generation !== authLoadGeneration || currentAuthUser?.id !== user.id) return;
+          setAuthMessage("login", "");
+          setAuthMessage("signup", "");
+          showScreen(subscriptionBlocked ? "subscriptions" : "dashboard");
+        } catch (error) {
+          if (generation === authLoadGeneration && currentAuthUser?.id === user.id) {
+            cloudAccountReady = false;
+            showScreen("login");
+            setAuthMessage("login", `نەتوانرا داتاکانی هەژمارەکەت باربکرێن. ${error instanceof Error ? error.message : String(error)}`);
+          }
+          throw error;
+        } finally {
+          if (generation === authLoadGeneration) {
+            authLoadPromise = null;
+            authLoadUserId = "";
+          }
+        }
+
+        function renderVisibleDataScreen() {
+          const current = Object.entries(screens).find(([, screen]) => !screen.hidden);
+          if (!current) return;
+          const renderers = {
+            dashboard: renderDashboardReport,
+            addProduct: renderCategories,
+            customers: renderCustomers,
+            customerDetails: renderCustomerDetails,
+            installments: renderInstallments,
+            debts: renderDebts,
+            categories: renderCategoryList,
+            purchases: renderPurchases,
+            safe: renderSafe,
+            lowStock: renderLowStock,
+            expiredItems: renderExpiredItems,
+            wastedItems: renderWastedItems,
+            deliveryCities: renderDeliveryCities,
+            storeSettings: renderStoreSettings,
+            activities: renderActivities,
+            tutorials: renderTutorials,
+            inventory: renderInventory,
+            pos: renderPOS,
+            sales: renderSales,
+            reports: renderReports,
+            onlineStore: renderOnlineStore
+          };
+          if (renderers[current[0]]) renderers[current[0]]();
+        }
+      })();
+      return authLoadPromise;
+    }
+
+    function resetAuthenticatedState() {
+      authLoadGeneration += 1;
+      authLoadPromise = null;
+      authLoadUserId = "";
+      currentAuthUser = null;
+      currentAuthProfile = null;
+      cloudAccountReady = false;
+      subscriptionBlocked = false;
+      window.clearTimeout(subscriptionExpiryTimer);
+      cloudSyncDirty = false;
+      window.clearTimeout(cloudSyncTimer);
+      if (cloudRealtimeChannel && supabaseClient) {
+        supabaseClient.removeChannel(cloudRealtimeChannel).catch(() => {});
+      }
+      cloudRealtimeChannel = null;
+      byId("cloud-plan-summary").hidden = true;
+      byId("cloud-sync-status").hidden = true;
+      byId("subscription-account-notice").hidden = true;
+      byId("login-password").value = "";
+      byId("signup-password").value = "";
+      setAuthMessage("login", "");
+      setAuthMessage("signup", "");
+    }
+
+    function setAuthMessage(screenName, message) {
+      const messageElement = byId(`${screenName}-message`);
+      if (messageElement) messageElement.textContent = message;
+    }
+
+    async function initializeCloudAuthentication() {
+      if (!supabaseClient) {
+        setAuthMessage("login", "پەیوەندی بە هەوری Supabase بەردەست نییە.");
+        return;
+      }
+      supabaseClient.auth.onAuthStateChange((event, session) => {
+        if (session?.user) {
+          window.setTimeout(() => {
+            loadAuthenticatedUser(session.user).catch(() => {});
+          }, 0);
+        } else if (event === "SIGNED_OUT") {
+          resetAuthenticatedState();
+          showScreen("login");
+        }
+      });
+      const { data, error } = await supabaseClient.auth.getSession();
+      if (error) throw error;
+      if (data.session?.user) {
+        await loadAuthenticatedUser(data.session.user);
+      }
+    }
+
+    document.querySelectorAll("[data-auth-screen]").forEach((button) => {
+      button.addEventListener("click", () => {
+        setAuthMessage("login", "");
+        setAuthMessage("signup", "");
+        showScreen(button.dataset.authScreen === "signup" ? "signup" : "login");
+      });
+    });
+
+    byId("login-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const submit = byId("login-submit");
+      submit.disabled = true;
+      setAuthMessage("login", "چوونەژوورەوە...");
+      try {
+        if (!supabaseClient) throw new Error("پەیوەندی بە هەوری Supabase بەردەست نییە.");
+        const email = new FormData(form).get("email").toString().trim();
+        const password = new FormData(form).get("password").toString();
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        if (data.user) await loadAuthenticatedUser(data.user);
+      } catch (error) {
+        setAuthMessage("login", `چوونەژوورەوە سەرکەوتوو نەبوو. ${error instanceof Error ? error.message : String(error)}`);
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    byId("signup-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const submit = byId("signup-submit");
+      submit.disabled = true;
+      setAuthMessage("signup", "هەژمارەکەت دروست دەکرێت...");
+      try {
+        if (!supabaseClient) throw new Error("پەیوەندی بە هەوری Supabase بەردەست نییە.");
+        const formData = new FormData(form);
+        const shopName = formData.get("shop_name").toString().trim();
+        const phone = formData.get("phone").toString().trim();
+        const email = formData.get("email").toString().trim();
+        const password = formData.get("password").toString();
+        const { data, error } = await supabaseClient.auth.signUp({
+          email,
+          password,
+          options: { data: { shop_name: shopName, phone } }
+        });
+        if (error) throw error;
+        if (data.user && data.session) {
+          await loadAuthenticatedUser(data.user);
+        } else {
+          form.reset();
+          setAuthMessage("signup", "هەژمارەکە دروست کرا. تکایە ئیمەیڵەکەت پشتڕاست بکەرەوە، پاشان بچۆ ژوورەوە.");
+        }
+      } catch (error) {
+        setAuthMessage("signup", `دروستکردنی هەژمار سەرکەوتوو نەبوو. ${error instanceof Error ? error.message : String(error)}`);
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    document.querySelectorAll("[data-auth-logout]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          if (!supabaseClient) throw new Error("پەیوەندی بە هەوری Supabase بەردەست نییە.");
+          const { error } = await supabaseClient.auth.signOut();
+          if (error) throw error;
+          resetAuthenticatedState();
+          showScreen("login");
+        } catch (error) {
+          showToast(`چوونەدەرەوە سەرکەوتوو نەبوو. ${error instanceof Error ? error.message : String(error)}`);
+        } finally {
+          button.disabled = false;
+        }
+      });
+    });
+
+    window.addEventListener("online", () => {
+      if (currentAuthUser && cloudAccountReady && !cloudRealtimeChannel) {
+        subscribeToStoreChanges(currentAuthUser.id);
+      }
+      if (cloudSyncDirty) queueCloudSync();
+    });
+
+    initializeCloudAuthentication().catch((error) => {
+      setAuthMessage("login", `پەیوەندی هەور سەرکەوتوو نەبوو. ${error instanceof Error ? error.message : String(error)}`);
+    });
+
     function createBackupEnvelope() {
       const data = {};
       for (let index = 0; index < localStorage.length; index += 1) {
         const key = localStorage.key(index);
-        if (key && key.startsWith("xurma_")) {
+        if (key && key.startsWith("xurma_") && !key.startsWith("xurma_cloud_cached_profile_") && key !== "xurma_cloud_local_pending_user") {
           data[key] = localStorage.getItem(key);
         }
       }
@@ -1686,11 +2260,12 @@
       const currentKeys = [];
       for (let index = 0; index < localStorage.length; index += 1) {
         const key = localStorage.key(index);
-        if (key && key.startsWith("xurma_")) {
+        if (key && key.startsWith("xurma_") && !key.startsWith("xurma_cloud_cached_profile_") && key !== "xurma_cloud_local_pending_user") {
           currentKeys.push(key);
         }
       }
       if (writeStorageAtomically(Object.fromEntries(entries), currentKeys.filter((key) => !(key in envelope.data)))) {
+        if (!markLocalStoreForCloudSync()) return;
         showToast("باکئەپ بە سەرکەوتوویی گەڕێندرایەوە.");
         window.setTimeout(() => window.location.reload(), 500);
       }
@@ -1712,6 +2287,7 @@
       })) {
         return false;
       }
+      if (!markLocalStoreForCloudSync()) return false;
       storeProfiles = nextProfiles;
       renderStoreProfiles();
       closeModal(byId("modal-data-action-confirm"));
@@ -2107,7 +2683,18 @@
         const selectedMark = card.querySelector(".subscription-selected-mark");
         if (selectedMark) selectedMark.hidden = !selected;
       });
-      byId("subscription-current-plan").textContent = `پلانێکی چالاک: ${planLabels[moduleState.plan]}`;
+      const currentPlanLabel = currentAuthProfile
+        ? (currentAuthProfile.is_admin === true
+          ? "بەڕێوەبەری سیستەم"
+          : subscriptionPlanNames[getSubscriptionPlanKey(currentAuthProfile)] || planLabels[moduleState.plan])
+        : planLabels[moduleState.plan];
+      const currentExpiry = currentAuthProfile && currentAuthProfile.expires_at
+        ? Date.parse(currentAuthProfile.expires_at)
+        : NaN;
+      const currentDays = Number.isFinite(currentExpiry)
+        ? Math.max(0, Math.ceil((currentExpiry - Date.now()) / 86400000))
+        : null;
+      byId("subscription-current-plan").textContent = `پلانێکی چالاک: ${currentPlanLabel}${currentDays === null ? "" : ` · ${currentDays} ڕۆژ ماوە`}`;
       const toggle = byId("drawer-pro-toggle");
       if (toggle) {
         const shortLabels = { free: "FREE", monthly: "1M", semiannual: "6M", annual: "12M" };
@@ -2313,6 +2900,10 @@
       });
     });
     byId("subscription-activate").addEventListener("click", () => {
+      if (currentAuthUser && currentAuthProfile && currentAuthProfile.is_admin !== true) {
+        showToast("بۆ گۆڕینی پلان یان نوێکردنەوە، تکایە لە ڕێگەی پەیوەندییەکانی سەرەوە داواکاری بنێرە.");
+        return;
+      }
       setActivePlan(moduleState.selectedPlan);
     });
     byId("subscription-restore").addEventListener("click", () => {
@@ -2320,7 +2911,7 @@
     });
     byId("subscription-help").addEventListener("click", () => openModuleScreen("tutorials"));
     byId("subscription-gift").addEventListener("click", () => {
-      window.open(`https://wa.me/9647700583459?text=${encodeURIComponent("سڵاو، دەمەوێت زانیاری لەسەر پلانی دیاری XURMA SALE وەربگرم.")}`, "_blank", "noopener,noreferrer");
+      window.open(`https://wa.me/9647708884226?text=${encodeURIComponent("سڵاو، دەمەوێت زانیاری لەسەر پلانی دیاری XURMA SALE وەربگرم.")}`, "_blank", "noopener,noreferrer");
     });
     byId("online-store-copy-link").addEventListener("click", async () => {
       const storeSlug = String(moduleState.storeSettings.companyName || "xurma-sale")

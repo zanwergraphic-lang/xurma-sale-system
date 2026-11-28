@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
     <link rel="stylesheet" href="style.css">
     <script src="https://unpkg.com/lucide@latest" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="app.js" defer></script>
   </head>
   <body>
@@ -169,6 +170,66 @@
         </div>
       </section>
 
+      <section class="screen auth-screen" id="login-screen" aria-labelledby="login-title" hidden>
+        <div class="auth-shell">
+          <a class="auth-brand" href="#" aria-label="XURMA SALE">
+            <span class="auth-brand-icon"><i class="ph-duotone ph-storefront" aria-hidden="true"></i></span>
+            <span>XURMA <b>SALE</b><small>بەڕێوەبردنی فرۆشگا</small></span>
+          </a>
+          <div class="auth-card">
+            <span class="auth-kicker">بەخێربێیتەوە</span>
+            <h1 id="login-title">چوونەژوورەوە</h1>
+            <p class="auth-intro">بۆ بەڕێوەبردنی فرۆشگاکەت بچۆ ژوورەوە.</p>
+            <form class="auth-form" id="login-form">
+              <label for="login-email">ئیمەیڵ</label>
+              <input id="login-email" name="email" type="email" inputmode="email" autocomplete="email" dir="ltr" required>
+              <label for="login-password">وشەی نهێنی</label>
+              <input id="login-password" name="password" type="password" autocomplete="current-password" dir="ltr" required>
+              <button class="auth-primary-button" id="login-submit" type="submit">چوونەژوورەوە</button>
+            </form>
+            <p class="auth-message" id="login-message" role="status" aria-live="polite"></p>
+            <button class="auth-switch-button" type="button" data-auth-screen="signup">هەژمارت نییە؟ هەژمارێکی نوێ دروست بکە</button>
+          </div>
+          <footer class="auth-legal-footer">
+            <a href="#legal-policy-terms" data-legal-policy="terms">مەرجەکانی بەکارهێنان</a>
+            <a href="#legal-policy-privacy" data-legal-policy="privacy">سیاسەتی تایبەتمەندی</a>
+            <a href="#legal-policy-refund" data-legal-policy="refund">سیاسەتی گەڕاندنەوە</a>
+          </footer>
+        </div>
+      </section>
+
+      <section class="screen auth-screen" id="signup-screen" aria-labelledby="signup-title" hidden>
+        <div class="auth-shell">
+          <a class="auth-brand" href="#" aria-label="XURMA SALE">
+            <span class="auth-brand-icon"><i class="ph-duotone ph-storefront" aria-hidden="true"></i></span>
+            <span>XURMA <b>SALE</b><small>بەڕێوەبردنی فرۆشگا</small></span>
+          </a>
+          <div class="auth-card">
+            <span class="auth-kicker">هەژماری فرۆشگاکەت</span>
+            <h1 id="signup-title">هەژمارێکی نوێ دروست بکە</h1>
+            <p class="auth-intro">زانیارییەکانی خوارەوە پڕبکەرەوە بۆ بەردەوامبوون.</p>
+            <form class="auth-form" id="signup-form">
+              <label for="signup-shop-name">ناوی دوکان</label>
+              <input id="signup-shop-name" name="shop_name" autocomplete="organization" required>
+              <label for="signup-phone">ژمارە مۆبایل</label>
+              <input id="signup-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" required>
+              <label for="signup-email">ئیمەیڵ</label>
+              <input id="signup-email" name="email" type="email" inputmode="email" autocomplete="email" dir="ltr" required>
+              <label for="signup-password">وشەی نهێنی</label>
+              <input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="6" dir="ltr" required>
+              <button class="auth-primary-button" id="signup-submit" type="submit">دروستکردنی هەژمار</button>
+            </form>
+            <p class="auth-message" id="signup-message" role="status" aria-live="polite"></p>
+            <button class="auth-switch-button" type="button" data-auth-screen="login">هەژمارت هەیە؟ بچۆ ژوورەوە</button>
+          </div>
+          <footer class="auth-legal-footer">
+            <a href="#legal-policy-terms" data-legal-policy="terms">مەرجەکانی بەکارهێنان</a>
+            <a href="#legal-policy-privacy" data-legal-policy="privacy">سیاسەتی تایبەتمەندی</a>
+            <a href="#legal-policy-refund" data-legal-policy="refund">سیاسەتی گەڕاندنەوە</a>
+          </footer>
+        </div>
+      </section>
+
       <section class="screen dashboard-screen" id="dashboard-screen" aria-label="پەڕەی سەرەکی" hidden>
         <header class="dashboard-header">
           <div class="header-leading">
@@ -177,7 +238,7 @@
             <button class="pro-crown" type="button" data-open-screen="subscriptions" aria-label="XURMA PRO"><i class="ph-duotone ph-crown" aria-hidden="true"></i></button>
           </div>
           <a class="dashboard-brand" href="#" aria-label="XURMA SALE - سەرەکی">
-            <span class="dashboard-wordmark">XURMA <b>SALE</b><small>بەڕێوەبردنی فرۆشگا</small></span>
+            <span class="dashboard-wordmark">XURMA <b>SALE</b><small>بەڕێوەبردنی فرۆشگا</small><small class="cloud-plan-summary" id="cloud-plan-summary" hidden></small><small class="cloud-sync-status" id="cloud-sync-status" role="status" aria-live="polite" hidden></small></span>
             <span class="brand-emblem dashboard-emblem" aria-hidden="true"><i class="ph-duotone ph-storefront"></i></span>
           </a>
         </header>
@@ -400,7 +461,7 @@
               <button class="module-primary-button" id="backup-export" type="button"><i class="ph-duotone ph-download-simple" aria-hidden="true"></i> دابەزاندنی فایلی باکئەپ (Export Backup)</button>
               <button class="module-secondary-button backup-import-button" id="backup-import-open" type="button"><i class="ph-duotone ph-upload-simple" aria-hidden="true"></i> Choose database file locally</button>
               <input id="backup-import-file" type="file" accept=".json,application/json" hidden>
-              <p class="backup-privacy-note"><i class="ph-duotone ph-lock-key" aria-hidden="true"></i> فایلەکە تەنها لەسەر ئامێرەکەت خوێندراوەتەوە و داتاکانت لە شوێنی خۆیان هەڵدەگیرێن.</p>
+              <p class="backup-privacy-note"><i class="ph-duotone ph-lock-key" aria-hidden="true"></i> فایلەکە لەسەر ئامێرەکەت دەخوێندرێتەوە؛ دوای گەڕاندنەوە، ئەگەر چوویتەژوورەوە داتاکان بۆ هەوریش پاشەکەوت دەکرێن.</p>
             </article>
             <section class="backup-demo-actions" aria-label="ئامادەکاریی داتا">
               <button class="module-secondary-button" id="backup-load-demo" type="button"><i class="ph-duotone ph-storefront" aria-hidden="true"></i> گەڕاندنەوەی داتای نموونەی مارکێت</button>
@@ -427,6 +488,10 @@
           <label class="preference-row" for="pref-hide-images"><span class="preference-icon"><i class="ph-duotone ph-squares-four" aria-hidden="true"></i></span><span class="preference-copy"><strong>شاردنەوەی وێنەی ئەو کاڵایانەی سایزی وێنەکەیان زۆرە لە پەڕەی ئایتمەکان بۆ پێرفۆرمانسێکی باشتر</strong></span><input id="pref-hide-images" type="checkbox"><span class="preference-switch" aria-hidden="true"></span></label>
           <label class="preference-row preference-select-row" for="pref-dashboard-period"><span class="preference-icon"><i class="ph-duotone ph-chart-bar" aria-hidden="true"></i></span><span class="preference-copy"><strong>ڕاپۆرتی پەڕەی سەرەکی</strong></span><select id="pref-dashboard-period" aria-label="ماوەی ڕاپۆرتی پەڕەی سەرەکی"><option value="30d">کۆتا 30 ڕۆژ</option><option value="today">ئەمڕۆ</option><option value="week">ئەم هەفتەیە</option><option value="all">هەموو کات</option></select></label>
           <label class="preference-row preference-select-row" for="pref-dashboard-payment"><span class="preference-icon"><i class="ph-duotone ph-chart-line-up" aria-hidden="true"></i></span><span class="preference-copy"><strong>جۆری ڕاپۆرتی پەڕەی سەرەکی</strong></span><select id="pref-dashboard-payment" aria-label="جۆری ڕاپۆرتی پەڕەی سەرەکی"><option value="cash">نەقد</option><option value="credit">قەرز</option><option value="all">هەمووی</option></select></label>
+          <section class="auth-settings-card">
+            <div><strong id="settings-account-email">هەژماری هەور</strong><small id="settings-plan-summary"></small></div>
+            <button class="auth-logout-button" type="button" data-auth-logout><i class="ph-duotone ph-sign-out" aria-hidden="true"></i> چوونەدەرەوە</button>
+          </section>
         </div></div>
       </section>
 
@@ -451,7 +516,7 @@
         <div class="module-scroll drawer-module-scroll"><article class="drawer-module-content drawer-content-card terms-card">
           <h2>مەرج و یاساکانی XURMA SALE</h2>
           <p>بە بەکارهێنانی XURMA SALE، تۆ بەرپرسیاری بەڕێوەبردن و پاراستنی زانیارییەکانی فرۆشگاکەت دەبیت. داتاکان لە بیرگەی ئامێرەکەتدا هەڵدەگیرێن و بۆ پاراستنیان بەکاپییەکی بەردەوام دابەزێنە و لە شوێنێکی پارێزراودا بیپارێزە.</p>
-          <h3>پاراستنی تایبەتمەندی</h3><p>زانیارییەکانی کاڵا، کڕیار، فرۆشتن و حسابەکان لە localStorage ـی وێبگەڕەکەت هەڵدەگیرێن. پاککردنەوەی داتای وێبگەڕ یان گۆڕینی ئامێر دەتوانێت ببێتە هۆی لەدەستدانی داتا ئەگەر باکئەپت نەگرتبێت.</p>
+          <h3>پاراستنی تایبەتمەندی</h3><p>زانیارییەکانی کاڵا، کڕیار، فرۆشتن و حسابەکان بۆ کارکردنی خێرا لە بیرگەی وێبگەڕەکەتدا هەڵدەگیرێن و کاتێک بە ئینتەرنێتەوە پەیوەستیت بۆ هەژماری هەوری تایبەت بە بەکارهێنەرەکەت هاوکات دەکرێن. کاتێک ئۆفلاین بیت، گۆڕانکارییەکان لەسەر ئامێرەکەت دەمێننەوە تا پەیوەندی بگەڕێتەوە. پاککردنەوەی داتای وێبگەڕ دەتوانێت کۆپی ناوخۆییەکە بسڕێتەوە؛ لەبەر ئەوە باکئەپێکی زیاتر هەڵبگرە.</p>
           <h3>بەرپرسیاری باکئەپ</h3><p>بەرنامەکە ئامرازی دابەزاندن و گەڕاندنەوەی فایلەکانی باکئەپ پێشکەش دەکات. پێش گەڕاندنەوە، دڵنیابە فایلەکە هی خۆتە و ناوەڕۆکەکەی دروستە؛ گەڕاندنەوە دەتوانێت داتای ئێستات بگۆڕێت.</p>
           <h3>مۆڵەت و بەکارهێنان</h3><p>ناو، نیشانە و دیزاینی XURMA SALE مافی بەکارهێنانیان بۆ ژینگەی XURMA SALE POS پارێزراوە. بەکارهێنەر نابێت بەرنامەکە بۆ تێکدانی داتا، هێرش، یان شکاندنی مافی کەسانی تر بەکاربهێنێت.</p>
           <h3>نوێکارییەکان</h3><p>ئامراز و تایبەتمەندییەکان دەتوانن لە وەشانەکانی داهاتوودا نوێ بکرێنەوە. بەکارهێنانی بەرنامەکە بەردەوامە لەگەڵ پابەندبوون بە ئەم مەرجانە.</p>
@@ -492,7 +557,7 @@
             <div class="subscription-topbar">
               <button class="subscription-icon-button" type="button" data-go-dashboard aria-label="داخستن"><i class="ph-bold ph-x" aria-hidden="true"></i></button>
               <div>
-                <a class="subscription-icon-button" href="https://wa.me/9647700583459" target="_blank" rel="noopener noreferrer" aria-label="پەیوەندی پشتگیری"><i class="ph-duotone ph-headset" aria-hidden="true"></i></a>
+                <a class="subscription-icon-button" href="https://wa.me/9647708884226" target="_blank" rel="noopener noreferrer" aria-label="پەیوەندی پشتگیری"><i class="ph-duotone ph-headset" aria-hidden="true"></i></a>
                 <button class="subscription-icon-button" type="button" id="subscription-gift" aria-label="دیاری"><i class="ph-duotone ph-gift" aria-hidden="true"></i></button>
               </div>
               <button class="subscription-tutorial" type="button" id="subscription-help">فێرکاری بەشداریکردن</button>
@@ -501,6 +566,15 @@
             <h1 id="subscriptions-title">زیاتر لە هەژمار و دراوێک بەکاربهێنە و فرۆشگای ئۆنلاینت دروست بکە</h1>
             <p>بەشداری لە پلانەکان بکە و سوودمەند بە لە سەرجەم تایبەتمەندییەکان</p>
             <span class="subscription-current-plan" id="subscription-current-plan"></span>
+            <aside class="subscription-account-notice" id="subscription-account-notice" aria-live="polite" hidden>
+              <strong id="subscription-account-message"></strong>
+              <p>بۆ نوێکردنەوەی بەشداری یان یارمەتی، پەیوەندیمان پێوە بکە.</p>
+              <div>
+                <a href="mailto:zanwer89jaza@gmail.com"><i class="ph-duotone ph-envelope-simple" aria-hidden="true"></i> ئیمەیڵ</a>
+                <a href="tel:07708884226" dir="ltr"><i class="ph-duotone ph-phone" aria-hidden="true"></i> <span>07708884226</span></a>
+                <button class="auth-logout-button" type="button" data-auth-logout><i class="ph-duotone ph-sign-out" aria-hidden="true"></i> چوونەدەرەوە</button>
+              </div>
+            </aside>
           </section>
           <div class="subscription-content">
             <section class="subscription-plan-list" aria-label="پلانەکانی بەشداریکردن">
