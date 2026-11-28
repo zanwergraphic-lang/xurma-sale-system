@@ -1647,6 +1647,19 @@
     window.xurmaDeleteStoreProfile = (profileId) => confirmDataAction(`delete-profile:${profileId}`);
     initializeStoreProfiles();
 
+    function formatCloudError(error) {
+      if (error && typeof error === "object") {
+        if (typeof error.message === "string" && error.message) return error.message;
+        if (typeof error.error_description === "string" && error.error_description) return error.error_description;
+      }
+      try {
+        const serialized = JSON.stringify(error);
+        return typeof serialized === "string" ? serialized : String(error);
+      } catch {
+        return String(error);
+      }
+    }
+
     function markLocalStoreForCloudSync() {
       if (!currentAuthUser || !cloudAccountReady) return true;
       try {
@@ -1719,7 +1732,7 @@
           .from("store_data")
           .upsert(collectCloudStorePayload(), { onConflict: "user_id" });
         if (error) {
-          setCloudSyncStatus("error", error.message);
+          setCloudSyncStatus("error", formatCloudError(error));
           cloudSyncDirty = true;
           return false;
         }
@@ -1727,7 +1740,7 @@
         setCloudSyncStatus("saved");
         return true;
       } catch (error) {
-        setCloudSyncStatus("error", error instanceof Error ? error.message : String(error));
+        setCloudSyncStatus("error", formatCloudError(error));
         cloudSyncDirty = true;
         return false;
       } finally {
@@ -1854,7 +1867,7 @@
     }
 
     function isCloudNetworkError(error) {
-      const message = error instanceof Error ? error.message : String(error || "");
+      const message = formatCloudError(error);
       return !navigator.onLine || error instanceof TypeError || /failed to fetch|network|timeout|connection/i.test(message);
     }
 
@@ -1960,7 +1973,7 @@
             setCloudSyncStatus("saved");
             renderVisibleDataScreen();
           } catch (error) {
-            setCloudSyncStatus("error", error instanceof Error ? error.message : String(error));
+            setCloudSyncStatus("error", formatCloudError(error));
           }
         })
         .subscribe((status) => {
@@ -2002,7 +2015,7 @@
             preserveLocalData = localStorage.getItem("xurma_cloud_local_pending_user") === user.id;
             if (preserveLocalData) localStorage.removeItem("xurma_cloud_local_pending_user");
           } catch (error) {
-            throw new Error(`Local cloud migration state could not be read: ${error instanceof Error ? error.message : String(error)}`);
+            throw new Error(`Local cloud migration state could not be read: ${formatCloudError(error)}`);
           }
           preserveLocalData = preserveLocalData || useLocalCache;
           if (storeResult.data && !preserveLocalData) {
@@ -2063,7 +2076,7 @@
           if (generation === authLoadGeneration && currentAuthUser?.id === user.id) {
             cloudAccountReady = false;
             showScreen("login");
-            setAuthMessage("login", `نەتوانرا داتاکانی هەژمارەکەت باربکرێن. ${error instanceof Error ? error.message : String(error)}`);
+            setAuthMessage("login", `نەتوانرا داتاکانی هەژمارەکەت باربکرێن. ${formatCloudError(error)}`);
           }
           throw error;
         } finally {
@@ -2149,7 +2162,7 @@
         if (error) throw error;
         if (data.user) await loadAuthenticatedUser(data.user);
       } catch (error) {
-        setAuthMessage("login", `چوونەژوورەوە سەرکەوتوو نەبوو. ${error instanceof Error ? error.message : String(error)}`);
+        setAuthMessage("login", `چوونەژوورەوە سەرکەوتوو نەبوو. ${formatCloudError(error)}`);
       } finally {
         submit.disabled = false;
       }
@@ -2181,7 +2194,7 @@
           setAuthMessage("signup", "هەژمارەکە دروست کرا. تکایە ئیمەیڵەکەت پشتڕاست بکەرەوە، پاشان بچۆ ژوورەوە.");
         }
       } catch (error) {
-        setAuthMessage("signup", `دروستکردنی هەژمار سەرکەوتوو نەبوو. ${error instanceof Error ? error.message : String(error)}`);
+        setAuthMessage("signup", `دروستکردنی هەژمار سەرکەوتوو نەبوو. ${formatCloudError(error)}`);
       } finally {
         submit.disabled = false;
       }
@@ -2197,7 +2210,7 @@
           resetAuthenticatedState();
           showScreen("login");
         } catch (error) {
-          showToast(`چوونەدەرەوە سەرکەوتوو نەبوو. ${error instanceof Error ? error.message : String(error)}`);
+          showToast(`چوونەدەرەوە سەرکەوتوو نەبوو. ${formatCloudError(error)}`);
         } finally {
           button.disabled = false;
         }
@@ -2212,7 +2225,7 @@
     });
 
     initializeCloudAuthentication().catch((error) => {
-      setAuthMessage("login", `پەیوەندی هەور سەرکەوتوو نەبوو. ${error instanceof Error ? error.message : String(error)}`);
+      setAuthMessage("login", `پەیوەندی هەور سەرکەوتوو نەبوو. ${formatCloudError(error)}`);
     });
 
     function createBackupEnvelope() {
