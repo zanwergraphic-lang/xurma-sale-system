@@ -2188,7 +2188,7 @@
       });
     }
 
-    function openModuleScreen(name) {
+    function openModuleScreen(name, requestedPlan) {
       if (name === "debts" && !requirePlan("monthly", "بەشی قەرزەکان")) return;
       if (name === "online-store" && !requirePlan("semiannual", "فرۆشگای ئۆنلاین")) return;
       if (name === "dashboard") {
@@ -2254,7 +2254,7 @@
         renderReports();
         showScreen("reports");
       } else if (name === "subscriptions") {
-        moduleState.selectedPlan = moduleState.plan;
+        moduleState.selectedPlan = Object.prototype.hasOwnProperty.call(planRank, requestedPlan) ? requestedPlan : moduleState.plan;
         renderSubscriptionPlans();
         showScreen("subscriptions");
       } else if (name === "online-store") {
@@ -4077,8 +4077,51 @@
         openModuleScreen(button.dataset.openScreen);
       });
     });
+    document.querySelectorAll("[data-subscribe-plan]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const requestedPlan = button.dataset.subscribePlan;
+        if (!Object.prototype.hasOwnProperty.call(planRank, requestedPlan) || requestedPlan === "free") {
+          showToast("پلانەکە دروست نییە.");
+          return;
+        }
+        openModuleScreen("subscriptions", requestedPlan);
+      });
+    });
     document.querySelectorAll("[data-go-dashboard]").forEach((button) => {
       button.addEventListener("click", () => showScreen("dashboard"));
+    });
+
+    const legalPolicyDialog = byId("legal-policy-dialog");
+    document.querySelectorAll("[data-legal-policy]").forEach((button) => {
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        const selectedPolicy = byId(`legal-policy-${button.dataset.legalPolicy}`);
+        if (!selectedPolicy) {
+          showToast("پۆلیسی یاسایی نەدۆزرایەوە.");
+          return;
+        }
+        document.querySelectorAll("#legal-policy-dialog .legal-policy-content").forEach((policy) => {
+          policy.hidden = policy !== selectedPolicy;
+        });
+        byId("legal-policy-title").textContent = button.textContent.trim();
+        legalPolicyDialog.showModal();
+      });
+    });
+    document.querySelector("[data-legal-close]").addEventListener("click", () => legalPolicyDialog.close());
+    legalPolicyDialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      legalPolicyDialog.close();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && legalPolicyDialog.open) {
+        event.preventDefault();
+        legalPolicyDialog.close();
+      }
+    });
+    legalPolicyDialog.addEventListener("click", (event) => {
+      if (event.target === legalPolicyDialog) {
+        legalPolicyDialog.close();
+      }
     });
 
     function openModal(modalId) {
