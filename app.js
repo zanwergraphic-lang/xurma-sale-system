@@ -1,7 +1,7 @@
 (() => {
   const STORAGE_KEY = "xurma-sale-onboarding-complete";
   const SUPABASE_URL = "https://qgrdsjisxfmgphcgwrld.supabase.co";
-  const SUPABASE_KEY = "sb_publishable_8iCpQrSoQu_TpzB_N_H5F5";
+  const SUPABASE_KEY = "sb_publishable_8iCpQrSoQu_TpzB_N_H5FQ_RfvAecS5";
   const supabaseClient = window.supabase && typeof window.supabase.createClient === "function"
     ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
     : null;
@@ -445,6 +445,10 @@
 
   function enterAfterSplash() {
     window.clearTimeout(splashTimer);
+    const authenticatedScreenActive = Array.from(authenticatedScreens).some((name) =>
+      screens[name] && !screens[name].hidden
+    );
+    if (screens.splash.hidden || authenticatedScreenActive) return;
     const sharedStorePreview = new URLSearchParams(window.location.search).has("store") && window.location.hash === "#screen-online-store";
     if (sharedStorePreview && typeof window.openXurmaAppScreen === "function") {
       window.openXurmaAppScreen("online-store");
@@ -1672,6 +1676,7 @@
     function collectCloudStorePayload() {
       return {
         user_id: currentAuthUser.id,
+        updated_at: new Date().toISOString(),
         products: moduleState.products,
         sales: moduleState.invoices,
         customers: moduleState.customers,
@@ -1813,7 +1818,7 @@
       for (let attempt = 0; attempt < 3; attempt += 1) {
         const { data, error } = await supabaseClient
           .from("profiles")
-          .select("plan_type, subscription_status, expires_at, is_admin")
+          .select("shop_name, phone, plan_type, subscription_status, expires_at, is_admin")
           .eq("id", userId)
           .maybeSingle();
         if (error) throw error;
@@ -1904,6 +1909,35 @@
       renderSubscriptionPlans();
     }
 
+    function renderVisibleDataScreen() {
+      const current = Object.entries(screens).find(([, screen]) => !screen.hidden);
+      if (!current) return;
+      const renderers = {
+        dashboard: renderDashboardReport,
+        addProduct: renderCategories,
+        customers: renderCustomers,
+        customerDetails: renderCustomerDetails,
+        installments: renderInstallments,
+        debts: renderDebts,
+        categories: renderCategoryList,
+        purchases: renderPurchases,
+        safe: renderSafe,
+        lowStock: renderLowStock,
+        expiredItems: renderExpiredItems,
+        wastedItems: renderWastedItems,
+        deliveryCities: renderDeliveryCities,
+        storeSettings: renderStoreSettings,
+        activities: renderActivities,
+        tutorials: renderTutorials,
+        inventory: renderInventory,
+        pos: renderPOS,
+        sales: renderSales,
+        reports: renderReports,
+        onlineStore: renderOnlineStore
+      };
+      if (renderers[current[0]]) renderers[current[0]]();
+    }
+
     function subscribeToStoreChanges(userId) {
       if (cloudRealtimeChannel) {
         supabaseClient.removeChannel(cloudRealtimeChannel).catch(() => {});
@@ -1974,6 +2008,39 @@
           if (storeResult.data && !preserveLocalData) {
             applyCloudStoreRow(storeResult.data);
           }
+          const shopName = typeof profile.shop_name === "string" ? profile.shop_name.trim() : "";
+          let storeProfileSettingsChanged = false;
+          if (moduleState.storeSettings.companyName === "XURMA SALE" && shopName) {
+            const storeSettings = {
+              ...moduleState.storeSettings,
+              companyName: shopName,
+              phone1: moduleState.storeSettings.phone1 || (typeof profile.phone === "string" ? profile.phone : "")
+            };
+            const serializedSettings = JSON.stringify(storeSettings);
+            const activeProfileExists = storeProfiles.some((entry) => entry.id === activeStoreProfileId);
+            const nextProfiles = activeProfileExists
+              ? storeProfiles.map((entry) => entry.id === activeStoreProfileId
+                ? {
+                  ...entry,
+                  name: shopName,
+                  data: { ...entry.data, ...collectStoreData(), xurma_store_settings: serializedSettings }
+                }
+                : entry)
+              : storeProfiles;
+            const storageValues = { xurma_store_settings: serializedSettings };
+            if (activeProfileExists) {
+              storageValues.xurma_store_profiles = JSON.stringify(nextProfiles);
+            }
+            if (!writeStorageAtomically(storageValues)) {
+              throw new Error("Shop profile details could not be saved locally.");
+            }
+            moduleState.storeSettings = storeSettings;
+            if (activeProfileExists) {
+              storeProfiles = nextProfiles;
+              renderStoreProfiles();
+            }
+            storeProfileSettingsChanged = true;
+          }
           refreshSubscriptionAccess(profile);
           cloudAccountReady = true;
           if (!useLocalCache) subscribeToStoreChanges(user.id);
@@ -1982,6 +2049,7 @@
             setCloudSyncStatus(navigator.onLine ? "error" : "offline", "Cloud is unavailable; using the last local data and subscription status.");
           } else if (storeResult.data && !preserveLocalData) {
             setCloudSyncStatus("saved");
+            if (storeProfileSettingsChanged) queueCloudSync();
           } else {
             cloudSyncDirty = true;
             await syncStoreData();
@@ -1989,6 +2057,7 @@
           if (generation !== authLoadGeneration || currentAuthUser?.id !== user.id) return;
           setAuthMessage("login", "");
           setAuthMessage("signup", "");
+          window.clearTimeout(splashTimer);
           showScreen(subscriptionBlocked ? "subscriptions" : "dashboard");
         } catch (error) {
           if (generation === authLoadGeneration && currentAuthUser?.id === user.id) {
@@ -2002,35 +2071,6 @@
             authLoadPromise = null;
             authLoadUserId = "";
           }
-        }
-
-        function renderVisibleDataScreen() {
-          const current = Object.entries(screens).find(([, screen]) => !screen.hidden);
-          if (!current) return;
-          const renderers = {
-            dashboard: renderDashboardReport,
-            addProduct: renderCategories,
-            customers: renderCustomers,
-            customerDetails: renderCustomerDetails,
-            installments: renderInstallments,
-            debts: renderDebts,
-            categories: renderCategoryList,
-            purchases: renderPurchases,
-            safe: renderSafe,
-            lowStock: renderLowStock,
-            expiredItems: renderExpiredItems,
-            wastedItems: renderWastedItems,
-            deliveryCities: renderDeliveryCities,
-            storeSettings: renderStoreSettings,
-            activities: renderActivities,
-            tutorials: renderTutorials,
-            inventory: renderInventory,
-            pos: renderPOS,
-            sales: renderSales,
-            reports: renderReports,
-            onlineStore: renderOnlineStore
-          };
-          if (renderers[current[0]]) renderers[current[0]]();
         }
       })();
       return authLoadPromise;

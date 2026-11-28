@@ -828,11 +828,12 @@ button:active {
 .dashboard-header {
   z-index: 3;
   display: flex;
-  height: 68px;
+  min-height: 72px;
+  height: auto;
   flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
-  padding: 0 28px;
+  padding: 8px 28px;
   border-bottom: 1px solid rgb(230 216 204 / 72%);
   background: rgb(250 247 244 / 95%);
   backdrop-filter: blur(14px);
@@ -2266,7 +2267,9 @@ button:active {
   }
 
   .dashboard-header {
-    height: 62px;
+    min-height: 72px;
+    height: auto;
+    padding-block: 8px;
     padding-inline: 16px;
   }
 
@@ -2641,7 +2644,9 @@ i.ph-bold::before {
 }
 
 .dashboard-header {
-  height: 76px;
+  min-height: 72px;
+  height: auto;
+  padding-block: 8px;
   padding-inline: 20px;
   border-color: var(--border-color);
   background: color-mix(in srgb, var(--bg-surface) 94%, transparent);
@@ -3456,7 +3461,9 @@ i.ph-bold::before {
 
 @media (max-width: 600px) {
   .dashboard-header {
-    height: 72px;
+    min-height: 72px;
+    height: auto;
+    padding-block: 8px;
     padding-inline: 16px;
   }
 
@@ -9463,9 +9470,13 @@ button.customer-stat {
 
 .auth-screen {
   display: grid;
+  height: 100%;
   min-height: 100vh;
   min-height: 100dvh;
   place-items: center;
+  align-content: start;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 28px 18px;
   background:
     radial-gradient(circle at 8% 12%, rgb(212 148 30 / 10%), transparent 30%),
@@ -9476,6 +9487,7 @@ button.customer-stat {
 .auth-shell {
   display: grid;
   width: min(100%, 460px);
+  margin-block: auto;
   gap: 20px;
 }
 
@@ -9484,7 +9496,7 @@ button.customer-stat {
   align-items: center;
   justify-self: center;
   gap: 10px;
-  color: var(--brand-maroon);
+  color: var(--text-primary);
   font-size: 15px;
   font-weight: 700;
   text-decoration: none;
@@ -9575,6 +9587,13 @@ button.customer-stat {
 .auth-form input:focus {
   border-color: var(--brand-primary);
   outline: 3px solid rgb(179 75 32 / 14%);
+}
+
+.auth-form input:-webkit-autofill,
+.auth-form input:-webkit-autofill:hover,
+.auth-form input:-webkit-autofill:focus {
+  box-shadow: 0 0 0 1000px var(--bg-app) inset;
+  -webkit-text-fill-color: var(--text-primary);
 }
 
 .auth-primary-button {
