@@ -1708,16 +1708,39 @@
     initializeStoreProfiles();
 
     function formatCloudError(error) {
+      let message = "";
       if (error && typeof error === "object") {
-        if (typeof error.message === "string" && error.message) return error.message;
-        if (typeof error.error_description === "string" && error.error_description) return error.error_description;
+        if (typeof error.message === "string" && error.message) {
+          message = error.message;
+        } else if (typeof error.error_description === "string" && error.error_description) {
+          message = error.error_description;
+        }
+      } else if (typeof error === "string") {
+        message = error;
       }
-      try {
-        const serialized = JSON.stringify(error);
-        return typeof serialized === "string" ? serialized : String(error);
-      } catch {
-        return String(error);
+      if (!message) {
+        try {
+          const serialized = JSON.stringify(error);
+          message = typeof serialized === "string" ? serialized : String(error);
+        } catch {
+          message = String(error);
+        }
       }
+      const normalizedMessage = message.toLowerCase();
+      if (normalizedMessage.includes("invalid login credentials")) return "ئیمەیڵ یان وشەی نهێنی هەڵەیە.";
+      if (normalizedMessage.includes("email not confirmed")) return "تکایە سەرەتا ئیمەیڵەکەت پشتڕاست بکەرەوە.";
+      if (normalizedMessage.includes("user already registered")) return "ئەم ئیمەیڵە پێشتر تۆمار کراوە.";
+      if (normalizedMessage.includes("password should be at least")) return "وشەی نهێنی دەبێت لانیکەم ٦ پیت یان ژمارە بێت.";
+      if (normalizedMessage.includes("unable to validate email address") || normalizedMessage.includes("invalid format")) {
+        return "شێوازی ئیمەیڵەکە دروست نییە.";
+      }
+      if (normalizedMessage.includes("email rate limit exceeded") || normalizedMessage.includes("for security purposes")) {
+        return "تکایە کەمێک چاوەڕێ بکە و دووبارە هەوڵ بدە.";
+      }
+      if (/failed to fetch|fetch failed|network(error| request)?|load failed|connection/i.test(normalizedMessage)) {
+        return "پەیوەندی ئینتەرنێت نییە یان سێرڤەر وەڵام ناداتەوە.";
+      }
+      return message;
     }
 
     function markLocalStoreForCloudSync() {
@@ -1889,11 +1912,23 @@
 
     async function fetchCloudProfile(userId) {
       for (let attempt = 0; attempt < 3; attempt += 1) {
-        const { data, error } = await supabaseClient
+        let { data, error } = await supabaseClient
           .from("profiles")
-          .select("shop_name, phone, plan_type, subscription_status, expires_at, is_admin")
+          .select("shop_name, business_type, profession_name, phone, plan_type, subscription_status, expires_at, is_admin")
           .eq("id", userId)
           .maybeSingle();
+        const errorMessage = error ? formatCloudError(error) : "";
+        const missingBusinessDetailsColumn = error &&
+          /(business_type|profession_name)/i.test(errorMessage) &&
+          /column|schema cache|does not exist|not found/i.test(errorMessage);
+        if (missingBusinessDetailsColumn) {
+          ({ data, error } = await supabaseClient
+            .from("profiles")
+            .select("shop_name, phone, plan_type, subscription_status, expires_at, is_admin")
+            .eq("id", userId)
+            .maybeSingle());
+          if (!error && data) data = { ...data, business_type: "", profession_name: "" };
+        }
         if (error) throw error;
         if (data) return data;
         if (attempt < 2) {
@@ -2087,7 +2122,14 @@
             useLocalCache = true;
           }
           if (generation !== authLoadGeneration || currentAuthUser?.id !== user.id) return;
-          currentAuthProfile = profile;
+          const userMetadata = user.user_metadata && typeof user.user_metadata === "object"
+            ? user.user_metadata
+            : {};
+          currentAuthProfile = {
+            ...profile,
+            business_type: profile.business_type || userMetadata.business_type || "",
+            profession_name: profile.profession_name || userMetadata.profession_name || ""
+          };
           let preserveLocalData = false;
           try {
             preserveLocalData = localStorage.getItem("xurma_cloud_local_pending_user") === user.id;
@@ -2112,7 +2154,11 @@
             applyCloudStoreRow(storeResult.data);
           }
           let storeProfileSettingsChanged = false;
-          if (!storeResult.data || (moduleState.storeSettings.companyName === "XURMA SALE" && shopName)) {
+          const currentCompanyName = typeof moduleState.storeSettings.companyName === "string"
+            ? moduleState.storeSettings.companyName.trim()
+            : "";
+          const shouldApplyShopName = Boolean(shopName && (!currentCompanyName || currentCompanyName === "XURMA SALE"));
+          if (!storeResult.data || shouldApplyShopName) {
             const storeSettings = {
               ...moduleState.storeSettings,
               companyName: shopName || "XURMA SALE",
@@ -2253,7 +2299,7 @@
         if (error) throw error;
         if (data.user) await loadAuthenticatedUser(data.user);
       } catch (error) {
-        setAuthMessage("login", `چوونەژوورەوە سەرکەوتوو نەبوو. ${formatCloudError(error)}`);
+        setAuthMessage("login", formatCloudError(error));
       } finally {
         submit.disabled = false;
       }
@@ -2269,13 +2315,15 @@
         if (!supabaseClient) throw new Error("پەیوەندی بە هەوری Supabase بەردەست نییە.");
         const formData = new FormData(form);
         const shopName = formData.get("shop_name").toString().trim();
+        const businessType = formData.get("business_type").toString().trim();
+        const professionName = formData.get("profession_name").toString().trim();
         const phone = formData.get("phone").toString().trim();
         const email = formData.get("email").toString().trim();
         const password = formData.get("password").toString();
         const { data, error } = await supabaseClient.auth.signUp({
           email,
           password,
-          options: { data: { shop_name: shopName, phone } }
+          options: { data: { shop_name: shopName, business_type: businessType, profession_name: professionName, phone } }
         });
         if (error) throw error;
         if (data.user && data.session) {
@@ -2285,7 +2333,7 @@
           setAuthMessage("signup", "هەژمارەکە دروست کرا. تکایە ئیمەیڵەکەت پشتڕاست بکەرەوە، پاشان بچۆ ژوورەوە.");
         }
       } catch (error) {
-        setAuthMessage("signup", `دروستکردنی هەژمار سەرکەوتوو نەبوو. ${formatCloudError(error)}`);
+        setAuthMessage("signup", formatCloudError(error));
       } finally {
         submit.disabled = false;
       }
