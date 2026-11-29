@@ -1396,16 +1396,74 @@
       return state;
     }
 
-    const profileMetadataKeys = new Set(["xurma_store_profiles", "xurma_active_store_profile"]);
-    const profileGlobalKeys = new Set(["xurma_language", "xurma_app_prefs", "xurma-theme", "xurma_last_backup_at", "xurma_plan", "xurma_auto_backup_snapshot", "xurma_auto_backup_date", "xurma_cloud_local_pending_user"]);
+    function storeProfilesStorageKey() {
+      return currentAuthUser ? `xurma_store_profiles_${currentAuthUser.id}` : "xurma_store_profiles";
+    }
+
+    function activeStoreProfileStorageKey() {
+      return currentAuthUser ? `xurma_active_store_profile_${currentAuthUser.id}` : "xurma_active_store_profile";
+    }
+
+    function isProfileMetadataKey(key) {
+      return key === "xurma_store_profiles" ||
+        key === "xurma_active_store_profile" ||
+        key.startsWith("xurma_store_profiles_") ||
+        key.startsWith("xurma_active_store_profile_");
+    }
+
+    const profileGlobalKeys = new Set(["xurma_language", "xurma_app_prefs", "xurma-theme", "xurma_last_backup_at", "xurma_plan", "xurma_auto_backup_snapshot", "xurma_auto_backup_date", "xurma_cloud_local_pending_user", "xurma_last_auth_user_id"]);
     let storeProfiles = [];
     let activeStoreProfileId = "";
+
+    function clearLocalStoreData() {
+      let storageError = null;
+      try {
+        const keysToRemove = [];
+        for (let index = 0; index < localStorage.length; index += 1) {
+          const key = localStorage.key(index);
+          if (key && key.startsWith("xurma_") && key !== "xurma_language" && key !== "xurma_app_prefs") {
+            keysToRemove.push(key);
+          }
+        }
+        keysToRemove.forEach((key) => {
+          try {
+            localStorage.removeItem(key);
+          } catch (error) {
+            storageError = storageError || error;
+          }
+        });
+      } catch (error) {
+        storageError = storageError || error;
+      }
+      if (storageError) {
+        storageFailure(storageError, "داتای فرۆشگا نەتوانرا لەسەر ئەم ئامێرە پاک بکرێتەوە.");
+      }
+      moduleState.products = [];
+      moduleState.invoices = [];
+      moduleState.customers = [];
+      moduleState.debtsLedger = [];
+      moduleState.installments = [];
+      moduleState.purchases = [];
+      moduleState.suppliers = [];
+      moduleState.waste = [];
+      moduleState.deliveryCities = [];
+      moduleState.activities = [];
+      moduleState.safeTransactions = [];
+      moduleState.safeBalance = 0;
+      moduleState.categories = clone(categoryDefaults);
+      moduleState.storeSettings = clone(defaultStoreSettings);
+      moduleState.currency = "IQD";
+      storeProfiles = [];
+      activeStoreProfileId = "";
+      renderStoreProfiles();
+      return !storageError;
+    }
 
     function collectStoreData() {
       const data = {};
       for (let index = 0; index < localStorage.length; index += 1) {
         const key = localStorage.key(index);
-        if (key && key.startsWith("xurma_") && !key.startsWith("xurma_cloud_cached_profile_") && !profileMetadataKeys.has(key) && !profileGlobalKeys.has(key)) {
+        if (key && key.startsWith("xurma_") && !key.startsWith("xurma_cloud_cached_profile_") && !isProfileMetadataKey(key) && !profileGlobalKeys.has(key)) {
           data[key] = localStorage.getItem(key);
         }
       }
@@ -1466,7 +1524,9 @@
 
     function initializeStoreProfiles() {
       try {
-        const rawProfiles = localStorage.getItem("xurma_store_profiles");
+        const profilesKey = storeProfilesStorageKey();
+        const activeProfileKey = activeStoreProfileStorageKey();
+        const rawProfiles = localStorage.getItem(profilesKey);
         const parsedProfiles = rawProfiles === null ? [] : JSON.parse(rawProfiles);
         if (!Array.isArray(parsedProfiles) || parsedProfiles.some((profile) =>
           !profile || typeof profile.id !== "string" || !profile.id ||
@@ -1477,7 +1537,7 @@
           throw new TypeError("xurma_store_profiles contains invalid profile data.");
         }
         storeProfiles = parsedProfiles;
-        activeStoreProfileId = localStorage.getItem("xurma_active_store_profile") || "";
+        activeStoreProfileId = localStorage.getItem(activeProfileKey) || "";
         if (!storeProfiles.length) {
           activeStoreProfileId = "store-main";
           storeProfiles = [{
@@ -1486,14 +1546,14 @@
             data: collectStoreData()
           }];
           if (!writeStorageAtomically({
-            xurma_store_profiles: JSON.stringify(storeProfiles),
-            xurma_active_store_profile: activeStoreProfileId
+            [profilesKey]: JSON.stringify(storeProfiles),
+            [activeProfileKey]: activeStoreProfileId
           })) {
             return;
           }
         } else if (!storeProfiles.some((profile) => profile.id === activeStoreProfileId)) {
           activeStoreProfileId = storeProfiles[0].id;
-          localStorage.setItem("xurma_active_store_profile", activeStoreProfileId);
+          localStorage.setItem(activeProfileKey, activeStoreProfileId);
         }
         renderStoreProfiles();
       } catch (error) {
@@ -1527,14 +1587,14 @@
       const removeKeys = [];
       for (let index = 0; index < localStorage.length; index += 1) {
         const key = localStorage.key(index);
-        if (key && key.startsWith("xurma_") && !key.startsWith("xurma_cloud_cached_profile_") && !profileMetadataKeys.has(key) && !profileGlobalKeys.has(key)) {
+        if (key && key.startsWith("xurma_") && !key.startsWith("xurma_cloud_cached_profile_") && !isProfileMetadataKey(key) && !profileGlobalKeys.has(key)) {
           removeKeys.push(key);
         }
       }
       if (writeStorageAtomically({
         ...target.data,
-        xurma_store_profiles: JSON.stringify(nextProfiles),
-        xurma_active_store_profile: profileId
+        [storeProfilesStorageKey()]: JSON.stringify(nextProfiles),
+        [activeStoreProfileStorageKey()]: profileId
       }, removeKeys)) {
         if (!markLocalStoreForCloudSync()) return;
         window.location.reload();
@@ -1563,14 +1623,14 @@
         const removeKeys = [];
         for (let index = 0; index < localStorage.length; index += 1) {
           const key = localStorage.key(index);
-          if (key && key.startsWith("xurma_") && !key.startsWith("xurma_cloud_cached_profile_") && !profileMetadataKeys.has(key) && !profileGlobalKeys.has(key)) {
+          if (key && key.startsWith("xurma_") && !key.startsWith("xurma_cloud_cached_profile_") && !isProfileMetadataKey(key) && !profileGlobalKeys.has(key)) {
             removeKeys.push(key);
           }
         }
         if (!writeStorageAtomically({
           ...nextActive.data,
-          xurma_store_profiles: JSON.stringify(nextProfiles),
-          xurma_active_store_profile: nextActive.id
+          [storeProfilesStorageKey()]: JSON.stringify(nextProfiles),
+          [activeStoreProfileStorageKey()]: nextActive.id
         }, removeKeys)) {
           return false;
         }
@@ -1579,7 +1639,7 @@
         return true;
       }
       if (!writeStorageAtomically({
-        xurma_store_profiles: JSON.stringify(nextProfiles)
+        [storeProfilesStorageKey()]: JSON.stringify(nextProfiles)
       })) {
         return false;
       }
@@ -1635,7 +1695,7 @@
           }
         }
       ];
-      if (writeStorageAtomically({ xurma_store_profiles: JSON.stringify(nextProfiles) })) {
+      if (writeStorageAtomically({ [storeProfilesStorageKey()]: JSON.stringify(nextProfiles) })) {
         closeModal(byId("sheet-add-account"));
         storeProfiles = nextProfiles;
         switchStoreProfile(id);
@@ -1816,7 +1876,7 @@
           ? { ...profile, data: { ...profile.data, ...values } }
           : profile);
         if (refreshedProfiles.some((profile) => profile.id === activeStoreProfileId)) {
-          if (!writeStorageAtomically({ xurma_store_profiles: JSON.stringify(refreshedProfiles) })) {
+          if (!writeStorageAtomically({ [storeProfilesStorageKey()]: JSON.stringify(refreshedProfiles) })) {
             throw new Error("Cloud data could not be saved to the active store profile.");
           }
           storeProfiles = refreshedProfiles;
@@ -1993,6 +2053,24 @@
       cloudAccountReady = false;
       authLoadPromise = (async () => {
         try {
+          let lastAuthUserId;
+          let pendingUserId;
+          try {
+            lastAuthUserId = localStorage.getItem("xurma_last_auth_user_id");
+            pendingUserId = localStorage.getItem("xurma_cloud_local_pending_user");
+          } catch (error) {
+            throw new Error(`Local account state could not be read: ${formatCloudError(error)}`);
+          }
+          if (lastAuthUserId !== user.id && pendingUserId !== user.id) {
+            if (!clearLocalStoreData()) {
+              throw new Error("Local store data could not be cleared before account switching.");
+            }
+          }
+          try {
+            localStorage.setItem("xurma_last_auth_user_id", user.id);
+          } catch (error) {
+            throw new Error(`Local account state could not be saved: ${formatCloudError(error)}`);
+          }
           let profile;
           let storeResult;
           let useLocalCache = false;
@@ -2018,15 +2096,26 @@
             throw new Error(`Local cloud migration state could not be read: ${formatCloudError(error)}`);
           }
           preserveLocalData = preserveLocalData || useLocalCache;
+          const shopName = typeof profile.shop_name === "string" ? profile.shop_name.trim() : "";
+          if (!storeResult.data && !preserveLocalData) {
+            if (!clearLocalStoreData()) {
+              throw new Error("Local store data could not be cleared for the new account.");
+            }
+            try {
+              localStorage.setItem("xurma_last_auth_user_id", user.id);
+            } catch (error) {
+              throw new Error(`Local account state could not be saved: ${formatCloudError(error)}`);
+            }
+          }
+          initializeStoreProfiles();
           if (storeResult.data && !preserveLocalData) {
             applyCloudStoreRow(storeResult.data);
           }
-          const shopName = typeof profile.shop_name === "string" ? profile.shop_name.trim() : "";
           let storeProfileSettingsChanged = false;
-          if (moduleState.storeSettings.companyName === "XURMA SALE" && shopName) {
+          if (!storeResult.data || (moduleState.storeSettings.companyName === "XURMA SALE" && shopName)) {
             const storeSettings = {
               ...moduleState.storeSettings,
-              companyName: shopName,
+              companyName: shopName || "XURMA SALE",
               phone1: moduleState.storeSettings.phone1 || (typeof profile.phone === "string" ? profile.phone : "")
             };
             const serializedSettings = JSON.stringify(storeSettings);
@@ -2035,14 +2124,14 @@
               ? storeProfiles.map((entry) => entry.id === activeStoreProfileId
                 ? {
                   ...entry,
-                  name: shopName,
+                  name: shopName || "هەژماری سەرەکی",
                   data: { ...entry.data, ...collectStoreData(), xurma_store_settings: serializedSettings }
                 }
                 : entry)
               : storeProfiles;
             const storageValues = { xurma_store_settings: serializedSettings };
             if (activeProfileExists) {
-              storageValues.xurma_store_profiles = JSON.stringify(nextProfiles);
+              storageValues[storeProfilesStorageKey()] = JSON.stringify(nextProfiles);
             }
             if (!writeStorageAtomically(storageValues)) {
               throw new Error("Shop profile details could not be saved locally.");
@@ -2054,6 +2143,7 @@
             }
             storeProfileSettingsChanged = true;
           }
+          initializeStoreProfiles();
           refreshSubscriptionAccess(profile);
           cloudAccountReady = true;
           if (!useLocalCache) subscribeToStoreChanges(user.id);
@@ -2096,6 +2186,7 @@
       currentAuthUser = null;
       currentAuthProfile = null;
       cloudAccountReady = false;
+      clearLocalStoreData();
       subscriptionBlocked = false;
       window.clearTimeout(subscriptionExpiryTimer);
       cloudSyncDirty = false;
@@ -2335,8 +2426,8 @@
       }
       if (!writeStorageAtomically({
         ...values,
-        xurma_store_profiles: JSON.stringify(nextProfiles),
-        xurma_active_store_profile: activeStoreProfileId
+        [storeProfilesStorageKey()]: JSON.stringify(nextProfiles),
+        [activeStoreProfileStorageKey()]: activeStoreProfileId
       })) {
         return false;
       }
