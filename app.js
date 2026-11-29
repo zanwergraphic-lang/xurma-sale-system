@@ -2138,7 +2138,22 @@
             throw new Error(`Local cloud migration state could not be read: ${formatCloudError(error)}`);
           }
           preserveLocalData = preserveLocalData || useLocalCache;
-          const shopName = typeof profile.shop_name === "string" ? profile.shop_name.trim() : "";
+          const shopName = (
+            (typeof profile.shop_name === "string" && profile.shop_name.trim()) ||
+            (typeof userMetadata.shop_name === "string" && userMetadata.shop_name.trim()) ||
+            ""
+          );
+          if (shopName && !profile.shop_name && !useLocalCache) {
+            supabaseClient.from("profiles").update({
+              shop_name: shopName,
+              business_type: currentAuthProfile.business_type || null,
+              profession_name: currentAuthProfile.profession_name || null
+            }).eq("id", user.id).then(({ error }) => {
+              if (error) console.error("XURMA SALE profile shop name sync failed:", error);
+            }).catch((error) => {
+              console.error("XURMA SALE profile shop name sync failed:", error);
+            });
+          }
           if (!storeResult.data && !preserveLocalData) {
             if (!clearLocalStoreData()) {
               throw new Error("Local store data could not be cleared for the new account.");
@@ -2157,7 +2172,16 @@
           const currentCompanyName = typeof moduleState.storeSettings.companyName === "string"
             ? moduleState.storeSettings.companyName.trim()
             : "";
-          const shouldApplyShopName = Boolean(shopName && (!currentCompanyName || currentCompanyName === "XURMA SALE"));
+          const activeProfileObj = storeProfiles.find((entry) => entry.id === activeStoreProfileId);
+          const shouldApplyShopName = Boolean(
+            shopName && (
+              !currentCompanyName ||
+              currentCompanyName === "XURMA SALE" ||
+              !activeProfileObj ||
+              activeProfileObj.name === "XURMA SALE" ||
+              activeProfileObj.name === "هەژماری سەرەکی"
+            )
+          );
           if (!storeResult.data || shouldApplyShopName) {
             const storeSettings = {
               ...moduleState.storeSettings,
@@ -4632,6 +4656,23 @@
     function saveStoreSettings(settings) {
       if (saveCollection("xurma_store_settings", settings)) {
         moduleState.storeSettings = settings;
+        const companyName = typeof settings.companyName === "string" ? settings.companyName.trim() : "";
+        if (companyName) {
+          const nextProfiles = storeProfiles.map((profile) =>
+            profile.id === activeStoreProfileId
+              ? { ...profile, name: companyName, data: { ...profile.data, ...collectStoreData() } }
+              : profile
+          );
+          if (nextProfiles.some((profile) => profile.id === activeStoreProfileId)) {
+            if (!writeStorageAtomically({
+              [storeProfilesStorageKey()]: JSON.stringify(nextProfiles)
+            })) {
+              return false;
+            }
+            storeProfiles = nextProfiles;
+          }
+          renderStoreProfiles();
+        }
         renderLowStock();
         renderExpiredItems();
         updatePrintCompanyHeader();
