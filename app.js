@@ -1033,6 +1033,11 @@
       showRetailPrice: true,
       taxRate: 0
     };
+
+    function isSupportedImageUrl(value) {
+      return typeof value === "string" && (/^data:image\//i.test(value) || /^https:\/\//i.test(value));
+    }
+
     const defaults = {
       xurma_products: sampleProducts,
       xurma_categories: categoryDefaults,
@@ -1233,7 +1238,7 @@
         phone1: typeof storedSettings.phone1 === "string" ? storedSettings.phone1 : "",
         phone2: typeof storedSettings.phone2 === "string" ? storedSettings.phone2 : "",
         companyBio: typeof storedSettings.companyBio === "string" ? storedSettings.companyBio : "",
-        logoDataUrl: typeof storedSettings.logoDataUrl === "string" && storedSettings.logoDataUrl.startsWith("data:image/") ? storedSettings.logoDataUrl : "",
+        logoDataUrl: isSupportedImageUrl(storedSettings.logoDataUrl) ? storedSettings.logoDataUrl : "",
         facebookUrl: typeof storedSettings.facebookUrl === "string" ? storedSettings.facebookUrl : "",
         instagramUrl: typeof storedSettings.instagramUrl === "string" ? storedSettings.instagramUrl : "",
         tiktokUrl: typeof storedSettings.tiktokUrl === "string" ? storedSettings.tiktokUrl : "",
@@ -2929,7 +2934,7 @@
       byId("online-store-description").textContent = [settings.companyBio, settings.address, settings.phone1].filter(Boolean).join(" · ");
       const logo = byId("online-store-logo");
       const fallbackLogo = byId("online-store-fallback-logo");
-      if (settings.logoDataUrl) {
+      if (isSupportedImageUrl(settings.logoDataUrl)) {
         logo.src = settings.logoDataUrl;
         logo.hidden = false;
         fallbackLogo.hidden = true;
@@ -3281,7 +3286,7 @@
       products.forEach((product) => {
         const card = node("article", "inventory-product-card");
         const image = node("span", "inventory-product-image");
-        if (typeof product.image === "string" && product.image.startsWith("data:image/")) {
+        if (isSupportedImageUrl(product.image)) {
           const img = node("img");
           img.src = product.image;
           img.alt = "";
@@ -4592,13 +4597,54 @@
       showToast("فرۆشتن گەڕێندرایەوە و کۆگا نوێکرایەوە.");
     });
 
+    let productImageSelectionGeneration = 0;
+    let storeLogoSelectionGeneration = 0;
+    let productImageUpdatePromise = Promise.resolve();
+    let storeLogoUpdatePromise = Promise.resolve();
+
+    async function uploadImageToStorage(file, folder, userId) {
+      if (!supabaseClient || !userId || !currentAuthUser || currentAuthUser.id !== userId || !navigator.onLine) return null;
+      const safeName = String(file.name || "image").replace(/[^a-zA-Z0-9._-]/g, "_") || "image";
+      const objectPath = `${userId}/${folder}/${Date.now()}-${safeName}`;
+      try {
+        const { error } = await supabaseClient.storage
+          .from("xurma-media")
+          .upload(objectPath, file, { contentType: file.type, upsert: true });
+        if (error) throw error;
+        const { data } = supabaseClient.storage.from("xurma-media").getPublicUrl(objectPath);
+        if (!data || typeof data.publicUrl !== "string" || !/^https:\/\//i.test(data.publicUrl)) {
+          throw new Error("Supabase Storage did not return an HTTPS public URL.");
+        }
+        return data.publicUrl;
+      } catch (error) {
+        console.error("XURMA SALE image upload failed; using local image data:", error);
+        return null;
+      }
+    }
+
+    function readImageAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.addEventListener("load", () => {
+          if (typeof reader.result === "string") {
+            resolve(reader.result);
+          } else {
+            reject(new Error("Image file could not be read."));
+          }
+        });
+        reader.addEventListener("error", () => reject(new Error("Image file could not be read.")));
+        reader.readAsDataURL(file);
+      });
+    }
+
     function renderStoreLogo() {
       const image = byId("store-logo-preview");
       const placeholder = byId("store-logo-placeholder");
       const logo = moduleState.storeSettings.logoDataUrl;
-      image.hidden = !logo;
-      placeholder.hidden = Boolean(logo);
-      if (logo) {
+      const validLogo = isSupportedImageUrl(logo);
+      image.hidden = !validLogo;
+      placeholder.hidden = validLogo;
+      if (validLogo) {
         image.src = logo;
       } else {
         image.removeAttribute("src");
@@ -4632,8 +4678,9 @@
     function updatePrintCompanyHeader() {
       const settings = moduleState.storeSettings;
       const logo = byId("print-company-logo");
-      logo.hidden = !settings.logoDataUrl;
-      if (settings.logoDataUrl) {
+      const validLogo = isSupportedImageUrl(settings.logoDataUrl);
+      logo.hidden = !validLogo;
+      if (validLogo) {
         logo.src = settings.logoDataUrl;
       } else {
         logo.removeAttribute("src");
@@ -4819,8 +4866,13 @@
       });
     }
 
-    byId("store-settings-form").addEventListener("submit", (event) => {
+    byId("store-settings-form").addEventListener("submit", async (event) => {
       event.preventDefault();
+      let pendingLogoUpdate;
+      do {
+        pendingLogoUpdate = storeLogoUpdatePromise;
+        await pendingLogoUpdate;
+      } while (pendingLogoUpdate !== storeLogoUpdatePromise);
       const expiryAlertDays = numberFrom(byId("setting-expiry-days").value);
       const lowStockThreshold = numberFrom(byId("setting-low-stock").value);
       const taxRate = numberFrom(byId("setting-tax-rate").value);
@@ -4862,17 +4914,28 @@
         showToast("وێنەیەکی دروست لە قەبارەی کەمتر لە ٢ مێگابایت هەڵبژێرە.");
         return;
       }
-      const reader = new FileReader();
-      reader.addEventListener("load", () => {
-        if (typeof reader.result !== "string") {
-          showToast("لۆگۆکە نەتوانرا بخوێندرێتەوە.");
-          return;
+      const selectionGeneration = ++storeLogoSelectionGeneration;
+      const selectedUserId = currentAuthUser ? currentAuthUser.id : null;
+      storeLogoUpdatePromise = (async () => {
+        try {
+          const localImage = await readImageAsDataUrl(file);
+          if (selectionGeneration !== storeLogoSelectionGeneration ||
+              (currentAuthUser ? currentAuthUser.id : null) !== selectedUserId) return;
+          moduleState.storeSettings = { ...moduleState.storeSettings, logoDataUrl: localImage };
+          renderStoreLogo();
+          const publicUrl = await uploadImageToStorage(file, "logo", selectedUserId);
+          if (publicUrl && selectionGeneration === storeLogoSelectionGeneration &&
+              currentAuthUser && currentAuthUser.id === selectedUserId) {
+            moduleState.storeSettings = { ...moduleState.storeSettings, logoDataUrl: publicUrl };
+            renderStoreLogo();
+          }
+        } catch (error) {
+          if (selectionGeneration === storeLogoSelectionGeneration) {
+            console.error("XURMA SALE store logo could not be read:", error);
+            showToast("هەڵەیەک لە خوێندنەوەی وێنەی لۆگۆ ڕوویدا.");
+          }
         }
-        moduleState.storeSettings.logoDataUrl = reader.result;
-        renderStoreLogo();
-      });
-      reader.addEventListener("error", () => showToast("هەڵەیەک لە خوێندنەوەی وێنەی لۆگۆ ڕوویدا."));
-      reader.readAsDataURL(file);
+      })();
     });
 
     byId("activities-search").addEventListener("input", renderActivities);
@@ -5243,36 +5306,53 @@
 
     function updateProductImage(file) {
       if (!file) {
-        return;
+        return productImageUpdatePromise;
       }
       if (!file.type.startsWith("image/")) {
         showToast("تکایە فایلێکی وێنە هەڵبژێرە.");
-        return;
+        return productImageUpdatePromise;
       }
       if (file.size > 1_500_000) {
         showToast("قەبارەی وێنە نابێت لە ١.٥ مێگابایت زیاتر بێت.");
-        return;
+        return productImageUpdatePromise;
       }
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result !== "string") {
-          showToast("خوێندنەوەی وێنەکە سەرکەوتوو نەبوو.");
-          return;
+      const selectionGeneration = ++productImageSelectionGeneration;
+      const selectedUserId = currentAuthUser ? currentAuthUser.id : null;
+      productImageUpdatePromise = (async () => {
+        try {
+          const localImage = await readImageAsDataUrl(file);
+          if (selectionGeneration !== productImageSelectionGeneration ||
+              (currentAuthUser ? currentAuthUser.id : null) !== selectedUserId) return null;
+          moduleState.productImage = localImage;
+          byId("product-image").src = localImage;
+          byId("product-image").hidden = false;
+          byId("product-image-preview").querySelector("i").hidden = true;
+          const publicUrl = await uploadImageToStorage(file, "products", selectedUserId);
+          if (selectionGeneration !== productImageSelectionGeneration ||
+              (currentAuthUser ? currentAuthUser.id : null) !== selectedUserId) return null;
+          if (publicUrl) {
+            moduleState.productImage = publicUrl;
+            byId("product-image").src = publicUrl;
+          }
+          return moduleState.productImage;
+        } catch (error) {
+          if (selectionGeneration === productImageSelectionGeneration) {
+            console.error("XURMA SALE product image could not be read:", error);
+            showToast("خوێندنەوەی وێنەکە سەرکەوتوو نەبوو.");
+          }
+          return null;
         }
-        moduleState.productImage = reader.result;
-        byId("product-image").src = reader.result;
-        byId("product-image").hidden = false;
-        byId("product-image-preview").querySelector("i").hidden = true;
-      };
-      reader.onerror = () => showToast("خوێندنەوەی وێنەکە سەرکەوتوو نەبوو.");
-      reader.readAsDataURL(file);
+      })();
+      return productImageUpdatePromise;
     }
 
     byId("product-camera").addEventListener("click", () => byId("product-image-camera-input").click());
     byId("product-gallery").addEventListener("click", () => byId("product-image-gallery-input").click());
     byId("product-image-preview").addEventListener("click", () => byId("product-image-gallery-input").click());
     [byId("product-image-camera-input"), byId("product-image-gallery-input")].forEach((input) => {
-      input.addEventListener("change", () => updateProductImage(input.files[0]));
+      input.addEventListener("change", () => {
+        productImageUpdatePromise = updateProductImage(input.files[0]);
+      });
     });
 
     function makeBarcode() {
@@ -5313,6 +5393,8 @@
 
     function resetProductForm() {
       productForm.reset();
+      productImageSelectionGeneration += 1;
+      productImageUpdatePromise = Promise.resolve(null);
       byId("product-low-stock").value = "5";
       moduleState.productImage = null;
       byId("product-image").removeAttribute("src");
@@ -5327,8 +5409,13 @@
       byId("product-image-gallery-input").value = "";
     }
 
-    productForm.addEventListener("submit", (event) => {
+    productForm.addEventListener("submit", async (event) => {
       event.preventDefault();
+      let pendingImageUpdate;
+      do {
+        pendingImageUpdate = productImageUpdatePromise;
+        await pendingImageUpdate;
+      } while (pendingImageUpdate !== productImageUpdatePromise);
       if (!hasPlan("monthly") && moduleState.products.length >= 10) {
         requirePlan("monthly", "زیاتر لە ١٠ کاڵا");
         return;
