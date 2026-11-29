@@ -1914,12 +1914,12 @@
       for (let attempt = 0; attempt < 3; attempt += 1) {
         let { data, error } = await supabaseClient
           .from("profiles")
-          .select("shop_name, business_type, profession_name, phone, plan_type, subscription_status, expires_at, is_admin")
+          .select("shop_name, business_type, profession_name, enabled_modules, phone, plan_type, subscription_status, expires_at, is_admin")
           .eq("id", userId)
           .maybeSingle();
         const errorMessage = error ? formatCloudError(error) : "";
         const missingBusinessDetailsColumn = error &&
-          /(business_type|profession_name)/i.test(errorMessage) &&
+          /(business_type|profession_name|enabled_modules)/i.test(errorMessage) &&
           /column|schema cache|does not exist|not found/i.test(errorMessage);
         if (missingBusinessDetailsColumn) {
           ({ data, error } = await supabaseClient
@@ -1927,7 +1927,7 @@
             .select("shop_name, phone, plan_type, subscription_status, expires_at, is_admin")
             .eq("id", userId)
             .maybeSingle());
-          if (!error && data) data = { ...data, business_type: "", profession_name: "" };
+          if (!error && data) data = { ...data, business_type: "", profession_name: "", enabled_modules: null };
         }
         if (error) throw error;
         if (data) return data;
@@ -2215,6 +2215,8 @@
           }
           initializeStoreProfiles();
           refreshSubscriptionAccess(profile);
+          window.xurmaAdminBridge = { supabase: supabaseClient, showScreen, showToast, closeDrawer, getProfile: () => currentAuthProfile, getUser: () => currentAuthUser };
+          if (typeof window.xurmaSyncSuperAdminUI === "function") window.xurmaSyncSuperAdminUI(currentAuthProfile);
           cloudAccountReady = true;
           if (!useLocalCache) subscribeToStoreChanges(user.id);
           if (useLocalCache) {
@@ -2272,6 +2274,7 @@
       byId("signup-password").value = "";
       setAuthMessage("login", "");
       setAuthMessage("signup", "");
+      if (typeof window.xurmaSyncSuperAdminUI === "function") window.xurmaSyncSuperAdminUI(null);
     }
 
     function setAuthMessage(screenName, message) {
@@ -2992,6 +2995,10 @@
     }
 
     function openModuleScreen(name, requestedPlan) {
+      if (typeof window.xurmaIsModuleAllowed === "function" && !window.xurmaIsModuleAllowed(name)) {
+        showToast("ئەم بەشە بۆ هەژمارەکەت چالاک نەکراوە.");
+        return;
+      }
       if (name === "debts" && !requirePlan("monthly", "بەشی قەرزەکان")) return;
       if (name === "online-store" && !requirePlan("semiannual", "فرۆشگای ئۆنلاین")) return;
       if (name === "dashboard") {
