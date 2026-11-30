@@ -430,6 +430,9 @@
       window.xurmaRenderDashboardReport();
     }
     icons();
+    if (name === "dashboard") {
+      checkDailyEodSummary();
+    }
   }
 
   function hasCompletedOnboarding() {
@@ -1481,9 +1484,12 @@
         key.startsWith("xurma_active_store_profile_");
     }
 
-    const profileGlobalKeys = new Set(["xurma_language", "xurma_app_prefs", "xurma-theme", "xurma_last_backup_at", "xurma_plan", "xurma_auto_backup_snapshot", "xurma_auto_backup_date", "xurma_cloud_local_pending_user", "xurma_sync_pending", "xurma_last_auth_user_id"]);
+    const profileGlobalKeys = new Set(["xurma_language", "xurma_app_prefs", "xurma-theme", "xurma_last_backup_at", "xurma_plan", "xurma_auto_backup_snapshot", "xurma_auto_backup_date", "xurma_cloud_local_pending_user", "xurma_sync_pending", "xurma_last_auth_user_id", "xurma_last_eod_summary_date"]);
     let storeProfiles = [];
     let activeStoreProfileId = "";
+    const dailyEodDismissedDates = {};
+    let activeDailyEodSummary = null;
+    let dailyEodStorageErrorReported = false;
 
     function clearLocalStoreData() {
       let storageError = null;
@@ -1491,7 +1497,7 @@
         const keysToRemove = [];
         for (let index = 0; index < localStorage.length; index += 1) {
           const key = localStorage.key(index);
-          if (key && key.startsWith("xurma_") && key !== "xurma_language" && key !== "xurma_app_prefs") {
+          if (key && key.startsWith("xurma_") && key !== "xurma_language" && key !== "xurma_app_prefs" && key !== "xurma_last_eod_summary_date") {
             keysToRemove.push(key);
           }
         }
@@ -2102,7 +2108,51 @@
           await new Promise((resolve) => window.setTimeout(resolve, 350));
         }
       }
-      throw new Error("پڕۆفایلی هەژمارەکەت نەدۆزرایەوە.");
+      const metadata = currentAuthUser?.id === userId &&
+        currentAuthUser.user_metadata &&
+        typeof currentAuthUser.user_metadata === "object"
+        ? currentAuthUser.user_metadata
+        : {};
+      const defaultProfile = {
+        id: userId,
+        shop_name: typeof metadata.shop_name === "string" ? metadata.shop_name.trim() : "",
+        business_type: typeof metadata.business_type === "string" ? metadata.business_type.trim() : "",
+        profession_name: typeof metadata.profession_name === "string" ? metadata.profession_name.trim() : "",
+        phone: typeof metadata.phone === "string" ? metadata.phone.trim() : "",
+        plan_type: "trial"
+      };
+      let { data, error } = await supabaseClient
+        .from("profiles")
+        .upsert(defaultProfile, { onConflict: "id", ignoreDuplicates: true })
+        .select("shop_name, business_type, profession_name, enabled_modules, phone, plan_type, subscription_status, expires_at, is_admin")
+        .maybeSingle();
+      const errorMessage = error ? formatCloudError(error) : "";
+      const missingBusinessDetailsColumn = error &&
+        /(business_type|profession_name|enabled_modules)/i.test(errorMessage) &&
+        /column|schema cache|does not exist|not found/i.test(errorMessage);
+      if (missingBusinessDetailsColumn) {
+        ({ data, error } = await supabaseClient
+          .from("profiles")
+          .upsert({
+            id: userId,
+            shop_name: defaultProfile.shop_name,
+            phone: defaultProfile.phone,
+            plan_type: "trial"
+          }, { onConflict: "id", ignoreDuplicates: true })
+          .select("shop_name, phone, plan_type, subscription_status, expires_at, is_admin")
+          .maybeSingle());
+        if (!error && data) {
+          data = {
+            ...data,
+            business_type: defaultProfile.business_type,
+            profession_name: defaultProfile.profession_name,
+            enabled_modules: null
+          };
+        }
+      }
+      if (error) throw error;
+      if (data) return data;
+      throw new Error("پڕۆفایلی هەژمارەکەت نەتوانرا دروست بکرێت.");
     }
 
     function cacheCloudProfile(userId, profile) {
@@ -2438,6 +2488,8 @@
       authLoadGeneration += 1;
       authLoadPromise = null;
       authLoadUserId = "";
+      const dailyEodModal = byId("sheet-daily-eod-summary");
+      if (dailyEodModal && !dailyEodModal.hidden) closeModal(dailyEodModal);
       currentAuthUser = null;
       currentAuthProfile = null;
       cloudAccountReady = false;
@@ -2473,6 +2525,10 @@
       supabaseClient.auth.onAuthStateChange((event, session) => {
         if (session?.user) {
           window.setTimeout(() => {
+            if (authLoadUserId === session.user.id ||
+                (cloudAccountReady && currentAuthUser?.id === session.user.id)) {
+              return;
+            }
             loadAuthenticatedUser(session.user).catch(() => {});
           }, 0);
         } else if (event === "SIGNED_OUT") {
@@ -2566,6 +2622,39 @@
       });
     });
 
+    byId("auth-delete-account").addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      if (!currentAuthUser || !window.confirm("دڵنیایت لە سڕینەوەی هەژمارەکەت؟ هەموو داتای فرۆشگا و زانیارییەکانی هەژمارەکەت بە یەکجاری دەسڕدرێنەوە و ناتوانرێنەوە بگەڕێندرێنەوە.")) {
+        return;
+      }
+      button.disabled = true;
+      const userId = currentAuthUser.id;
+      try {
+        if (!supabaseClient) throw new Error("پەیوەندی بە هەوری Supabase بەردەست نییە.");
+        cloudAccountReady = false;
+        window.clearTimeout(cloudSyncTimer);
+        while (cloudSyncInFlight) {
+          await new Promise((resolve) => window.setTimeout(resolve, 50));
+        }
+        const { error: storeError } = await supabaseClient.from("store_data").delete().eq("user_id", userId);
+        if (storeError) throw storeError;
+        const { error: profileError } = await supabaseClient.from("profiles").delete().eq("id", userId);
+        if (profileError) throw profileError;
+        if (!clearLocalStoreData()) {
+          throw new Error("داتای فرۆشگا نەتوانرا لەسەر ئەم ئامێرە پاک بکرێتەوە.");
+        }
+        const { error: signOutError } = await supabaseClient.auth.signOut();
+        if (signOutError) throw signOutError;
+        resetAuthenticatedState();
+        showScreen("login");
+        showToast("هەژمارەکەت و هەموو داتاکانت بە یەکجاری سڕدرانەوە.");
+      } catch (error) {
+        showToast(`سڕینەوەی هەژمارەکە سەرکەوتوو نەبوو. ${formatCloudError(error)}`);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
     window.addEventListener("online", () => {
       if (currentAuthUser && cloudAccountReady) {
         cloudSyncDirty = true;
@@ -2594,8 +2683,12 @@
 
     window.addEventListener("focus", resumePendingCloudSync);
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") resumePendingCloudSync();
+      if (document.visibilityState === "visible") {
+        resumePendingCloudSync();
+        checkDailyEodSummary();
+      }
     });
+    window.setInterval(checkDailyEodSummary, 60_000);
 
     initializeCloudAuthentication().catch((error) => {
       setAuthMessage("login", `پەیوەندی هەور سەرکەوتوو نەبوو. ${formatCloudError(error)}`);
@@ -3813,7 +3906,15 @@
           card.type = "button";
           card.dataset.posProduct = product.id;
           const thumb = node("span", "pos-product-thumb");
-          thumb.innerHTML = '<i class="ph-duotone ph-package" aria-hidden="true"></i>';
+          if (isSupportedImageUrl(product.image)) {
+            const image = node("img");
+            image.src = product.image;
+            image.alt = "";
+            image.loading = "lazy";
+            thumb.append(image);
+          } else {
+            thumb.innerHTML = '<i class="ph-duotone ph-package" aria-hidden="true"></i>';
+          }
           const name = node("strong", "", product.name);
           const stock = node("small", "", `کۆگا: ${formatMoney(productStock(product))}`);
           const price = node("b", "", `${formatMoney(moduleState.posPriceMode === "wholesale" ? Number(product.wholesalePrice || productPrice(product)) : productPrice(product))} ${currencySymbol()}`);
@@ -5343,11 +5444,143 @@
       if (!modal || modal.hidden) {
         return;
       }
+      if (modal.id === "sheet-daily-eod-summary") {
+        markDailyEodSummaryDismissed();
+      }
       modal.hidden = true;
       if (moduleState.modalReturnFocus instanceof HTMLElement && moduleState.modalReturnFocus.isConnected) {
         moduleState.modalReturnFocus.focus();
       }
     }
+
+    function dailyEodScopeKey() {
+      return JSON.stringify([currentAuthUser.id, activeStoreProfileId || "store-main"]);
+    }
+
+    function readDailyEodDismissedDates() {
+      try {
+        const stored = localStorage.getItem("xurma_last_eod_summary_date");
+        if (stored === null) return {};
+        const parsed = JSON.parse(stored);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          throw new TypeError("xurma_last_eod_summary_date must contain an object.");
+        }
+        return parsed;
+      } catch (error) {
+        if (!dailyEodStorageErrorReported) {
+          dailyEodStorageErrorReported = true;
+          storageFailure(error, "بەرواری پوختەی حیسابی ڕۆژانە نەتوانرا بخوێندرێتەوە.");
+        }
+        return null;
+      }
+    }
+
+    function markDailyEodSummaryDismissed() {
+      if (!activeDailyEodSummary) return;
+      const { scope, date } = activeDailyEodSummary;
+      activeDailyEodSummary = null;
+      dailyEodDismissedDates[scope] = date;
+      const storedDates = readDailyEodDismissedDates();
+      if (!storedDates) return;
+      try {
+        storedDates[scope] = date;
+        localStorage.setItem("xurma_last_eod_summary_date", JSON.stringify(storedDates));
+      } catch (error) {
+        if (!dailyEodStorageErrorReported) {
+          dailyEodStorageErrorReported = true;
+          storageFailure(error, "بەرواری پوختەی حیسابی ڕۆژانە نەتوانرا پاشەکەوت بکرێت.");
+        }
+      }
+    }
+
+    function hasDailyEodStoreActivity() {
+      return moduleState.products.length > 0 ||
+        moduleState.invoices.length > 0 ||
+        moduleState.customers.length > 0 ||
+        moduleState.debtsLedger.length > 0 ||
+        moduleState.installments.length > 0 ||
+        moduleState.purchases.length > 0 ||
+        moduleState.waste.length > 0 ||
+        moduleState.safeTransactions.length > 0 ||
+        moduleState.activities.length > 0 ||
+        Number(moduleState.safeBalance) !== 0;
+    }
+
+    function dailyEodRecordDate(record) {
+      if (!record || typeof record !== "object") return "";
+      const date = String(record.date || record.timestamp || record.createdAt || "").slice(0, 10);
+      return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "";
+    }
+
+    function renderDailyEodSummary(date) {
+      const invoices = moduleState.invoices.filter((invoice) =>
+        invoice && dailyEodRecordDate(invoice) === date && !invoice.returnedAt && invoice.status !== "returned"
+      );
+      const sales = invoices.reduce((sum, invoice) => sum + (Number(invoice.total) || 0), 0);
+      const cashSales = invoices.reduce((sum, invoice) =>
+        sum + (invoicePaymentMethod(invoice) === "cash" ? Number(invoice.total) || 0 : 0), 0
+      );
+      const creditSales = invoices.reduce((sum, invoice) =>
+        sum + (invoicePaymentMethod(invoice) !== "cash" ? Number(invoice.total) || 0 : 0), 0
+      );
+      const invoiceProfit = invoices.reduce((sum, invoice) => sum + (Number(invoice.profit) || 0), 0);
+      const wasteLoss = moduleState.waste.reduce((sum, record) => {
+        if (dailyEodRecordDate(record) !== date) return sum;
+        const fallback = (Number(record.qty ?? record.quantity) || 0) * (Number(record.costPrice) || 0);
+        return sum + Math.max(0, Number(record.lossAmount ?? fallback) || 0);
+      }, 0);
+      const debtCollected = moduleState.debtsLedger.reduce((sum, entry) =>
+        sum + (entry && entry.action === "receive" && dailyEodRecordDate(entry) === date ? Number(entry.amount) || 0 : 0), 0
+      );
+      const installmentsCollected = moduleState.installments.reduce((sum, installment) => {
+        const payments = installment && Array.isArray(installment.payments) ? installment.payments : [];
+        return sum + payments.reduce((paymentSum, payment) =>
+          paymentSum + (payment && dailyEodRecordDate(payment) === date ? Number(payment.amount) || 0 : 0), 0
+        );
+      }, 0);
+      const purchases = moduleState.purchases.reduce((sum, purchase) =>
+        sum + (dailyEodRecordDate(purchase) === date ? Number(purchase.total) || 0 : 0), 0
+      );
+      const threshold = Number(moduleState.storeSettings.lowStockThreshold);
+      const lowStockCount = moduleState.products.filter((product) =>
+        product && productStock(product) <= (Number.isFinite(threshold) ? threshold : 0)
+      ).length;
+      const amount = (value) => `${formatMoney(value)} ${currencySymbol()}`;
+
+      byId("daily-eod-shop-name").textContent = moduleState.storeSettings.companyName || "XURMA SALE";
+      byId("daily-eod-date").textContent = formatDate(date);
+      byId("daily-eod-sales-total").textContent = amount(sales);
+      byId("daily-eod-invoice-count").textContent = formatMoney(invoices.length);
+      byId("daily-eod-cash-total").textContent = amount(cashSales);
+      byId("daily-eod-credit-total").textContent = amount(creditSales);
+      byId("daily-eod-net-profit").textContent = amount(invoiceProfit - wasteLoss);
+      byId("daily-eod-debt-collected").textContent = amount(debtCollected);
+      byId("daily-eod-installments-collected").textContent = amount(installmentsCollected);
+      byId("daily-eod-purchases-total").textContent = amount(purchases);
+      byId("daily-eod-safe-balance").textContent = amount(moduleState.safeBalance);
+      byId("daily-eod-low-stock-count").textContent = formatMoney(lowStockCount);
+    }
+
+    function checkDailyEodSummary() {
+      if (!currentAuthUser || !cloudAccountReady || subscriptionBlocked || !hasDailyEodStoreActivity()) return;
+      if (moduleState.cart.length > 0 || !byId("sheet-pos-checkout").hidden) return;
+      const activeModal = document.querySelector(".module-modal-backdrop:not([hidden])");
+      if (activeModal) return;
+
+      const yesterday = addDaysISO(todayISO(), -1);
+      const scope = dailyEodScopeKey();
+      if (dailyEodDismissedDates[scope] === yesterday) return;
+      const storedDates = readDailyEodDismissedDates();
+      if (storedDates && storedDates[scope] === yesterday) return;
+
+      renderDailyEodSummary(yesterday);
+      activeDailyEodSummary = { scope, date: yesterday };
+      openModal("sheet-daily-eod-summary");
+    }
+
+    byId("daily-eod-close").addEventListener("click", () => {
+      closeModal(byId("sheet-daily-eod-summary"));
+    });
 
     document.querySelectorAll(".module-modal-backdrop").forEach((modal) => {
       modal.addEventListener("click", (event) => {

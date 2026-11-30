@@ -5547,6 +5547,111 @@ button.customer-stat {
   overscroll-behavior: contain;
 }
 
+.daily-eod-sheet {
+  gap: 16px;
+}
+
+.daily-eod-header {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  text-align: center;
+}
+
+.daily-eod-shop-name {
+  color: var(--brand-primary);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.daily-eod-header h2 {
+  text-align: center;
+}
+
+.daily-eod-date-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid color-mix(in srgb, var(--brand-gold) 34%, var(--border-color));
+  border-radius: 999px;
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--brand-gold) 12%, var(--bg-surface));
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.daily-eod-date-badge i {
+  color: var(--brand-gold);
+}
+
+.daily-eod-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.daily-eod-metric {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--bg-surface);
+}
+
+.daily-eod-metric > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.daily-eod-metric > span i {
+  flex: 0 0 auto;
+  color: var(--brand-primary);
+  font-size: 15px;
+}
+
+.daily-eod-metric > strong {
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.daily-eod-metric.is-primary {
+  border-color: color-mix(in srgb, var(--brand-primary) 30%, var(--border-color));
+  background: color-mix(in srgb, var(--brand-primary) 7%, var(--bg-surface));
+}
+
+.daily-eod-metric.is-primary > strong,
+.daily-eod-metric.is-primary > span i {
+  color: var(--brand-primary);
+}
+
+.daily-eod-metric.is-success > strong,
+.daily-eod-metric.is-success > span i {
+  color: var(--xurma-success);
+}
+
+.daily-eod-metric.is-warning > strong,
+.daily-eod-metric.is-warning > span i {
+  color: var(--brand-gold);
+}
+
+.daily-eod-metric.is-danger > strong,
+.daily-eod-metric.is-danger > span i {
+  color: #C43B32;
+}
+
+.daily-eod-close {
+  width: 100%;
+}
+
 .module-bottom-sheet h2 {
   font-size: 19px;
 }
@@ -5601,6 +5706,10 @@ button.customer-stat {
 
   .safe-transaction-amount {
     font-size: 12px;
+  }
+
+  .daily-eod-summary-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .module-bottom-sheet {
@@ -6849,6 +6958,13 @@ button.customer-stat {
   color: var(--brand-primary);
   background: var(--bg-subtle);
   font-size: 24px;
+}
+
+.pos-product-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
 }
 
 .pos-product-card > strong {
@@ -9312,8 +9428,7 @@ button.customer-stat {
 }
 
 .business-footer address span,
-.business-footer address a,
-.payment-note {
+.business-footer address a {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -9334,13 +9449,6 @@ button.customer-stat {
   flex: 0 0 auto;
   color: var(--brand-primary);
   font-size: 16px;
-}
-
-.payment-note {
-  margin: 0;
-  padding-top: 11px;
-  border-top: 1px solid var(--border-color);
-  line-height: 1.6;
 }
 
 .legal-links {
@@ -9726,6 +9834,11 @@ button.customer-stat {
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
+}
+
+.auth-delete-account-button {
+  border-color: rgb(220 38 38 / 30%);
+  color: #DC2626;
 }
 
 .subscription-account-notice {

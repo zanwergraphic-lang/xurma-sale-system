@@ -365,7 +365,6 @@
                 <a href="mailto:zanwer89jaza@gmail.com"><i class="ph-duotone ph-envelope-simple" aria-hidden="true"></i> zanwer89jaza@gmail.com</a>
                 <a href="tel:+9647708884226" dir="ltr"><i class="ph-duotone ph-phone" aria-hidden="true"></i> +964 770 888 4226</a>
               </address>
-              <p class="payment-note"><i class="ph-duotone ph-shield-check" aria-hidden="true"></i> Secure online payments powered by PayTabs (Visa / Mastercard)</p>
               <nav class="legal-links" aria-label="Legal policies">
                 <a href="#legal-policy-terms" data-legal-policy="terms">Terms &amp; Conditions</a>
                 <a href="#legal-policy-privacy" data-legal-policy="privacy">Privacy Policy</a>
@@ -497,6 +496,7 @@
           <section class="auth-settings-card">
             <div><strong id="settings-account-email">هەژماری هەور</strong><small id="settings-plan-summary"></small></div>
             <button class="auth-logout-button" type="button" data-auth-logout><i class="ph-duotone ph-sign-out" aria-hidden="true"></i> چوونەدەرەوە</button>
+            <button class="auth-logout-button auth-delete-account-button" id="auth-delete-account" type="button"><i class="ph-duotone ph-trash" aria-hidden="true"></i> سڕینەوەی هەژمار بە یەکجاری</button>
           </section>
         </div></div>
       </section>
@@ -1591,6 +1591,30 @@
         </form>
       </div>
 
+      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-daily-eod-summary" hidden>
+        <section class="filter-bottom-sheet module-bottom-sheet daily-eod-sheet" role="dialog" aria-modal="true" aria-labelledby="daily-eod-title">
+          <span class="sheet-handle" aria-hidden="true"></span>
+          <header class="daily-eod-header">
+            <strong class="daily-eod-shop-name" id="daily-eod-shop-name"></strong>
+            <h2 id="daily-eod-title">پوختەی حیساباتی ڕۆژی ڕابردوو</h2>
+            <span class="daily-eod-date-badge"><i class="ph-duotone ph-calendar-blank" aria-hidden="true"></i><time id="daily-eod-date"></time></span>
+          </header>
+          <div class="daily-eod-summary-grid">
+            <article class="daily-eod-metric is-primary"><span><i class="ph-duotone ph-chart-line-up" aria-hidden="true"></i> کۆی فرۆشتن</span><strong id="daily-eod-sales-total"></strong></article>
+            <article class="daily-eod-metric"><span><i class="ph-duotone ph-receipt" aria-hidden="true"></i> ژمارەی پسووڵەکان</span><strong id="daily-eod-invoice-count"></strong></article>
+            <article class="daily-eod-metric is-success"><span><i class="ph-duotone ph-money" aria-hidden="true"></i> فرۆشی نەقد</span><strong id="daily-eod-cash-total"></strong></article>
+            <article class="daily-eod-metric is-warning"><span><i class="ph-duotone ph-credit-card" aria-hidden="true"></i> فرۆشی قەرز</span><strong id="daily-eod-credit-total"></strong></article>
+            <article class="daily-eod-metric is-success"><span><i class="ph-duotone ph-trend-up" aria-hidden="true"></i> قازانجی پاک</span><strong id="daily-eod-net-profit"></strong></article>
+            <article class="daily-eod-metric is-success"><span><i class="ph-duotone ph-hand-coins" aria-hidden="true"></i> قەرزی وەرگیراو</span><strong id="daily-eod-debt-collected"></strong></article>
+            <article class="daily-eod-metric is-success"><span><i class="ph-duotone ph-calendar-check" aria-hidden="true"></i> پارەی قیستە وەرگیراوەکان</span><strong id="daily-eod-installments-collected"></strong></article>
+            <article class="daily-eod-metric is-warning"><span><i class="ph-duotone ph-package" aria-hidden="true"></i> کۆی کڕین</span><strong id="daily-eod-purchases-total"></strong></article>
+            <article class="daily-eod-metric is-primary"><span><i class="ph-duotone ph-safe" aria-hidden="true"></i> باڵانسی ئێستای قاسە</span><strong id="daily-eod-safe-balance"></strong></article>
+            <article class="daily-eod-metric is-danger"><span><i class="ph-duotone ph-warning-circle" aria-hidden="true"></i> کاڵای کەم‌کۆگا</span><strong id="daily-eod-low-stock-count"></strong></article>
+          </div>
+          <button class="module-primary-button daily-eod-close" id="daily-eod-close" type="button">داخستن</button>
+        </section>
+      </div>
+
       <dialog class="legal-policy-dialog" id="legal-policy-dialog" aria-labelledby="legal-policy-title">
         <div class="legal-policy-shell">
           <header class="legal-policy-header">
@@ -1603,7 +1627,7 @@
             <h3>1. The service and your account</h3>
             <p>XURMA SALE provides plan-dependent tools for point-of-sale transactions, inventory, customer records, installments, debt tracking, and related reporting. You are responsible for keeping your account credentials confidential, providing accurate account information, and promptly notifying us of suspected unauthorized access. You must be legally able to enter into a contract to subscribe.</p>
             <h3>2. Subscriptions, billing, and payment</h3>
-            <p>Plan features, term, and price are shown before purchase. Prices displayed in IQD are charged in the currency and amount confirmed at checkout; applicable taxes or payment-provider fees will be disclosed where required. Payments are processed through the payment provider presented at checkout, such as PayTabs. We do not ask you to send card details by email or message. A subscription gives access for its stated term. It renews automatically only when checkout clearly says it will and you expressly accept that renewal.</p>
+            <p>Plan features, term, and price are shown before purchase. Prices displayed in IQD are charged in the currency and amount confirmed at checkout; applicable taxes or payment-provider fees will be disclosed where required. Payments are processed through the payment method or provider presented at checkout. We do not ask you to send card details by email or message. A subscription gives access for its stated term. It renews automatically only when checkout clearly says it will and you expressly accept that renewal.</p>
             <h3>3. Cancellation</h3>
             <p>You may request cancellation at any time through the account controls, if available, or by emailing <a href="mailto:zanwer89jaza@gmail.com">zanwer89jaza@gmail.com</a>. Cancellation stops the next renewal; unless stated otherwise at checkout, paid access remains available until the end of the current term. Deleting the app does not itself cancel a subscription. Any renewal settings must be changed before the renewal is submitted by the payment provider.</p>
             <h3>4. Your business data</h3>
