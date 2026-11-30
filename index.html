@@ -189,6 +189,7 @@
               <input id="login-password" name="password" type="password" autocomplete="current-password" dir="ltr" required>
               <button class="auth-primary-button" id="login-submit" type="submit">چوونەژوورەوە</button>
             </form>
+            <button class="auth-switch-button" id="forgot-password-open" type="button">وشەی نهێنیت لەبیر کردووە؟</button>
             <p class="auth-message" id="login-message" role="status" aria-live="polite"></p>
             <button class="auth-switch-button" type="button" data-auth-screen="signup">هەژمارت نییە؟ هەژمارێکی نوێ دروست بکە</button>
           </div>
@@ -1613,6 +1614,44 @@
           </div>
           <button class="module-primary-button daily-eod-close" id="daily-eod-close" type="button">داخستن</button>
         </section>
+      </div>
+
+      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-forgot-password" hidden>
+        <form class="filter-bottom-sheet module-bottom-sheet module-modal-form" id="forgot-password-form" role="dialog" aria-modal="true" aria-labelledby="forgot-password-title">
+          <span class="sheet-handle" aria-hidden="true"></span>
+          <h2 id="forgot-password-title">گەڕاندنەوەی وشەی نهێنی</h2>
+          <p class="auth-intro">ئیمەیڵەکەت بنووسە تا لینکی گۆڕینی وشەی نهێنیت بۆ بنێرین.</p>
+          <div class="module-sheet-fields">
+            <div class="form-field">
+              <label for="forgot-password-email">ئیمەیڵ *</label>
+              <input id="forgot-password-email" type="email" inputmode="email" autocomplete="email" dir="ltr" required>
+            </div>
+          </div>
+          <p class="auth-message" id="forgot-password-message" role="status" aria-live="polite"></p>
+          <div class="modal-actions">
+            <button class="module-secondary-button" type="button" data-close-modal>داخستن</button>
+            <button class="module-primary-button" id="forgot-password-submit" type="submit">ناردنی لینک</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-reset-password" hidden>
+        <form class="filter-bottom-sheet module-bottom-sheet module-modal-form" id="reset-password-form" role="dialog" aria-modal="true" aria-labelledby="reset-password-title">
+          <span class="sheet-handle" aria-hidden="true"></span>
+          <h2 id="reset-password-title">دانانی وشەی نهێنی نوێ</h2>
+          <div class="module-sheet-fields">
+            <div class="form-field">
+              <label for="reset-new-password">وشەی نهێنی نوێ *</label>
+              <input id="reset-new-password" type="password" autocomplete="new-password" minlength="6" dir="ltr" required>
+            </div>
+            <div class="form-field">
+              <label for="reset-confirm-password">دووبارەکردنەوەی وشەی نهێنی *</label>
+              <input id="reset-confirm-password" type="password" autocomplete="new-password" minlength="6" dir="ltr" required>
+            </div>
+          </div>
+          <p class="auth-message" id="reset-password-message" role="status" aria-live="polite"></p>
+          <button class="module-primary-button" id="reset-password-submit" type="submit">پاشەکەوتکردنی وشەی نهێنی</button>
+        </form>
       </div>
 
       <dialog class="legal-policy-dialog" id="legal-policy-dialog" aria-labelledby="legal-policy-title">

@@ -431,7 +431,7 @@
     }
     icons();
     if (name === "dashboard") {
-      checkDailyEodSummary();
+      if (typeof window.xurmaCheckDailyEodSummary === "function") { window.xurmaCheckDailyEodSummary(); }
     }
   }
 
@@ -2523,6 +2523,9 @@
         return;
       }
       supabaseClient.auth.onAuthStateChange((event, session) => {
+        if (event === "PASSWORD_RECOVERY" || window.location.hash.includes("type=recovery")) {
+          openModal("sheet-reset-password");
+        }
         if (session?.user) {
           window.setTimeout(() => {
             if (authLoadUserId === session.user.id ||
@@ -2600,6 +2603,63 @@
         }
       } catch (error) {
         setAuthMessage("signup", formatCloudError(error));
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    byId("forgot-password-open").addEventListener("click", () => {
+      const form = byId("forgot-password-form");
+      form.reset();
+      setAuthMessage("forgot-password", "");
+      const loginEmail = byId("login-email").value.trim();
+      if (loginEmail) byId("forgot-password-email").value = loginEmail;
+      openModal("sheet-forgot-password");
+    });
+
+    byId("forgot-password-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const submit = byId("forgot-password-submit");
+      const email = byId("forgot-password-email").value.trim();
+      submit.disabled = true;
+      setAuthMessage("forgot-password", "ناردنی لینک...");
+      try {
+        if (!supabaseClient) throw new Error("پەیوەندی بە هەوری Supabase بەردەست نییە.");
+        const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin + window.location.pathname
+        });
+        if (error) throw error;
+        setAuthMessage("forgot-password", "لینکی گۆڕینی وشەی نهێنی نێردرا بۆ ئیمەیڵەکەت. تکایە Inbox یان Spam بپشکنە.");
+      } catch (error) {
+        setAuthMessage("forgot-password", formatCloudError(error));
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    byId("reset-password-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const submit = byId("reset-password-submit");
+      const newPassword = byId("reset-new-password").value;
+      const confirmPassword = byId("reset-confirm-password").value;
+      submit.disabled = true;
+      try {
+        if (newPassword.length < 6 || newPassword !== confirmPassword) {
+          setAuthMessage("reset-password", "وشەی نهێنییەکان یەکسان نین یان کەمترن لە ٦ پیت.");
+          return;
+        }
+        if (!supabaseClient) throw new Error("پەیوەندی بە هەوری Supabase بەردەست نییە.");
+        const { error } = await supabaseClient.auth.updateUser({ password: newPassword });
+        if (error) throw error;
+        closeModal(byId("sheet-reset-password"));
+        if (window.location.hash) {
+          window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        }
+        event.currentTarget.reset();
+        setAuthMessage("reset-password", "");
+        showToast("وشەی نهێنی بە سەرکەوتوویی نوێکرایەوە.");
+      } catch (error) {
+        setAuthMessage("reset-password", formatCloudError(error));
       } finally {
         submit.disabled = false;
       }
@@ -5577,6 +5637,7 @@
       activeDailyEodSummary = { scope, date: yesterday };
       openModal("sheet-daily-eod-summary");
     }
+    window.xurmaCheckDailyEodSummary = checkDailyEodSummary;
 
     byId("daily-eod-close").addEventListener("click", () => {
       closeModal(byId("sheet-daily-eod-summary"));
