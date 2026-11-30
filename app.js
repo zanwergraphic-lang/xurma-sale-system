@@ -9,6 +9,11 @@
   let currentAuthProfile = null;
   let cloudAccountReady = false;
   let subscriptionBlocked = false;
+  let authInitializationPending = false;
+  let splashTransitionPending = false;
+  let authInitializationFailed = false;
+  let passwordRecoveryActive = false;
+  let pendingRecoveryEmail = "";
   const authenticatedScreens = new Set([
     "dashboard", "addProduct", "customers", "customerDetails", "installments", "debts",
     "categories", "purchases", "safe", "lowStock", "expiredItems", "wastedItems",
@@ -110,6 +115,8 @@
     survey: document.querySelector("#survey-screen"),
     login: document.querySelector("#login-screen"),
     signup: document.querySelector("#signup-screen"),
+    verifyOtp: document.querySelector("#verify-otp-screen"),
+    resetPassword: document.querySelector("#reset-password-screen"),
     dashboard: document.querySelector("#dashboard-screen"),
     addProduct: document.querySelector("#screen-add-product"),
     customers: document.querySelector("#screen-customers"),
@@ -409,13 +416,23 @@
   }
 
   function showScreen(name) {
-    if (authenticatedScreens.has(name) && !cloudAccountReady) {
+    if (passwordRecoveryActive && name !== "verifyOtp" && name !== "resetPassword") {
+      name = pendingRecoveryEmail ? "verifyOtp" : "resetPassword";
+    } else if (authenticatedScreens.has(name) && !cloudAccountReady) {
       name = "login";
     } else if (authenticatedScreens.has(name) && subscriptionBlocked) {
       name = "subscriptions";
     }
-    Object.entries(screens).forEach(([screenName, element]) => {
-      const isVisible = screenName === name;
+    if (name === "login") {
+      document.querySelector("#login-password").value = "";
+    }
+    const activeScreen = screens[name];
+    if (!activeScreen) {
+      console.error(`XURMA SALE cannot show unknown screen "${name}".`);
+      return;
+    }
+    document.querySelectorAll(".screen").forEach((element) => {
+      const isVisible = element === activeScreen;
       element.hidden = !isVisible;
       element.classList.toggle("is-visible", isVisible);
     });
@@ -448,13 +465,16 @@
 
   function enterAfterSplash() {
     window.clearTimeout(splashTimer);
+    if (passwordRecoveryActive) {
+      showScreen(pendingRecoveryEmail ? "verifyOtp" : "resetPassword");
+      return;
+    }
     const authenticatedScreenActive = Array.from(authenticatedScreens).some((name) =>
       screens[name] && !screens[name].hidden
     );
     if (screens.splash.hidden || authenticatedScreenActive) return;
-    const sharedStorePreview = new URLSearchParams(window.location.search).has("store") && window.location.hash === "#screen-online-store";
-    if (sharedStorePreview && typeof window.openXurmaAppScreen === "function") {
-      window.openXurmaAppScreen("online-store");
+    if (authInitializationPending) {
+      splashTransitionPending = true;
       return;
     }
     if (forceIntroFlow) {
@@ -462,16 +482,42 @@
       showScreen("language");
       return;
     }
-    if (hasCompletedOnboarding()) {
-      showScreen("dashboard");
+    if (currentAuthUser) {
+      if (cloudAccountReady) showScreen(subscriptionBlocked ? "subscriptions" : "dashboard");
       return;
     }
-    showScreen("language");
+    const sharedStorePreview = new URLSearchParams(window.location.search).has("store") && window.location.hash === "#screen-online-store";
+    if (sharedStorePreview && typeof window.openXurmaAppScreen === "function") {
+      window.openXurmaAppScreen("online-store");
+      return;
+    }
+    if (!hasCompletedOnboarding()) {
+      showScreen("language");
+      return;
+    }
+    if (authInitializationFailed) {
+      showScreen("login");
+      return;
+    }
+    showScreen("dashboard");
   }
 
   function startSplash(forceIntro = false) {
     window.clearTimeout(splashTimer);
     forceIntroFlow = forceIntro;
+    splashTransitionPending = false;
+    if (!forceIntro && passwordRecoveryActive) {
+      showScreen(pendingRecoveryEmail ? "verifyOtp" : "resetPassword");
+      return;
+    }
+    if (!forceIntro && currentAuthUser && cloudAccountReady) {
+      showScreen(subscriptionBlocked ? "subscriptions" : "dashboard");
+      return;
+    }
+    if (!forceIntro && authInitializationFailed) {
+      showScreen("login");
+      return;
+    }
     showScreen("splash");
     splashTimer = window.setTimeout(() => {
       if (forceIntro) {
@@ -2296,7 +2342,7 @@
     }
 
     async function loadAuthenticatedUser(user) {
-      if (!supabaseClient || !user) return;
+      if (!supabaseClient || !user || passwordRecoveryActive) return;
       if (cloudAccountReady && currentAuthUser && currentAuthUser.id === user.id) return;
       if (authLoadUserId === user.id && authLoadPromise) return authLoadPromise;
       const generation = ++authLoadGeneration;
@@ -2488,6 +2534,8 @@
       authLoadGeneration += 1;
       authLoadPromise = null;
       authLoadUserId = "";
+      passwordRecoveryActive = false;
+      pendingRecoveryEmail = "";
       const dailyEodModal = byId("sheet-daily-eod-summary");
       if (dailyEodModal && !dailyEodModal.hidden) closeModal(dailyEodModal);
       currentAuthUser = null;
@@ -2517,15 +2565,37 @@
       if (messageElement) messageElement.textContent = message;
     }
 
+    function activatePasswordRecovery(screenName = "resetPassword") {
+      if (!passwordRecoveryActive) {
+        authLoadGeneration += 1;
+        authLoadPromise = null;
+        authLoadUserId = "";
+      }
+      passwordRecoveryActive = true;
+      cloudAccountReady = false;
+      showScreen(screenName);
+    }
+
     async function initializeCloudAuthentication() {
+      authInitializationPending = true;
+      authInitializationFailed = false;
+      const recoveryHash = window.location.hash;
+      if (recoveryHash.includes("type=recovery") || recoveryHash.includes("access_token=")) {
+        activatePasswordRecovery("resetPassword");
+      }
       if (!supabaseClient) {
-        setAuthMessage("login", "پەیوەندی بە هەوری Supabase بەردەست نییە.");
+        setAuthMessage(passwordRecoveryActive ? "reset-password" : "login", "پەیوەندی بە هەوری Supabase بەردەست نییە.");
         return;
       }
       supabaseClient.auth.onAuthStateChange((event, session) => {
-        if (event === "PASSWORD_RECOVERY" || window.location.hash.includes("type=recovery")) {
-          openModal("sheet-reset-password");
+        const recoveryHash = window.location.hash;
+        if (event === "PASSWORD_RECOVERY" ||
+            recoveryHash.includes("type=recovery") ||
+            recoveryHash.includes("access_token=")) {
+          activatePasswordRecovery("resetPassword");
+          return;
         }
+        if (passwordRecoveryActive) return;
         if (session?.user) {
           window.setTimeout(() => {
             if (authLoadUserId === session.user.id ||
@@ -2541,7 +2611,7 @@
       });
       const { data, error } = await supabaseClient.auth.getSession();
       if (error) throw error;
-      if (data.session?.user) {
+      if (data.session?.user && !passwordRecoveryActive) {
         await loadAuthenticatedUser(data.session.user);
       }
     }
@@ -2622,14 +2692,18 @@
       const submit = byId("forgot-password-submit");
       const email = byId("forgot-password-email").value.trim();
       submit.disabled = true;
-      setAuthMessage("forgot-password", "ناردنی لینک...");
+      setAuthMessage("forgot-password", "ناردنی کۆد...");
       try {
         if (!supabaseClient) throw new Error("پەیوەندی بە هەوری Supabase بەردەست نییە.");
         const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
           redirectTo: window.location.origin + window.location.pathname
         });
         if (error) throw error;
-        setAuthMessage("forgot-password", "لینکی گۆڕینی وشەی نهێنی نێردرا بۆ ئیمەیڵەکەت. تکایە Inbox یان Spam بپشکنە.");
+        pendingRecoveryEmail = email;
+        byId("recovery-otp-code").value = "";
+        setAuthMessage("verify-otp", "کۆدی پشتڕاستکردنەوە بۆ ئیمەیڵەکەت نێردرا. تکایە Inbox یان Spam بپشکنە.");
+        closeModal(byId("sheet-forgot-password"));
+        activatePasswordRecovery("verifyOtp");
       } catch (error) {
         setAuthMessage("forgot-password", formatCloudError(error));
       } finally {
@@ -2637,8 +2711,70 @@
       }
     });
 
+    byId("recovery-otp-code").addEventListener("input", (event) => {
+      event.currentTarget.value = normalizeDigits(event.currentTarget.value);
+    });
+
+    byId("verify-otp-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const codeInput = byId("recovery-otp-code");
+      const submit = byId("verify-otp-submit");
+      const code = normalizeDigits(codeInput.value.trim());
+      codeInput.value = code;
+      submit.disabled = true;
+      try {
+        if (!/^[0-9]{6,8}$/.test(code)) {
+          setAuthMessage("verify-otp", "تکایە کۆدی پشتڕاستکردنەوە (٦ تا ٨ ژمارە) بە دروستی بنووسە.");
+          return;
+        }
+        if (!pendingRecoveryEmail) throw new Error("ئیمەیڵی گەڕاندنەوەی وشەی نهێنی لەدەستچووە. تکایە دووبارە داواکاری بکە.");
+        if (!supabaseClient) throw new Error("پەیوەندی بە هەوری Supabase بەردەست نییە.");
+        setAuthMessage("verify-otp", "پشتڕاستکردنەوەی کۆد...");
+        const { data, error } = await supabaseClient.auth.verifyOtp({
+          email: pendingRecoveryEmail,
+          token: code,
+          type: "recovery"
+        });
+        if (error) throw error;
+        if (!data.user || !data.session) throw new Error("کۆدەکە پشتڕاست نەکرایەوە. تکایە دووبارە هەوڵ بدە.");
+        passwordRecoveryActive = true;
+        cloudAccountReady = false;
+        byId("reset-password-form").reset();
+        setAuthMessage("reset-password", "");
+        setAuthMessage("verify-otp", "");
+        showScreen("resetPassword");
+      } catch (error) {
+        setAuthMessage(
+          "verify-otp",
+          `${formatCloudError(error)} ئەگەر کۆدی پشتڕاستکردنەوە لە ئیمەیڵەکەتدا نەگەیشت، کلیک لەسەر لینکی "Reset password" لە ناو ئیمەیڵەکە بکە؛ ئەوەش ڕاستەوخۆ پەڕەی دانانی وشەی نهێنی نوێ دەکاتەوە.`
+        );
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    byId("resend-recovery-otp").addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        if (!pendingRecoveryEmail) throw new Error("ئیمەیڵی گەڕاندنەوەی وشەی نهێنی لەدەستچووە. تکایە دووبارە داواکاری بکە.");
+        if (!supabaseClient) throw new Error("پەیوەندی بە هەوری Supabase بەردەست نییە.");
+        setAuthMessage("verify-otp", "ناردنەوەی کۆد...");
+        const { error } = await supabaseClient.auth.resetPasswordForEmail(pendingRecoveryEmail, {
+          redirectTo: window.location.origin + window.location.pathname
+        });
+        if (error) throw error;
+        setAuthMessage("verify-otp", "کۆدی پشتڕاستکردنەوە بە سەرکەوتوویی نێردرایەوە.");
+      } catch (error) {
+        setAuthMessage("verify-otp", formatCloudError(error));
+      } finally {
+        button.disabled = false;
+      }
+    });
+
     byId("reset-password-form").addEventListener("submit", async (event) => {
       event.preventDefault();
+      const form = event.currentTarget;
       const submit = byId("reset-password-submit");
       const newPassword = byId("reset-new-password").value;
       const confirmPassword = byId("reset-confirm-password").value;
@@ -2649,20 +2785,55 @@
           return;
         }
         if (!supabaseClient) throw new Error("پەیوەندی بە هەوری Supabase بەردەست نییە.");
-        const { error } = await supabaseClient.auth.updateUser({ password: newPassword });
+        setAuthMessage("reset-password", "پاشەکەوتکردن...");
+        const { data, error } = await supabaseClient.auth.updateUser({ password: newPassword });
         if (error) throw error;
-        closeModal(byId("sheet-reset-password"));
+        const user = data.user;
+        if (!user) throw new Error("نەتوانرا زانیاری هەژمارەکەت دوای نوێکردنەوە وەربگیرێت.");
+        pendingRecoveryEmail = "";
+        passwordRecoveryActive = false;
         if (window.location.hash) {
           window.history.replaceState(null, "", window.location.pathname + window.location.search);
         }
-        event.currentTarget.reset();
+        form.reset();
         setAuthMessage("reset-password", "");
         showToast("وشەی نهێنی بە سەرکەوتوویی نوێکرایەوە.");
+        try {
+          await loadAuthenticatedUser(user);
+        } catch (loadError) {
+          setAuthMessage("login", `نەتوانرا داتاکانی هەژمارەکەت باربکرێن. ${formatCloudError(loadError)}`);
+        }
       } catch (error) {
         setAuthMessage("reset-password", formatCloudError(error));
       } finally {
         submit.disabled = false;
       }
+    });
+
+    async function cancelPasswordRecovery(button, messageScreen) {
+      button.disabled = true;
+      try {
+        if (!supabaseClient) throw new Error("پەیوەندی بە هەوری Supabase بەردەست نییە.");
+        if (window.location.hash) {
+          window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        }
+        const { error } = await supabaseClient.auth.signOut();
+        if (error) throw error;
+        resetAuthenticatedState();
+        showScreen("login");
+      } catch (error) {
+        setAuthMessage(messageScreen, formatCloudError(error));
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    byId("reset-password-cancel").addEventListener("click", (event) => {
+      cancelPasswordRecovery(event.currentTarget, "reset-password");
+    });
+
+    byId("verify-otp-cancel").addEventListener("click", (event) => {
+      cancelPasswordRecovery(event.currentTarget, "verify-otp");
     });
 
     document.querySelectorAll("[data-auth-logout]").forEach((button) => {
@@ -2750,8 +2921,24 @@
     });
     window.setInterval(checkDailyEodSummary, 60_000);
 
-    initializeCloudAuthentication().catch((error) => {
-      setAuthMessage("login", `پەیوەندی هەور سەرکەوتوو نەبوو. ${formatCloudError(error)}`);
+    initializeCloudAuthentication().then(() => {
+      authInitializationPending = false;
+      if (splashTransitionPending && !passwordRecoveryActive && !screens.splash.hidden) {
+        enterAfterSplash();
+      }
+    }).catch((error) => {
+      authInitializationPending = false;
+      authInitializationFailed = true;
+      setAuthMessage(passwordRecoveryActive ? "reset-password" : "login", `پەیوەندی هەور سەرکەوتوو نەبوو. ${formatCloudError(error)}`);
+      const continueSplash = splashTransitionPending;
+      splashTransitionPending = false;
+      if (!passwordRecoveryActive && !screens.splash.hidden) {
+        if (hasCompletedOnboarding()) {
+          showScreen("login");
+        } else if (continueSplash) {
+          enterAfterSplash();
+        }
+      }
     });
 
     function createBackupEnvelope() {

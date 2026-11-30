@@ -2,7 +2,7 @@
 <html lang="ckb" dir="rtl" data-theme="light">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#5C1D16">
     <meta name="description" content="XURMA SALE — سیستەمی زیرەکی فرۆشتن و بەڕێوەبردنی فرۆشگا.">
     <title>XURMA SALE - سیستەمی فرۆشتن</title>
@@ -46,7 +46,6 @@
               <path d="m49 48 7 7-7 7m7-7H45" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/>
             </svg>
           </span>
-          <span class="splash-wordmark">XURMA <b>SALE</b></span>
           <span class="splash-welcome">بەخێربێیت بۆ XURMA SALE</span>
           <span class="splash-tap">بۆ بەردەوامبوون پەنجە لێبدە</span>
         </button>
@@ -57,10 +56,7 @@
         <div class="setup-content">
           <header class="setup-header">
             <a class="small-brand" href="#" aria-label="XURMA SALE">
-              <span class="brand-emblem brand-emblem-small" aria-hidden="true">
-                <svg viewBox="0 0 72 72"><path d="M36 54V31M36 34C25 29 21 22 22 14c9 2 15 7 17 16M37 33c3-10 10-15 19-16 0 9-5 16-18 20M34 35C25 35 18 31 14 25c7-3 15-2 23 5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.3"/><path d="M28 52h18l-3 9H31z" fill="currentColor"/><path d="M27 48h20m2 0 7 7-7 7m7-7H45" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/></svg>
-              </span>
-              <span>XURMA SALE</span>
+              <img src="logo4.png" alt="XURMA SALE" class="header-logo">
             </a>
             <span class="step-kicker">بەخێربێیت <span>01 / 03</span></span>
           </header>
@@ -127,8 +123,7 @@
       <section class="screen onboarding-screen" id="onboarding-screen" aria-label="پێشەکی ئەپ" hidden>
         <header class="flow-header">
           <a class="small-brand" href="#" aria-label="XURMA SALE">
-            <span class="brand-emblem brand-emblem-small" aria-hidden="true"><svg viewBox="0 0 72 72"><path d="M36 54V31M36 34C25 29 21 22 22 14c9 2 15 7 17 16M37 33c3-10 10-15 19-16 0 9-5 16-18 20M34 35C25 35 18 31 14 25c7-3 15-2 23 5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.3"/><path d="M28 52h18l-3 9H31z" fill="currentColor"/><path d="M27 48h20m2 0 7 7-7 7m7-7H45" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/></svg></span>
-            <span>XURMA SALE</span>
+            <img src="logo4.png" alt="XURMA SALE" class="header-logo">
           </a>
           <button class="text-button" id="skip-onboarding" type="button">بازدانەوە <i data-lucide="arrow-left"></i></button>
         </header>
@@ -151,8 +146,7 @@
         <header class="flow-header">
           <button class="back-button" id="survey-back" type="button" aria-label="گەڕانەوە"><i data-lucide="arrow-right"></i></button>
           <a class="small-brand" href="#" aria-label="XURMA SALE">
-            <span class="brand-emblem brand-emblem-small" aria-hidden="true"><svg viewBox="0 0 72 72"><path d="M36 54V31M36 34C25 29 21 22 22 14c9 2 15 7 17 16M37 33c3-10 10-15 19-16 0 9-5 16-18 20M34 35C25 35 18 31 14 25c7-3 15-2 23 5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.3"/><path d="M28 52h18l-3 9H31z" fill="currentColor"/><path d="M27 48h20m2 0 7 7-7 7m7-7H45" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/></svg></span>
-            <span>XURMA SALE</span>
+            <img src="logo4.png" alt="XURMA SALE" class="header-logo">
           </a>
           <span class="step-kicker">ڕێکخستنی سەرەتایی</span>
         </header>
@@ -175,18 +169,17 @@
       <section class="screen auth-screen" id="login-screen" aria-labelledby="login-title" hidden>
         <div class="auth-shell">
           <a class="auth-brand" href="#" aria-label="XURMA SALE">
-            <span class="auth-brand-icon"><i class="ph-duotone ph-storefront" aria-hidden="true"></i></span>
-            <span>XURMA <b>SALE</b><small>بەڕێوەبردنی فرۆشگا</small></span>
+            <img src="logo4.png" alt="XURMA SALE" class="header-logo">
           </a>
           <div class="auth-card">
             <span class="auth-kicker">بەخێربێیتەوە</span>
             <h1 id="login-title">چوونەژوورەوە</h1>
             <p class="auth-intro">بۆ بەڕێوەبردنی فرۆشگاکەت بچۆ ژوورەوە.</p>
-            <form class="auth-form" id="login-form">
+            <form class="auth-form" id="login-form" autocomplete="off">
               <label for="login-email">ئیمەیڵ</label>
               <input id="login-email" name="email" type="email" inputmode="email" autocomplete="email" dir="ltr" required>
               <label for="login-password">وشەی نهێنی</label>
-              <input id="login-password" name="password" type="password" autocomplete="current-password" dir="ltr" required>
+              <input id="login-password" name="password" type="password" autocomplete="new-password" dir="ltr" required>
               <button class="auth-primary-button" id="login-submit" type="submit">چوونەژوورەوە</button>
             </form>
             <button class="auth-switch-button" id="forgot-password-open" type="button">وشەی نهێنیت لەبیر کردووە؟</button>
@@ -204,8 +197,7 @@
       <section class="screen auth-screen" id="signup-screen" aria-labelledby="signup-title" hidden>
         <div class="auth-shell">
           <a class="auth-brand" href="#" aria-label="XURMA SALE">
-            <span class="auth-brand-icon"><i class="ph-duotone ph-storefront" aria-hidden="true"></i></span>
-            <span>XURMA <b>SALE</b><small>بەڕێوەبردنی فرۆشگا</small></span>
+            <img src="logo4.png" alt="XURMA SALE" class="header-logo">
           </a>
           <div class="auth-card">
             <span class="auth-kicker">هەژماری فرۆشگاکەت</span>
@@ -234,6 +226,28 @@
             <a href="#legal-policy-privacy" data-legal-policy="privacy">سیاسەتی تایبەتمەندی</a>
             <a href="#legal-policy-refund" data-legal-policy="refund">سیاسەتی گەڕاندنەوە</a>
           </footer>
+        </div>
+      </section>
+
+      <section class="screen auth-screen auth-reset-password-screen" id="reset-password-screen" aria-labelledby="reset-password-title" hidden>
+        <div class="auth-shell">
+          <a class="auth-brand" href="#" aria-label="XURMA SALE">
+            <img src="logo4.png" alt="XURMA SALE" class="header-logo">
+          </a>
+          <div class="auth-card">
+            <span class="auth-kicker">پاراستنی هەژمار</span>
+            <h1 id="reset-password-title">دانانی وشەی نهێنی نوێ</h1>
+            <p class="auth-intro">وشەی نهێنییەکی نوێ و بەهێز دابنێ پێش چوونە ناو هەژمارەکەت.</p>
+            <form class="auth-form" id="reset-password-form">
+              <label for="reset-new-password">وشەی نهێنی نوێ</label>
+              <input id="reset-new-password" type="password" autocomplete="new-password" minlength="6" dir="ltr" required>
+              <label for="reset-confirm-password">دووبارەکردنەوەی وشەی نهێنی</label>
+              <input id="reset-confirm-password" type="password" autocomplete="new-password" minlength="6" dir="ltr" required>
+              <button class="auth-primary-button" id="reset-password-submit" type="submit">پاشەکەوتکردنی وشەی نهێنی</button>
+            </form>
+            <p class="auth-message" id="reset-password-message" role="status" aria-live="polite"></p>
+            <button class="auth-switch-button" id="reset-password-cancel" type="button">پاشگەزبوونەوە و گەڕانەوە بۆ چوونەژوورەوە</button>
+          </div>
         </div>
       </section>
 
@@ -375,7 +389,7 @@
           </div>
         </div>
 
-        <nav class="bottom-nav" aria-label="ناوبەری خوارەوە">
+        <nav class="bottom-nav" aria-label="ناوبەری خوارەوە" hidden>
           <button class="bottom-tab is-active" type="button" data-bottom-screen="dashboard"><i class="ph-duotone ph-house" aria-hidden="true"></i><span data-i18n="home">سەرەکی</span></button>
           <button class="bottom-tab" type="button" data-bottom-screen="inventory"><i class="ph-duotone ph-cube" aria-hidden="true"></i><span data-i18n="inventory">کۆگا</span></button>
           <button class="bottom-tab bottom-tab-center" type="button" data-bottom-screen="pos" aria-label="فرۆشی تاک / سکانکردنی کاڵا"><span class="scanner-button"><i class="ph-bold ph-qr-code" aria-hidden="true"></i></span></button>
@@ -437,7 +451,7 @@
             <h2 id="drawer-modal-title"></h2>
             <p class="drawer-modal-copy" id="drawer-modal-copy"></p>
             <div class="developer-brand" id="developer-brand" hidden>
-              <span class="developer-brand-mark"><i class="ph-duotone ph-sparkle" aria-hidden="true"></i></span>
+              <img src="logo6.png" alt="Xurma Digital" class="developer-brand-mark">
               <strong>XURMA DIGITAL</strong>
               <small>Creator &amp; Developer</small>
             </div>
@@ -533,7 +547,7 @@
       <section class="screen module-screen drawer-module-screen" id="screen-about-app" aria-labelledby="about-app-title" hidden>
         <header class="module-header"><button class="module-back" type="button" data-drawer-back aria-label="گەڕانەوە"><i class="ph-bold ph-arrow-right" aria-hidden="true"></i></button><h1 id="about-app-title">دەربارەی بەرنامە</h1><span class="module-header-spacer" aria-hidden="true"></span></header>
         <div class="module-scroll drawer-module-scroll"><article class="about-card about-app-card">
-          <span class="about-app-mark" aria-hidden="true"><i class="ph-duotone ph-storefront"></i></span>
+          <span class="about-app-mark" aria-hidden="true"><img src="logo2.png" alt=""></span>
           <small class="about-version">وەشان 2.4.0</small><h2>XURMA SALE</h2>
           <p>XURMA SALE سیستەمێکی فرۆشتنی ئۆفلاینە بۆ بەڕێوەبردنی کۆگا و فرۆشتن، چاودێریکردنی قازانج، قیست و قەرز، ئاگادارکردنەوەی کاڵا و پاراستنی داتا بە باکئەپێکی ناوخۆیی.</p>
           <h3>پەیوەندیمان بکە لە ڕێگەی</h3><a class="about-phone-link" href="tel:07708884226"><i class="ph-duotone ph-phone" aria-hidden="true"></i> <span dir="ltr">07708884226</span></a>
@@ -544,7 +558,7 @@
       <section class="screen module-screen drawer-module-screen" id="screen-about-dev" aria-labelledby="about-dev-title" hidden>
         <header class="module-header"><button class="module-back" type="button" data-drawer-back aria-label="گەڕانەوە"><i class="ph-bold ph-arrow-right" aria-hidden="true"></i></button><h1 id="about-dev-title">دەربارەی گەشەپێدەران</h1><span class="module-header-spacer" aria-hidden="true"></span></header>
         <div class="module-scroll drawer-module-scroll"><article class="about-card about-dev-card">
-          <span class="developer-emblem" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 13 61 38 87 50 61 62 50 87 39 62 13 50 39 38Z" fill="none" stroke="#D99B26" stroke-width="4"/><path d="M50 28 57 43 72 50 57 57 50 72 43 57 28 50 43 43Z" fill="#F8F3E9"/><circle cx="50" cy="50" r="6" fill="#D99B26"/></svg></span>
+          <span class="developer-emblem" aria-hidden="true"><img src="logo6.png" alt=""></span>
           <h2>XURMA DIGITAL</h2><p>ستۆدیۆیەکی تایبەتمەندین لە دروستکردنی ئەپی مۆبایل، وێبسایت، سیستەمی داتابەیس، چارەسەری POS و دیزاینی UI/UX. ئامانجمان دروستکردنی چارەسەری دیجیتاڵی بەسوود و بەکارهێنانی ئاسانە.</p>
           <a class="about-phone-link" href="tel:07708884226"><i class="ph-duotone ph-phone" aria-hidden="true"></i> <span dir="ltr">07708884226</span></a>
           <h3>ئێمە لە سۆشیاڵ میدیا</h3>
@@ -569,7 +583,7 @@
               </div>
               <button class="subscription-tutorial" type="button" id="subscription-help">فێرکاری بەشداریکردن</button>
             </div>
-            <span class="subscription-app-mark"><i class="ph-duotone ph-storefront" aria-hidden="true"></i></span>
+            <img src="logo2.png" alt="XURMA SALE" class="subscription-app-mark">
             <h1 id="subscriptions-title">زیاتر لە هەژمار و دراوێک بەکاربهێنە و فرۆشگای ئۆنلاینت دروست بکە</h1>
             <p>بەشداری لە پلانەکان بکە و سوودمەند بە لە سەرجەم تایبەتمەندییەکان</p>
             <span class="subscription-current-plan" id="subscription-current-plan"></span>
@@ -749,7 +763,7 @@
             <button class="icon-button drawer-trigger" type="button" aria-label="کردنەوەی لیستی لاوەکی"><i class="ph-bold ph-list" aria-hidden="true"></i></button>
             <button class="pro-crown" type="button" data-open-screen="subscriptions" aria-label="XURMA PRO"><i class="ph-duotone ph-crown" aria-hidden="true"></i></button>
           </div>
-          <button class="brand-home-button" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><i class="ph-duotone ph-storefront" aria-hidden="true"></i><span>XURMA <b>SALE</b></span></button>
+          <button class="brand-home-button" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><img src="logo4.png" alt="XURMA SALE" class="header-logo"></button>
         </header>
         <div class="module-scroll inventory-screen-scroll">
           <div class="inventory-screen-content">
@@ -814,7 +828,7 @@
             <button class="icon-button drawer-trigger" type="button" aria-label="کردنەوەی لیستی لاوەکی"><i class="ph-bold ph-list" aria-hidden="true"></i></button>
             <button class="pro-crown" type="button" data-open-screen="subscriptions" aria-label="XURMA PRO"><i class="ph-duotone ph-crown" aria-hidden="true"></i></button>
           </div>
-          <button class="brand-home-button" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><i class="ph-duotone ph-storefront" aria-hidden="true"></i><span>XURMA <b>SALE</b></span></button>
+          <button class="brand-home-button" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><img src="logo4.png" alt="XURMA SALE" class="header-logo"></button>
         </header>
         <div class="module-scroll sales-scroll">
           <div class="sales-content">
@@ -836,7 +850,7 @@
             <button class="icon-button drawer-trigger" type="button" aria-label="کردنەوەی لیستی لاوەکی"><i class="ph-bold ph-list" aria-hidden="true"></i></button>
             <button class="pro-crown" type="button" data-open-screen="subscriptions" aria-label="XURMA PRO"><i class="ph-duotone ph-crown" aria-hidden="true"></i></button>
           </div>
-          <button class="brand-home-button" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><i class="ph-duotone ph-storefront" aria-hidden="true"></i><span>XURMA <b>SALE</b></span></button>
+          <button class="brand-home-button" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><img src="logo4.png" alt="XURMA SALE" class="header-logo"></button>
         </header>
         <div class="module-scroll reports-scroll">
           <div class="reports-content">
@@ -1620,7 +1634,7 @@
         <form class="filter-bottom-sheet module-bottom-sheet module-modal-form" id="forgot-password-form" role="dialog" aria-modal="true" aria-labelledby="forgot-password-title">
           <span class="sheet-handle" aria-hidden="true"></span>
           <h2 id="forgot-password-title">گەڕاندنەوەی وشەی نهێنی</h2>
-          <p class="auth-intro">ئیمەیڵەکەت بنووسە تا لینکی گۆڕینی وشەی نهێنیت بۆ بنێرین.</p>
+          <p class="auth-intro">ئیمەیڵەکەت بنووسە تا کۆدی پشتڕاستکردنەوە بۆ بنێرین.</p>
           <div class="module-sheet-fields">
             <div class="form-field">
               <label for="forgot-password-email">ئیمەیڵ *</label>
@@ -1630,29 +1644,31 @@
           <p class="auth-message" id="forgot-password-message" role="status" aria-live="polite"></p>
           <div class="modal-actions">
             <button class="module-secondary-button" type="button" data-close-modal>داخستن</button>
-            <button class="module-primary-button" id="forgot-password-submit" type="submit">ناردنی لینک</button>
+            <button class="module-primary-button" id="forgot-password-submit" type="submit">ناردنی کۆد</button>
           </div>
         </form>
       </div>
 
-      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-reset-password" hidden>
-        <form class="filter-bottom-sheet module-bottom-sheet module-modal-form" id="reset-password-form" role="dialog" aria-modal="true" aria-labelledby="reset-password-title">
-          <span class="sheet-handle" aria-hidden="true"></span>
-          <h2 id="reset-password-title">دانانی وشەی نهێنی نوێ</h2>
-          <div class="module-sheet-fields">
-            <div class="form-field">
-              <label for="reset-new-password">وشەی نهێنی نوێ *</label>
-              <input id="reset-new-password" type="password" autocomplete="new-password" minlength="6" dir="ltr" required>
-            </div>
-            <div class="form-field">
-              <label for="reset-confirm-password">دووبارەکردنەوەی وشەی نهێنی *</label>
-              <input id="reset-confirm-password" type="password" autocomplete="new-password" minlength="6" dir="ltr" required>
-            </div>
+      <section class="screen auth-screen auth-verify-otp-screen" id="verify-otp-screen" aria-labelledby="verify-otp-title" hidden>
+        <div class="auth-shell">
+          <a class="auth-brand" href="#" aria-label="XURMA SALE">
+            <img src="logo4.png" alt="XURMA SALE" class="header-logo">
+          </a>
+          <div class="auth-card">
+            <span class="auth-kicker">پاراستنی هەژمار</span>
+            <h1 id="verify-otp-title">پشتڕاستکردنەوەی کۆد</h1>
+            <p class="auth-intro">کۆدی پشتڕاستکردنەوە بۆ ئیمەیڵەکەت نێردراوە. کۆدەکە بنووسە بۆ بەردەوامبوون.</p>
+            <form class="auth-form" id="verify-otp-form">
+              <label for="recovery-otp-code">کۆدی پشتڕاستکردنەوە</label>
+              <input id="recovery-otp-code" type="text" inputmode="numeric" pattern="[0-9]{6,8}" maxlength="8" dir="ltr" required>
+              <button class="auth-primary-button" id="verify-otp-submit" type="submit">پشتڕاستکردنی کۆد</button>
+            </form>
+            <button class="auth-switch-button" id="resend-recovery-otp" type="button">ناردنەوەی کۆد</button>
+            <p class="auth-message" id="verify-otp-message" role="status" aria-live="polite"></p>
+            <button class="auth-switch-button" id="verify-otp-cancel" type="button">گەڕانەوە بۆ چوونەژوورەوە</button>
           </div>
-          <p class="auth-message" id="reset-password-message" role="status" aria-live="polite"></p>
-          <button class="module-primary-button" id="reset-password-submit" type="submit">پاشەکەوتکردنی وشەی نهێنی</button>
-        </form>
-      </div>
+        </div>
+      </section>
 
       <dialog class="legal-policy-dialog" id="legal-policy-dialog" aria-labelledby="legal-policy-title">
         <div class="legal-policy-shell">
