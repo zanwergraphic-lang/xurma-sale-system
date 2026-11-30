@@ -975,6 +975,7 @@
     let cloudSyncInFlight = false;
     let cloudSyncDirty = false;
     let cloudSyncSuppressed = false;
+    let localMirrorDbPromise = null;
     let cloudRealtimeChannel = null;
     let subscriptionExpiryTimer = null;
     let authLoadPromise = null;
@@ -1038,6 +1039,68 @@
       return typeof value === "string" && (/^data:image\//i.test(value) || /^https:\/\//i.test(value));
     }
 
+    function imageFileFromBlob(blob, name) {
+      if (typeof File === "function") {
+        return new File([blob], name, { type: blob.type });
+      }
+      const fallback = new Blob([blob], { type: blob.type });
+      Object.defineProperty(fallback, "name", { value: name });
+      return fallback;
+    }
+
+    async function optimizeImage(source, maxDimension) {
+      let originalFile;
+      try {
+        originalFile = source instanceof Blob
+          ? source
+          : typeof source === "string"
+            ? await fetch(source).then((response) => response.blob())
+            : null;
+      } catch (error) {
+        console.warn("XURMA SALE image source could not be loaded; using the original image.", error);
+        return source;
+      }
+      const originalName = typeof source === "string"
+        ? "image"
+        : source && typeof source.name === "string"
+          ? source.name
+          : "image";
+      if (!originalFile || !/^image\//i.test(originalFile.type)) return source;
+
+      let imageUrl = "";
+      try {
+        imageUrl = source instanceof Blob ? URL.createObjectURL(source) : String(source);
+        const image = new Image();
+        await new Promise((resolve, reject) => {
+          image.addEventListener("load", resolve, { once: true });
+          image.addEventListener("error", reject, { once: true });
+          image.src = imageUrl;
+        });
+        const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        const context = canvas.getContext("2d");
+        if (!context) return source;
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const exportCanvas = (type) => new Promise((resolve) => canvas.toBlob(resolve, type, 0.78));
+        let output = await exportCanvas("image/webp");
+        if (output && output.type === "image/webp") {
+          return imageFileFromBlob(output, `${originalName.replace(/\.[^.]+$/, "")}.webp`);
+        }
+        output = await exportCanvas("image/jpeg");
+        if (output && output.type === "image/jpeg") {
+          return imageFileFromBlob(output, `${originalName.replace(/\.[^.]+$/, "")}.jpg`);
+        }
+        return source;
+      } catch (error) {
+        console.warn("XURMA SALE image optimization failed; using the original image.", error);
+        return source;
+      } finally {
+        if (imageUrl.startsWith("blob:")) URL.revokeObjectURL(imageUrl);
+      }
+    }
+
     const defaults = {
       xurma_products: sampleProducts,
       xurma_categories: categoryDefaults,
@@ -1097,6 +1160,7 @@
       }
       try {
         localStorage.setItem(key, JSON.stringify(nextValue));
+        mirrorStorageValues({ [key]: JSON.stringify(nextValue) });
         moduleState[stateKey] = nextValue;
         queueCloudSync();
         return true;
@@ -1115,6 +1179,7 @@
           localStorage.setItem(key, value);
           written.push(key);
         });
+        mirrorStorageValues(values);
         queueCloudSync();
         return true;
       } catch (error) {
@@ -1416,7 +1481,7 @@
         key.startsWith("xurma_active_store_profile_");
     }
 
-    const profileGlobalKeys = new Set(["xurma_language", "xurma_app_prefs", "xurma-theme", "xurma_last_backup_at", "xurma_plan", "xurma_auto_backup_snapshot", "xurma_auto_backup_date", "xurma_cloud_local_pending_user", "xurma_last_auth_user_id"]);
+    const profileGlobalKeys = new Set(["xurma_language", "xurma_app_prefs", "xurma-theme", "xurma_last_backup_at", "xurma_plan", "xurma_auto_backup_snapshot", "xurma_auto_backup_date", "xurma_cloud_local_pending_user", "xurma_sync_pending", "xurma_last_auth_user_id"]);
     let storeProfiles = [];
     let activeStoreProfileId = "";
 
@@ -1437,6 +1502,7 @@
             storageError = storageError || error;
           }
         });
+        mirrorStorageValues({}, keysToRemove);
       } catch (error) {
         storageError = storageError || error;
       }
@@ -1475,6 +1541,50 @@
       return data;
     }
 
+    function openLocalMirror() {
+      if (!("indexedDB" in window)) return Promise.resolve(null);
+      if (!localMirrorDbPromise) {
+        localMirrorDbPromise = new Promise((resolve, reject) => {
+          const request = window.indexedDB.open("xurma-sale-local-mirror", 1);
+          request.addEventListener("upgradeneeded", () => {
+            if (!request.result.objectStoreNames.contains("values")) {
+              request.result.createObjectStore("values", { keyPath: "key" });
+            }
+          });
+          request.addEventListener("success", () => resolve(request.result), { once: true });
+          request.addEventListener("error", () => reject(request.error || new Error("IndexedDB mirror could not be opened.")), { once: true });
+          request.addEventListener("blocked", () => reject(new Error("IndexedDB mirror upgrade was blocked.")), { once: true });
+        }).catch((error) => {
+          localMirrorDbPromise = null;
+          console.error("XURMA SALE IndexedDB mirror unavailable:", error);
+          return null;
+        });
+      }
+      return localMirrorDbPromise;
+    }
+
+    function mirrorStorageValues(values, removeKeys = []) {
+      openLocalMirror().then((database) => {
+        if (!database) return;
+        const transaction = database.transaction("values", "readwrite");
+        const store = transaction.objectStore("values");
+        removeKeys.forEach((key) => store.delete(key));
+        Object.entries(values).forEach(([key, value]) => {
+          if (key.startsWith("xurma_")) store.put({ key, value });
+        });
+        transaction.addEventListener("error", () => {
+          console.error("XURMA SALE IndexedDB mirror write failed:", transaction.error);
+        }, { once: true });
+        transaction.addEventListener("abort", () => {
+          console.error("XURMA SALE IndexedDB mirror transaction was aborted:", transaction.error);
+        }, { once: true });
+      }).catch((error) => {
+        console.error("XURMA SALE IndexedDB mirror write failed:", error);
+      });
+    }
+
+    mirrorStorageValues(collectStoreData());
+
     function writeStorageAtomically(values, removeKeys = []) {
       const allKeys = new Set([...Object.keys(values), ...removeKeys]);
       const previous = new Map();
@@ -1482,6 +1592,7 @@
         allKeys.forEach((key) => previous.set(key, localStorage.getItem(key)));
         removeKeys.forEach((key) => localStorage.removeItem(key));
         Object.entries(values).forEach(([key, value]) => localStorage.setItem(key, value));
+        mirrorStorageValues(values, removeKeys);
         return true;
       } catch (error) {
         allKeys.forEach((key) => {
@@ -1764,14 +1875,49 @@
       if (!badge) return;
       badge.hidden = !currentAuthUser;
       const labels = {
-        saving: "پاشەکەوت دەکرێت لە هەور…",
-        saved: "پاشەکەوتکرا لە هەور ☁️",
-        offline: "ئینتەرنێت نییە؛ داتا لە ئامێرەکە پارێزراوە",
-        error: "پاشەکەوت لە هەور سەرکەوتوو نەبوو"
+        saving: "هاوکات دەکرێت...",
+        saved: "هاوکات کرا",
+        offline: "ئۆفلاین - پاشەکەوتکرا لە ئامێرەکە",
+        error: "هاوکاتکردن سەرکەوتوو نەبوو"
       };
       badge.textContent = labels[state] || "";
       badge.title = detail || labels[state] || "";
       badge.dataset.syncState = state;
+    }
+
+    function markCloudSyncPending() {
+      if (!currentAuthUser) return;
+      try {
+        const pending = JSON.stringify({
+          user_id: currentAuthUser.id,
+          updated_at: new Date().toISOString()
+        });
+        localStorage.setItem("xurma_sync_pending", pending);
+        mirrorStorageValues({ xurma_sync_pending: pending });
+      } catch (error) {
+        console.error("XURMA SALE pending cloud sync marker could not be saved:", error);
+        setCloudSyncStatus("error", "داتاکە لە ئامێرەکە پاشەکەوت کرا، بەڵام نیشانەی هاوکاتکردن نەنووسرا.");
+      }
+    }
+
+    function pendingSyncBelongsTo(userId) {
+      try {
+        const pending = JSON.parse(localStorage.getItem("xurma_sync_pending") || "null");
+        return Boolean(pending && pending.user_id === userId);
+      } catch (error) {
+        console.error("XURMA SALE pending cloud sync marker could not be read:", error);
+        return false;
+      }
+    }
+
+    function clearCloudSyncPending(userId) {
+      if (!pendingSyncBelongsTo(userId)) return;
+      try {
+        localStorage.removeItem("xurma_sync_pending");
+        mirrorStorageValues({}, ["xurma_sync_pending"]);
+      } catch (error) {
+        console.error("XURMA SALE pending cloud sync marker could not be cleared:", error);
+      }
     }
 
     function collectCloudStorePayload() {
@@ -1808,6 +1954,7 @@
       }
       if (!navigator.onLine) {
         cloudSyncDirty = true;
+        markCloudSyncPending();
         setCloudSyncStatus("offline");
         return false;
       }
@@ -1816,18 +1963,28 @@
       setCloudSyncStatus("saving");
       let saved = false;
       try {
+        const imagesUploaded = await syncPendingImages();
+        if (!imagesUploaded) {
+          markCloudSyncPending();
+          cloudSyncDirty = true;
+          setCloudSyncStatus("error", "هەندێک وێنە بۆ هەور نەنێردران؛ کاتێک پەیوەندی باشتر بوو دووبارە هەوڵ دەدرێتەوە.");
+          return false;
+        }
         const { error } = await supabaseClient
           .from("store_data")
           .upsert(collectCloudStorePayload(), { onConflict: "user_id" });
         if (error) {
+          markCloudSyncPending();
           setCloudSyncStatus("error", formatCloudError(error));
           cloudSyncDirty = true;
           return false;
         }
         saved = true;
+        clearCloudSyncPending(currentAuthUser.id);
         setCloudSyncStatus("saved");
         return true;
       } catch (error) {
+        markCloudSyncPending();
         setCloudSyncStatus("error", formatCloudError(error));
         cloudSyncDirty = true;
         return false;
@@ -1838,10 +1995,15 @@
     }
 
     function queueCloudSync() {
-      if (cloudSyncSuppressed || !currentAuthUser || !cloudAccountReady) return;
+      if (cloudSyncSuppressed || !currentAuthUser) return;
       cloudSyncDirty = true;
       if (!navigator.onLine) {
+        markCloudSyncPending();
         setCloudSyncStatus("offline");
+        return;
+      }
+      if (!cloudAccountReady) {
+        markCloudSyncPending();
         return;
       }
       setCloudSyncStatus("saving");
@@ -2095,13 +2257,24 @@
         try {
           let lastAuthUserId;
           let pendingUserId;
+          let pendingSyncUserId;
           try {
             lastAuthUserId = localStorage.getItem("xurma_last_auth_user_id");
             pendingUserId = localStorage.getItem("xurma_cloud_local_pending_user");
+            const pendingSyncValue = localStorage.getItem("xurma_sync_pending");
+            if (pendingSyncValue) {
+              try {
+                const pendingSync = JSON.parse(pendingSyncValue);
+                pendingSyncUserId = pendingSync && typeof pendingSync.user_id === "string" ? pendingSync.user_id : "";
+              } catch (error) {
+                console.error("XURMA SALE pending cloud sync marker is invalid:", error);
+                pendingSyncUserId = "";
+              }
+            }
           } catch (error) {
             throw new Error(`Local account state could not be read: ${formatCloudError(error)}`);
           }
-          if (lastAuthUserId !== user.id && pendingUserId !== user.id) {
+          if (lastAuthUserId !== user.id && pendingUserId !== user.id && pendingSyncUserId !== user.id) {
             if (!clearLocalStoreData()) {
               throw new Error("Local store data could not be cleared before account switching.");
             }
@@ -2137,7 +2310,8 @@
           };
           let preserveLocalData = false;
           try {
-            preserveLocalData = localStorage.getItem("xurma_cloud_local_pending_user") === user.id;
+            preserveLocalData = localStorage.getItem("xurma_cloud_local_pending_user") === user.id ||
+              pendingSyncUserId === user.id;
             if (preserveLocalData) localStorage.removeItem("xurma_cloud_local_pending_user");
           } catch (error) {
             throw new Error(`Local cloud migration state could not be read: ${formatCloudError(error)}`);
@@ -2233,6 +2407,10 @@
           } else {
             cloudSyncDirty = true;
             await syncStoreData();
+          }
+          if (navigator.onLine && (pendingSyncBelongsTo(user.id) || hasPendingLocalImages())) {
+            cloudSyncDirty = true;
+            queueCloudSync();
           }
           if (generation !== authLoadGeneration || currentAuthUser?.id !== user.id) return;
           setAuthMessage("login", "");
@@ -2389,10 +2567,34 @@
     });
 
     window.addEventListener("online", () => {
+      if (currentAuthUser && cloudAccountReady) {
+        cloudSyncDirty = true;
+        markCloudSyncPending();
+      }
       if (currentAuthUser && cloudAccountReady && !cloudRealtimeChannel) {
         subscribeToStoreChanges(currentAuthUser.id);
       }
       if (cloudSyncDirty) queueCloudSync();
+    });
+
+    window.addEventListener("offline", () => {
+      if (currentAuthUser) {
+        setCloudSyncStatus("offline");
+        if (cloudSyncDirty) markCloudSyncPending();
+      }
+    });
+
+    function resumePendingCloudSync() {
+      if (!currentAuthUser || !cloudAccountReady || !navigator.onLine) return;
+      if (cloudSyncDirty || pendingSyncBelongsTo(currentAuthUser.id) || hasPendingLocalImages()) {
+        cloudSyncDirty = true;
+        queueCloudSync();
+      }
+    }
+
+    window.addEventListener("focus", resumePendingCloudSync);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") resumePendingCloudSync();
     });
 
     initializeCloudAuthentication().catch((error) => {
@@ -2403,7 +2605,7 @@
       const data = {};
       for (let index = 0; index < localStorage.length; index += 1) {
         const key = localStorage.key(index);
-        if (key && key.startsWith("xurma_") && !key.startsWith("xurma_cloud_cached_profile_") && key !== "xurma_cloud_local_pending_user") {
+        if (key && key.startsWith("xurma_") && !key.startsWith("xurma_cloud_cached_profile_") && key !== "xurma_cloud_local_pending_user" && key !== "xurma_sync_pending") {
           data[key] = localStorage.getItem(key);
         }
       }
@@ -2484,7 +2686,7 @@
       const currentKeys = [];
       for (let index = 0; index < localStorage.length; index += 1) {
         const key = localStorage.key(index);
-        if (key && key.startsWith("xurma_") && !key.startsWith("xurma_cloud_cached_profile_") && key !== "xurma_cloud_local_pending_user") {
+        if (key && key.startsWith("xurma_") && !key.startsWith("xurma_cloud_cached_profile_") && key !== "xurma_cloud_local_pending_user" && key !== "xurma_sync_pending") {
           currentKeys.push(key);
         }
       }
@@ -4622,6 +4824,95 @@
       }
     }
 
+    function hasPendingLocalImages() {
+      return moduleState.products.some((product) => typeof product.image === "string" && /^data:image\//i.test(product.image)) ||
+        (typeof moduleState.storeSettings.logoDataUrl === "string" && /^data:image\//i.test(moduleState.storeSettings.logoDataUrl));
+    }
+
+    async function syncPendingImages() {
+      if (!currentAuthUser || !navigator.onLine) return !hasPendingLocalImages();
+      const userId = currentAuthUser.id;
+      const productImages = moduleState.products
+        .filter((product) => typeof product.image === "string" && /^data:image\//i.test(product.image))
+        .map((product) => ({ id: product.id, source: product.image }));
+      const uploadedProductImages = [];
+      const originalLogo = moduleState.storeSettings.logoDataUrl;
+      let allUploadsSucceeded = true;
+
+      for (const productImage of productImages) {
+        try {
+          const blob = await fetch(productImage.source).then((response) => response.blob());
+          const baseName = String(productImage.id || "product").replace(/[^a-zA-Z0-9._-]/g, "_") || "product";
+          const extension = blob.type === "image/webp" ? "webp" : blob.type === "image/jpeg" ? "jpg" : "img";
+          const optimized = await optimizeImage(imageFileFromBlob(blob, `${baseName}.${extension}`), 800);
+          if (!(optimized instanceof Blob)) {
+            allUploadsSucceeded = false;
+            continue;
+          }
+          const publicUrl = await uploadImageToStorage(optimized, "products", userId);
+          if (!publicUrl) {
+            allUploadsSucceeded = false;
+            continue;
+          }
+          uploadedProductImages.push({ ...productImage, publicUrl });
+        } catch (error) {
+          console.error(`XURMA SALE offline image sync failed for product ${productImage.id || "unknown"}:`, error);
+          allUploadsSucceeded = false;
+        }
+      }
+
+      let publicLogoUrl = "";
+      if (typeof originalLogo === "string" && /^data:image\//i.test(originalLogo)) {
+        try {
+          const blob = await fetch(originalLogo).then((response) => response.blob());
+          const optimized = await optimizeImage(imageFileFromBlob(blob, "store-logo.webp"), 350);
+          if (!(optimized instanceof Blob)) {
+            allUploadsSucceeded = false;
+          } else {
+            publicLogoUrl = await uploadImageToStorage(optimized, "logo", userId);
+            if (!publicLogoUrl) {
+              allUploadsSucceeded = false;
+            }
+          }
+        } catch (error) {
+          console.error("XURMA SALE offline store logo sync failed:", error);
+          allUploadsSucceeded = false;
+        }
+      }
+
+      if (currentAuthUser?.id !== userId) return false;
+      let products = moduleState.products;
+      let productsChanged = false;
+      if (uploadedProductImages.length) {
+        products = moduleState.products.map((product) => {
+          const uploaded = uploadedProductImages.find((entry) => entry.id === product.id && entry.source === product.image);
+          if (!uploaded) return product;
+          productsChanged = true;
+          return { ...product, image: uploaded.publicUrl };
+        });
+      }
+      const settings = publicLogoUrl && moduleState.storeSettings.logoDataUrl === originalLogo
+        ? { ...moduleState.storeSettings, logoDataUrl: publicLogoUrl }
+        : moduleState.storeSettings;
+      const settingsChanged = settings !== moduleState.storeSettings;
+      if (productsChanged || settingsChanged) {
+        const values = {};
+        if (productsChanged) values.xurma_products = JSON.stringify(products);
+        if (settingsChanged) values.xurma_store_settings = JSON.stringify(settings);
+        if (!writeStorageAtomically(values)) return false;
+        if (productsChanged) moduleState.products = products;
+        if (settingsChanged) moduleState.storeSettings = settings;
+        if (productsChanged && !screens.inventory.hidden) renderInventory();
+        if (productsChanged && !screens.onlineStore.hidden) renderOnlineStore();
+        if (settingsChanged) {
+          renderStoreLogo();
+          updatePrintCompanyHeader();
+          if (!screens.onlineStore.hidden) renderOnlineStore();
+        }
+      }
+      return allUploadsSucceeded && !hasPendingLocalImages();
+    }
+
     function readImageAsDataUrl(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -4909,31 +5200,48 @@
       if (!file) {
         return;
       }
-      if (!file.type.startsWith("image/") || file.size > 2 * 1024 * 1024) {
+      if (!file.type.startsWith("image/") || file.size > 20 * 1024 * 1024) {
         event.currentTarget.value = "";
-        showToast("وێنەیەکی دروست لە قەبارەی کەمتر لە ٢ مێگابایت هەڵبژێرە.");
+        showToast("تکایە وێنەیەکی دروست و کەمتر لە ٢٠ مێگابایت هەڵبژێرە.");
         return;
       }
       const selectionGeneration = ++storeLogoSelectionGeneration;
       const selectedUserId = currentAuthUser ? currentAuthUser.id : null;
       storeLogoUpdatePromise = (async () => {
         try {
-          const localImage = await readImageAsDataUrl(file);
+          const optimizedFile = await optimizeImage(file, 350);
+          const localImage = await readImageAsDataUrl(optimizedFile);
           if (selectionGeneration !== storeLogoSelectionGeneration ||
               (currentAuthUser ? currentAuthUser.id : null) !== selectedUserId) return;
-          moduleState.storeSettings = { ...moduleState.storeSettings, logoDataUrl: localImage };
+          const previousSuppression = cloudSyncSuppressed;
+          cloudSyncSuppressed = true;
+          const localSaved = saveCollection("xurma_store_settings", { ...moduleState.storeSettings, logoDataUrl: localImage });
+          cloudSyncSuppressed = previousSuppression;
+          if (!localSaved) return;
+          if (!navigator.onLine && currentAuthUser) {
+            cloudSyncDirty = true;
+            markCloudSyncPending();
+            setCloudSyncStatus("offline");
+          }
           renderStoreLogo();
-          const publicUrl = await uploadImageToStorage(file, "logo", selectedUserId);
+          const publicUrl = await uploadImageToStorage(optimizedFile, "logo", selectedUserId);
           if (publicUrl && selectionGeneration === storeLogoSelectionGeneration &&
               currentAuthUser && currentAuthUser.id === selectedUserId) {
-            moduleState.storeSettings = { ...moduleState.storeSettings, logoDataUrl: publicUrl };
+            const previousUploadSuppression = cloudSyncSuppressed;
+            cloudSyncSuppressed = true;
+            const publicSaved = saveCollection("xurma_store_settings", { ...moduleState.storeSettings, logoDataUrl: publicUrl });
+            cloudSyncSuppressed = previousUploadSuppression;
+            if (!publicSaved) return;
             renderStoreLogo();
           }
+          if (selectionGeneration === storeLogoSelectionGeneration) queueCloudSync();
         } catch (error) {
           if (selectionGeneration === storeLogoSelectionGeneration) {
             console.error("XURMA SALE store logo could not be read:", error);
             showToast("هەڵەیەک لە خوێندنەوەی وێنەی لۆگۆ ڕوویدا.");
           }
+        } finally {
+          if (selectionGeneration === storeLogoSelectionGeneration) queueCloudSync();
         }
       })();
     });
@@ -5308,26 +5616,23 @@
       if (!file) {
         return productImageUpdatePromise;
       }
-      if (!file.type.startsWith("image/")) {
-        showToast("تکایە فایلێکی وێنە هەڵبژێرە.");
-        return productImageUpdatePromise;
-      }
-      if (file.size > 1_500_000) {
-        showToast("قەبارەی وێنە نابێت لە ١.٥ مێگابایت زیاتر بێت.");
+      if (!file.type.startsWith("image/") || file.size > 20 * 1024 * 1024) {
+        showToast("تکایە وێنەیەکی دروست و کەمتر لە ٢٠ مێگابایت هەڵبژێرە.");
         return productImageUpdatePromise;
       }
       const selectionGeneration = ++productImageSelectionGeneration;
       const selectedUserId = currentAuthUser ? currentAuthUser.id : null;
       productImageUpdatePromise = (async () => {
         try {
-          const localImage = await readImageAsDataUrl(file);
+          const optimizedFile = await optimizeImage(file, 800);
+          const localImage = await readImageAsDataUrl(optimizedFile);
           if (selectionGeneration !== productImageSelectionGeneration ||
               (currentAuthUser ? currentAuthUser.id : null) !== selectedUserId) return null;
           moduleState.productImage = localImage;
           byId("product-image").src = localImage;
           byId("product-image").hidden = false;
           byId("product-image-preview").querySelector("i").hidden = true;
-          const publicUrl = await uploadImageToStorage(file, "products", selectedUserId);
+          const publicUrl = await uploadImageToStorage(optimizedFile, "products", selectedUserId);
           if (selectionGeneration !== productImageSelectionGeneration ||
               (currentAuthUser ? currentAuthUser.id : null) !== selectedUserId) return null;
           if (publicUrl) {
