@@ -1,15 +1,45 @@
 (() => {
   const MODULES = [
-    { key: "pos", label: "فرۆشتن و پسووڵە (POS)", open: [], bottom: ["pos", "sales"], screens: ["pos", "sales"] },
-    { key: "inventory", label: "کۆگا و کاڵاکان", open: ["add-product", "categories", "low-stock", "expired-items", "wasted-items"], bottom: ["inventory"], screens: ["inventory", "add-product", "categories", "low-stock", "expired-items", "wasted-items"] },
+    { key: "pos", label: "فرۆشتن (POS)", open: [], bottom: ["pos"], screens: ["pos"] },
+    { key: "sales", label: "فرۆشتنەکان", open: [], bottom: ["sales"], screens: ["sales"] },
+    { key: "inventory", label: "کۆگا", open: [], bottom: ["inventory"], screens: ["inventory"] },
+    { key: "addProduct", label: "زیادکردنی کاڵا", open: ["add-product"], bottom: [], screens: ["add-product"] },
+    { key: "categories", label: "هاوپۆل", open: ["categories"], bottom: [], screens: ["categories"] },
     { key: "customers", label: "کڕیارەکان", open: ["customers"], bottom: [], screens: ["customers"] },
-    { key: "installments", label: "قیستەکان", open: ["installments"], bottom: [], screens: ["installments"] },
-    { key: "debts", label: "قەرزەکان", open: ["debts"], bottom: [], screens: ["debts"] },
-    { key: "purchases", label: "کڕین و دابینکەر", open: ["purchases"], bottom: [], screens: ["purchases"] },
-    { key: "safe", label: "قاسە", open: ["safe"], bottom: [], screens: ["safe"] },
     { key: "reports", label: "ڕاپۆرتەکان", open: [], bottom: ["reports"], screens: ["reports"] },
-    { key: "onlineStore", label: "فرۆشگای ئۆنلاین و گەیاندن", open: ["online-store", "delivery-cities"], bottom: [], screens: ["online-store", "delivery-cities"] }
+    { key: "safe", label: "قاسە", open: ["safe"], bottom: [], screens: ["safe"] },
+    { key: "debts", label: "قەرزەکان", open: ["debts"], bottom: [], screens: ["debts"] },
+    { key: "installments", label: "قیستەکان", open: ["installments"], bottom: [], screens: ["installments"] },
+    { key: "purchases", label: "کڕینەکان و دابینکەر", open: ["purchases"], bottom: [], screens: ["purchases"] },
+    { key: "lowStock", label: "کاڵا کەمبووەکان", open: ["low-stock"], bottom: [], screens: ["low-stock"] },
+    { key: "expiredItems", label: "کاڵا بەسەرچووەکان", open: ["expired-items"], bottom: [], screens: ["expired-items"] },
+    { key: "wastedItems", label: "کاڵا بەفیڕۆچووەکان", open: ["wasted-items"], bottom: [], screens: ["wasted-items"] },
+    { key: "onlineStore", label: "فرۆشگای ئۆنلاین", open: ["online-store"], bottom: [], screens: ["online-store"] },
+    { key: "deliveryCities", label: "شارەکانی گەیاندن", open: ["delivery-cities"], bottom: [], screens: ["delivery-cities"] },
+    { key: "activities", label: "چالاکییەکان", open: ["activities"], bottom: [], screens: ["activities"] },
+    { key: "storeSettings", label: "ڕێکخستنی فرۆشگا", open: ["store-settings"], bottom: [], screens: ["store-settings"] },
+    { key: "tutorials", label: "فێرکارییەکان", open: ["tutorials"], bottom: [], screens: ["tutorials"] }
   ];
+
+  const FREE_MODULE_KEYS = [
+    "pos", "sales", "inventory", "addProduct", "categories", "customers", "reports", "storeSettings", "tutorials"
+  ];
+  const MONTHLY_MODULE_KEYS = [...FREE_MODULE_KEYS, "safe", "debts", "installments", "purchases"];
+  const modulesForPlan = (enabledKeys) => {
+    const enabled = new Set(enabledKeys);
+    return MODULES.reduce((defaults, module) => {
+      defaults[module.key] = enabled.has(module.key);
+      return defaults;
+    }, {});
+  };
+  const ALL_MODULE_KEYS = MODULES.map((module) => module.key);
+  const PLAN_MODULE_DEFAULTS = {
+    free: modulesForPlan(FREE_MODULE_KEYS),
+    monthly: modulesForPlan(MONTHLY_MODULE_KEYS),
+    trial: modulesForPlan(ALL_MODULE_KEYS),
+    semiannual: modulesForPlan(ALL_MODULE_KEYS),
+    annual: modulesForPlan(ALL_MODULE_KEYS)
+  };
 
   const PLAN_LABELS = {
     trial: "٧ ڕۆژ تاقیکردنەوە",
@@ -27,6 +57,10 @@
 
   function bridge() {
     return window.xurmaAdminBridge || null;
+  }
+
+  function moduleDefaultsForPlan(plan) {
+    return PLAN_MODULE_DEFAULTS[String(plan || "free").toLowerCase()] || PLAN_MODULE_DEFAULTS.free;
   }
 
   function escapeHtml(value) {
@@ -203,6 +237,13 @@
       });
     });
 
+    document.getElementById("sa-edit-plan").addEventListener("change", (event) => {
+      const defaults = moduleDefaultsForPlan(event.currentTarget.value);
+      document.querySelectorAll("#sa-modules-grid input[type='checkbox']").forEach((checkbox) => {
+        checkbox.checked = defaults[checkbox.dataset.moduleKey] === true;
+      });
+    });
+
     document.getElementById("sa-preset-installments").addEventListener("click", () => {
       const allowed = new Set(["customers", "installments", "debts", "safe"]);
       document.querySelectorAll("#sa-modules-grid input[type='checkbox']").forEach((cb) => {
@@ -357,8 +398,8 @@
       : "";
 
     const planSelect = document.getElementById("sa-edit-plan");
-    const currentPlan = String(user.plan_type || "trial").toLowerCase();
-    planSelect.value = PLAN_LABELS[currentPlan] ? currentPlan : "trial";
+    const currentPlan = String(user.plan_type || "free").toLowerCase();
+    planSelect.value = PLAN_LABELS[currentPlan] ? currentPlan : "free";
 
     const statusSelect = document.getElementById("sa-edit-status");
     const currentStatus = String(user.subscription_status || "active").toLowerCase();
@@ -368,7 +409,10 @@
 
     const modulesGrid = document.getElementById("sa-modules-grid");
     modulesGrid.replaceChildren();
-    const userMods = user.enabled_modules && typeof user.enabled_modules === "object" ? user.enabled_modules : {};
+    const hasExplicitModules = user.enabled_modules !== null &&
+      typeof user.enabled_modules === "object" &&
+      !Array.isArray(user.enabled_modules);
+    const userMods = hasExplicitModules ? user.enabled_modules : moduleDefaultsForPlan(planSelect.value);
     MODULES.forEach((mod) => {
       const enabled = userMods[mod.key] !== false;
       const label = document.createElement("label");
@@ -426,20 +470,37 @@
 
   function applyEnabledModules(profile) {
     const isAdmin = profile && profile.is_admin === true;
-    currentEnabledModules = (!isAdmin && profile && profile.enabled_modules && typeof profile.enabled_modules === "object")
-      ? profile.enabled_modules
-      : null;
+    const profileModules = profile && profile.enabled_modules;
+    const hasExplicitModules = profileModules !== null &&
+      typeof profileModules === "object" &&
+      !Array.isArray(profileModules);
+    const planDefaults = moduleDefaultsForPlan(profile && profile.plan_type);
+    currentEnabledModules = isAdmin ? null : hasExplicitModules ? profileModules : planDefaults;
+
+    const updateModuleElement = (element, locked, addBadge) => {
+      element.classList.toggle("is-module-locked", locked);
+      const badge = element.querySelector(".module-lock-badge");
+      if (locked && addBadge && !badge) {
+        const lockBadge = document.createElement("span");
+        lockBadge.className = "module-lock-badge";
+        lockBadge.setAttribute("aria-hidden", "true");
+        lockBadge.innerHTML = '<i class="ph-bold ph-lock-simple"></i>';
+        element.append(lockBadge);
+      } else if ((!locked || !addBadge) && badge) {
+        badge.remove();
+      }
+    };
 
     MODULES.forEach((mod) => {
       const allowed = !currentEnabledModules || currentEnabledModules[mod.key] !== false;
       mod.open.forEach((screenName) => {
         document.querySelectorAll(`[data-open-screen="${screenName}"]`).forEach((el) => {
-          el.hidden = !allowed;
+          updateModuleElement(el, !allowed, true);
         });
       });
       mod.bottom.forEach((tabName) => {
         document.querySelectorAll(`[data-bottom-screen="${tabName}"]`).forEach((el) => {
-          el.hidden = !allowed;
+          updateModuleElement(el, !allowed, false);
         });
       });
     });

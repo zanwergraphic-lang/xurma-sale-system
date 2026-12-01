@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="super-admin.css">
     <script src="https://unpkg.com/lucide@latest" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
     <script src="app.js" defer></script>
     <script src="super-admin.js" defer></script>
   </head>
@@ -555,36 +556,33 @@
               <article class="subscription-plan-card">
                 <span class="subscription-plan-heading"><strong>پلانی مانگانە</strong><span>١ مانگ</span></span>
                 <strong class="subscription-price">10,000 IQD</strong>
-                <span class="subscription-plan-description">POS، بەڕێوەبردنی کۆگا، قیست و بەدواداچوونی قەرز</span>
+                <span class="subscription-plan-description">بەشە سەرەتاییەکان لەگەڵ قاسە، قەرز، قیست، کڕین و دابینکەر</span>
               </article>
               <article class="subscription-plan-card is-featured">
-                <span class="subscription-discount">Most Popular · زۆرترین هەڵبژێردراو</span>
                 <span class="subscription-plan-heading"><strong>پلانی شەش مانگی</strong><span>٦ مانگ</span></span>
                 <strong class="subscription-price">39,000 IQD</strong>
-                <span class="subscription-plan-description">POS، بەڕێوەبردنی کۆگا، قیست و بەدواداچوونی قەرز</span>
+                <span class="subscription-plan-description">هەموو تایبەتمەندییەکان، ئاگادارییەکان، فرۆشگای ئۆنلاین، گەیاندن، چالاکی و هەژماری زیاتر</span>
               </article>
               <article class="subscription-plan-card">
                 <span class="subscription-plan-heading"><strong>پلانی ساڵانە</strong><span>١٢ مانگ</span></span>
                 <strong class="subscription-price">79,000 IQD</strong>
-                <span class="subscription-plan-description">POS، بەڕێوەبردنی کۆگا، قیست و بەدواداچوونی قەرز</span>
+                <span class="subscription-plan-description">هەموو تایبەتمەندییەکان، ئاگادارییەکان، فرۆشگای ئۆنلاین، گەیاندن، چالاکی و هەژماری زیاتر</span>
               </article>
             </section>
             <section class="subscription-comparison">
               <h2>بەراوردی تایبەتمەندییەکان</h2>
               <div class="subscription-table-wrap">
                 <table>
-                  <thead><tr><th>تایبەتمەندی</th><th>سەرەتایی</th><th>پرۆ</th></tr></thead>
+                  <thead><tr><th>تایبەتمەندی</th><th>سەرەتایی</th><th>مانگانە</th><th>٦ مانگی / ساڵانە</th></tr></thead>
                   <tbody>
-                    <tr><td>بینینەوەی ڕاپۆرتەکان بە هێڵکاری</td><td>✓</td><td>✓</td></tr>
-                    <tr><td>زیادکردنی کڕیارەکان</td><td>✓</td><td>✓</td></tr>
-                    <tr><td>پرینتکردنی پسووڵەکان</td><td>✓</td><td>✓</td></tr>
-                    <tr><td>زیادکردنی قیستەکان</td><td>3</td><td>∞</td></tr>
-                    <tr><td>کڕین و فرۆشتنەکان</td><td>10</td><td>∞</td></tr>
-                    <tr><td>زیادکردنی کاڵاکان</td><td>10</td><td>∞</td></tr>
-                    <tr><td>هاوردەکردنی CSV و بەشی قەرزەکان</td><td>×</td><td>✓ (١ مانگ+)</td></tr>
-                    <tr><td>فرۆشگای ئۆنلاین</td><td>×</td><td>✓ (٦ مانگ+)</td></tr>
-                    <tr><td>هەژمار و دراوی زیاتر</td><td>×</td><td>✓ (٦ مانگ+)</td></tr>
-                    <tr><td>پاراستنی داتا بە ئۆتۆماتیک</td><td>×</td><td>✓ (١٢ مانگ)</td></tr>
+                    <tr><td>فرۆشتن (POS) و فرۆشتنەکان</td><td class="cell-yes">✓</td><td class="cell-yes">✓</td><td class="cell-yes">✓</td></tr>
+                    <tr><td>کۆگا، زیادکردنی کاڵا و هاوپۆل</td><td class="cell-yes">✓</td><td class="cell-yes">✓</td><td class="cell-yes">✓</td></tr>
+                    <tr><td>کڕیارەکان و ڕاپۆرتەکان</td><td class="cell-yes">✓</td><td class="cell-yes">✓</td><td class="cell-yes">✓</td></tr>
+                    <tr><td>قاسە، قەرزەکان و قیستەکان</td><td class="cell-no">×</td><td class="cell-yes">✓</td><td class="cell-yes">✓</td></tr>
+                    <tr><td>کڕینەکان و دابینکەر</td><td class="cell-no">×</td><td class="cell-yes">✓</td><td class="cell-yes">✓</td></tr>
+                    <tr><td>ئاگادارییەکان (کەمبوو، بەسەرچوو، بەفیڕۆچوو)</td><td class="cell-no">×</td><td class="cell-no">×</td><td class="cell-yes">✓</td></tr>
+                    <tr><td>فرۆشگای ئۆنلاین و شارەکانی گەیاندن</td><td class="cell-no">×</td><td class="cell-no">×</td><td class="cell-yes">✓</td></tr>
+                    <tr><td>چالاکییەکان و هەژماری زیاتر</td><td class="cell-no">×</td><td class="cell-no">×</td><td class="cell-yes">✓</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -743,13 +741,12 @@
         </header>
         <div class="module-scroll pos-scroll">
           <div class="pos-content">
-            <div class="pos-hardware-strip" id="pos-hardware-strip" hidden>
+            <div class="pos-hardware-strip" id="pos-hardware-strip">
               <label class="module-search"><i class="ph-duotone ph-barcode" aria-hidden="true"></i><input id="pos-hardware-input" type="text" autocomplete="off" placeholder="تکایە کلیک لێرە بکە و کاڵاکانت بە بارکۆد سکانەر سکان..." aria-label="سکانکردنی بارکۆد"></label>
-              <button class="pos-close-scan" id="pos-close-scan" type="button" aria-label="داخستن"><i class="ph-bold ph-x" aria-hidden="true"></i></button>
             </div>
             <div class="pos-camera-preview" id="pos-camera-preview" hidden>
-              <span class="camera-viewfinder" aria-hidden="true"><i class="ph-duotone ph-qr-code"></i></span>
-              <button id="pos-simulate-scan" type="button">سکانکردنی تاقیکاری</button>
+              <div id="pos-qr-reader" class="camera-reader-box"></div>
+              <button id="pos-camera-close" type="button">داخستنی کامێرا</button>
             </div>
             <div class="pos-customer-card" id="pos-customer-open" role="button" tabindex="0" aria-label="هەڵبژاردنی کڕیار">
               <span class="pos-customer-icon"><i class="ph-duotone ph-user-circle" aria-hidden="true"></i></span>
@@ -1379,8 +1376,11 @@
         <section class="module-modal pro-gate-modal" role="dialog" aria-modal="true" aria-labelledby="pro-gate-title">
           <button class="modal-close" type="button" data-close-modal aria-label="داخستن"><i class="ph-bold ph-x" aria-hidden="true"></i></button>
           <span class="pro-gate-symbol">!</span>
-          <h2 id="pro-gate-title">بەشداری یەکێک لە پلانەکان بکە بۆ بەکارهێنانی ئەم تایبەتمەندییە</h2>
-          <button class="module-primary-button" id="pro-gate-activate" type="button">بەشداریکردن</button>
+          <h2 id="pro-gate-title">بۆ کردنەوەی ئەم بەشە بەشداری پلانێک بکە</h2>
+          <div class="modal-actions">
+            <button class="module-primary-button" id="pro-gate-activate" type="button">بینینی پلانەکان</button>
+            <button class="module-secondary-button" type="button" data-close-modal>داخستن</button>
+          </div>
         </section>
       </div>
 
@@ -1402,8 +1402,7 @@
           <button class="modal-close" type="button" data-close-modal aria-label="داخستن"><i class="ph-bold ph-x" aria-hidden="true"></i></button>
           <span class="modal-symbol"><i class="ph-duotone ph-qr-code" aria-hidden="true"></i></span>
           <h2 id="scan-modal-title">سکانکردنی بارکۆد</h2>
-          <p>سکانەر لەم پێشاندانییەدا بە شێوەیەکی ساختە تاقی دەکرێتەوە.</p>
-          <button class="module-primary-button" id="simulate-scan" type="button">تاقیکردنەوەی سکانەر</button>
+          <div id="product-qr-reader" class="camera-reader-box"></div>
         </section>
       </div>
 

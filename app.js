@@ -430,6 +430,9 @@
       console.error(`XURMA SALE cannot show unknown screen "${name}".`);
       return;
     }
+    if (name !== "pos" && !screens.pos.hidden) {
+      void stopCameraScanner();
+    }
     document.querySelectorAll(".screen").forEach((element) => {
       const isVisible = element === activeScreen;
       element.hidden = !isVisible;
@@ -565,6 +568,161 @@
     toastRegion.append(toast);
     window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => toast.remove(), 3000);
+  }
+
+  const cameraScannerFormats = [
+    "QR_CODE",
+    "EAN_13",
+    "EAN_8",
+    "UPC_A",
+    "UPC_E",
+    "CODE_128",
+    "CODE_39",
+    "CODE_93",
+    "ITF",
+    "CODABAR",
+    "DATA_MATRIX"
+  ];
+  let activeCameraScanner = null;
+  let cameraScannerStartPromise = null;
+  let cameraScannerStopPromise = Promise.resolve();
+  let cameraScannerGeneration = 0;
+
+  async function stopActiveCameraScanner() {
+    const scanner = activeCameraScanner;
+    activeCameraScanner = null;
+    const pendingStart = cameraScannerStartPromise;
+    if (pendingStart) {
+      await pendingStart;
+    }
+    if (!scanner) {
+      return;
+    }
+    try {
+      if (scanner.isScanning) {
+        await scanner.stop();
+      }
+      scanner.clear();
+    } catch (error) {
+      console.error("XURMA SALE camera scanner cleanup error:", error);
+      showToast("کامێرا نەوەستێت. تکایە جارێکی تر هەوڵ بدە.");
+    }
+  }
+
+  async function stopCameraScanner() {
+    cameraScannerGeneration += 1;
+    cameraScannerStopPromise = cameraScannerStopPromise.then(() => stopActiveCameraScanner());
+    await cameraScannerStopPromise;
+  }
+
+  async function startCameraScanner(containerId, onScanSuccess) {
+    const generation = ++cameraScannerGeneration;
+    await cameraScannerStopPromise;
+    if (generation !== cameraScannerGeneration) {
+      return false;
+    }
+    await stopActiveCameraScanner();
+    if (generation !== cameraScannerGeneration) {
+      return false;
+    }
+    if (typeof window.Html5Qrcode !== "function" || !window.Html5QrcodeSupportedFormats) {
+      console.error("html5-qrcode is unavailable; camera scanning cannot start.");
+      showToast("مۆڵەتی کامێرا نەدرا یان کامێرا لەسەر ئەم ئامێرە بەردەست نییە.");
+      return false;
+    }
+
+    const supportedFormats = window.Html5QrcodeSupportedFormats;
+    const formats = cameraScannerFormats
+      .filter((format) => Object.prototype.hasOwnProperty.call(supportedFormats, format))
+      .map((format) => supportedFormats[format]);
+    let scanner;
+    try {
+      scanner = new window.Html5Qrcode(containerId, {
+        formatsToSupport: formats,
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+        verbose: false
+      });
+    } catch (error) {
+      console.error("XURMA SALE camera scanner initialization error:", error);
+      showToast("مۆڵەتی کامێرا نەدرا یان کامێرا لەسەر ئەم ئامێرە بەردەست نییە.");
+      return false;
+    }
+
+    activeCameraScanner = scanner;
+    const startPromise = Promise.resolve().then(() => {
+      if (generation !== cameraScannerGeneration) {
+        return false;
+      }
+      return Promise.resolve(scanner.start(
+        { facingMode: "environment" },
+        {
+          fps: 15,
+          qrbox: (viewfinderWidth, viewfinderHeight) => ({
+            width: Math.min(320, Math.max(220, Math.floor(viewfinderWidth * 0.85))),
+            height: Math.min(180, Math.max(120, Math.floor(viewfinderHeight * 0.55)))
+          }),
+          aspectRatio: 1.5,
+          disableFlip: false,
+          videoConstraints: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          }
+        },
+        (decodedText) => {
+          if (generation !== cameraScannerGeneration) {
+            return;
+          }
+          const code = String(decodedText || "").trim();
+          if (!code) {
+            return;
+          }
+          try {
+            const accepted = onScanSuccess(code) !== false;
+            if (accepted) {
+              navigator.vibrate?.(60);
+            }
+          } catch (error) {
+            console.error("XURMA SALE camera scan handler error:", error);
+            showToast("بارکۆدەکە نەتوانرا بخوێندرێتەوە.");
+          }
+        },
+        () => {}
+      )).then((result) => {
+        const video = document.getElementById(containerId)?.querySelector("video");
+        const track = video?.srcObject?.getVideoTracks?.()[0];
+        try {
+          const focusPromise = track?.applyConstraints?.({ advanced: [{ focusMode: "continuous" }] });
+          focusPromise?.catch?.(() => {});
+        } catch (error) {
+          console.debug("Continuous camera autofocus is unavailable.", error);
+        }
+        return result;
+      });
+    }).then(
+      (result) => result !== false && generation === cameraScannerGeneration,
+      (error) => {
+        if (generation === cameraScannerGeneration) {
+          console.error("XURMA SALE camera scanner start error:", error);
+          showToast("مۆڵەتی کامێرا نەدرا یان کامێرا لەسەر ئەم ئامێرە بەردەست نییە.");
+        }
+        return false;
+      }
+    );
+    cameraScannerStartPromise = startPromise;
+    const started = await startPromise;
+    if (cameraScannerStartPromise === startPromise) {
+      cameraScannerStartPromise = null;
+    }
+    if (!started && generation === cameraScannerGeneration && activeCameraScanner === scanner) {
+      activeCameraScanner = null;
+      try {
+        scanner.clear();
+      } catch (error) {
+        console.error("XURMA SALE camera scanner initialization cleanup error:", error);
+      }
+    }
+    return started && generation === cameraScannerGeneration;
   }
 
   function syncThemeLogos(theme) {
@@ -932,7 +1090,7 @@
       posCustomerId: null,
       posReceiptInvoiceId: null,
       posPriceMode: "retail",
-      posScanMode: "browse",
+      posCameraOpen: false,
       posCategory: "all",
       posSortAscending: false,
       posReturnScreen: "dashboard",
@@ -975,6 +1133,9 @@
       selectedRestockProductId: null,
       editingCityId: null
     };
+    let posHardwareInputDebounceTimer = null;
+    let posHardwareBarcodeBuffer = "";
+    let posHardwareBarcodeLastKeyAt = 0;
     let cloudSyncTimer = null;
     let cloudSyncInFlight = false;
     let cloudSyncDirty = false;
@@ -1376,6 +1537,18 @@
         const index = arabic.indexOf(digit);
         return String(index < 0 ? persian.indexOf(digit) : index);
       });
+    }
+
+    function barcodesMatch(a, b) {
+      const left = normalizeDigits(a == null ? "" : a).trim();
+      const right = normalizeDigits(b == null ? "" : b).trim();
+      return Boolean(
+        left &&
+        right &&
+        (left === right ||
+          (left.startsWith("0") && left.slice(1) === right) ||
+          (right.startsWith("0") && right.slice(1) === left))
+      );
     }
 
     function numberFrom(value) {
@@ -3516,12 +3689,13 @@
     }
 
     function openModuleScreen(name) {
-      if (typeof window.xurmaIsModuleAllowed === "function" && !window.xurmaIsModuleAllowed(name)) {
-        showToast("ئەم بەشە بۆ هەژمارەکەت چالاک نەکراوە.");
+      const hasModuleAccessCheck = typeof window.xurmaIsModuleAllowed === "function";
+      if (hasModuleAccessCheck && !window.xurmaIsModuleAllowed(name)) {
+        openModal("modal-pro-gate");
         return;
       }
-      if (name === "debts" && !requirePlan("monthly", "بەشی قەرزەکان")) return;
-      if (name === "online-store" && !requirePlan("semiannual", "فرۆشگای ئۆنلاین")) return;
+      if (!hasModuleAccessCheck && name === "debts" && !requirePlan("monthly", "بەشی قەرزەکان")) return;
+      if (!hasModuleAccessCheck && name === "online-store" && !requirePlan("semiannual", "فرۆشگای ئۆنلاین")) return;
       if (name === "dashboard") {
         renderDashboardReport();
         showScreen("dashboard");
@@ -3573,9 +3747,12 @@
       } else if (name === "pos") {
         const current = Object.entries(screens).find(([key, screen]) => key !== "pos" && !screen.hidden);
         moduleState.posReturnScreen = current && ["dashboard", "inventory", "sales"].includes(current[0]) ? current[0] : "dashboard";
+        if (screens.pos.hidden) {
+          moduleState.posCameraOpen = false;
+        }
         renderPOS();
         showScreen("pos");
-        if (moduleState.posScanMode === "hardware") {
+        if (window.matchMedia("(pointer: fine)").matches) {
           byId("pos-hardware-input").focus();
         }
       } else if (name === "sales") {
@@ -3755,7 +3932,9 @@
       const start = rangeStartFor(moduleState.inventoryDateFilter);
       let products = moduleState.products.filter((product) => {
         const categoryMatches = productMatchesCategory(product, moduleState.inventoryCategory);
-        const searchMatches = `${product.name} ${product.barcode || ""} ${productCategory(product)}`.toLocaleLowerCase().includes(query);
+        const searchMatches =
+          `${product.name} ${product.barcode || ""} ${productCategory(product)}`.toLocaleLowerCase().includes(query) ||
+          barcodesMatch(product.barcode, query);
         const created = String(product.createdAt || "").slice(0, 10);
         return categoryMatches && searchMatches && (!start || created >= start);
       });
@@ -3878,7 +4057,7 @@
     byId("inventory-barcode-form").addEventListener("submit", (event) => {
       event.preventDefault();
       const barcode = normalizeDigits(byId("inventory-barcode-input").value.trim());
-      const product = moduleState.products.find((item) => normalizeDigits(String(item.barcode || "")) === barcode);
+      const product = moduleState.products.find((item) => barcodesMatch(item.barcode, barcode));
       if (!product) {
         showToast("هیچ کاڵایەک بەو بارکۆدە نەدۆزرایەوە.");
         return;
@@ -4094,10 +4273,11 @@
 
     function renderPOS() {
       byId("pos-title").textContent = moduleState.posPriceMode === "wholesale" ? "فرۆشی کۆمەڵ" : "فرۆشی تاک";
-      byId("pos-hardware-strip").hidden = moduleState.posScanMode !== "hardware";
-      byId("pos-camera-preview").hidden = moduleState.posScanMode !== "camera";
-      const scanIcon = moduleState.posScanMode === "camera" ? "ph-camera" : moduleState.posScanMode === "hardware" ? "ph-barcode" : "ph-qr-code";
-      byId("pos-scan-mode").innerHTML = `<i class="ph-duotone ${scanIcon}" aria-hidden="true"></i>`;
+      byId("pos-hardware-strip").hidden = false;
+      byId("pos-camera-preview").hidden = !moduleState.posCameraOpen;
+      const scanButton = byId("pos-scan-mode");
+      scanButton.innerHTML = `<i class="ph-duotone ${moduleState.posCameraOpen ? "ph-camera" : "ph-qr-code"}" aria-hidden="true"></i>`;
+      scanButton.setAttribute("aria-label", moduleState.posCameraOpen ? "داخستنی کامێرای بارکۆد" : "کردنەوەی کامێرای بارکۆد");
       renderCategoryChips("pos-category-chips", moduleState.posCategory, (categoryId) => {
         moduleState.posCategory = categoryId;
         renderPOS();
@@ -4133,6 +4313,58 @@
       renderPosCartBar();
       renderPosCustomerList();
       renderCheckout();
+    }
+
+    function startPosCameraScanner() {
+      let lastScannedBarcode = "";
+      let lastScannedAt = 0;
+      void startCameraScanner("pos-qr-reader", (barcode) => {
+        const normalizedBarcode = normalizeDigits(barcode);
+        const now = Date.now();
+        if (barcodesMatch(normalizedBarcode, lastScannedBarcode) && now - lastScannedAt < 1500) {
+          return false;
+        }
+        lastScannedBarcode = normalizedBarcode;
+        lastScannedAt = now;
+        const product = moduleState.products.find((item) => barcodesMatch(item.barcode, normalizedBarcode));
+        if (!product) {
+          showToast("کاڵایەک بەو بارکۆدە نەدۆزرایەوە.");
+          return true;
+        }
+        addProductToCart(product);
+        return true;
+      });
+    }
+
+    function focusPosHardwareInput() {
+      if (window.matchMedia("(pointer: fine)").matches) {
+        byId("pos-hardware-input").focus();
+      }
+    }
+
+    function processPosHardwareBarcode(rawValue, showNotFoundToast) {
+      const barcode = normalizeDigits(String(rawValue || "").trim());
+      const input = byId("pos-hardware-input");
+      if (!barcode) {
+        return false;
+      }
+      const product = moduleState.products.find((item) => barcodesMatch(item.barcode, barcode));
+      if (!product) {
+        if (showNotFoundToast) {
+          showToast("کاڵایەک بەو بارکۆدە نەدۆزرایەوە.");
+          window.clearTimeout(posHardwareInputDebounceTimer);
+          posHardwareInputDebounceTimer = null;
+          input.value = "";
+          focusPosHardwareInput();
+        }
+        return false;
+      }
+      addProductToCart(product);
+      window.clearTimeout(posHardwareInputDebounceTimer);
+      posHardwareInputDebounceTimer = null;
+      input.value = "";
+      focusPosHardwareInput();
+      return true;
     }
 
     function renderPosCartBar() {
@@ -4380,38 +4612,72 @@
       window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank", "noopener");
     });
     byId("pos-scan-mode").addEventListener("click", () => {
-      const modes = ["browse", "camera", "hardware"];
-      moduleState.posScanMode = modes[(modes.indexOf(moduleState.posScanMode) + 1) % modes.length];
+      moduleState.posCameraOpen = !moduleState.posCameraOpen;
       renderPOS();
-      if (moduleState.posScanMode === "hardware") {
-        byId("pos-hardware-input").focus();
+      if (moduleState.posCameraOpen) {
+        startPosCameraScanner();
+      } else {
+        void stopCameraScanner();
       }
     });
-    byId("pos-close-scan").addEventListener("click", () => {
-      moduleState.posScanMode = "browse";
+    byId("pos-camera-close").addEventListener("click", () => {
+      moduleState.posCameraOpen = false;
+      void stopCameraScanner();
       renderPOS();
     });
-    byId("pos-hardware-input").addEventListener("keydown", (event) => {
-      if (event.key !== "Enter") {
+    const posHardwareInput = byId("pos-hardware-input");
+    posHardwareInput.addEventListener("input", () => {
+      window.clearTimeout(posHardwareInputDebounceTimer);
+      posHardwareInputDebounceTimer = window.setTimeout(() => {
+        posHardwareInputDebounceTimer = null;
+        if (!screens.pos.hidden) {
+          processPosHardwareBarcode(posHardwareInput.value, false);
+        }
+      }, 120);
+    });
+    posHardwareInput.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || screens.pos.hidden) {
         return;
       }
       event.preventDefault();
-      const barcode = normalizeDigits(event.currentTarget.value.trim());
-      const product = moduleState.products.find((item) => normalizeDigits(String(item.barcode || "")) === barcode);
-      if (!product) {
-        showToast("کاڵایەک بەو بارکۆدە نەدۆزرایەوە.");
-      } else {
-        addProductToCart(product);
-        event.currentTarget.value = "";
-      }
+      processPosHardwareBarcode(event.currentTarget.value, true);
     });
-    byId("pos-simulate-scan").addEventListener("click", () => {
-      const product = posProducts()[0];
-      if (!product) {
-        showToast("کاڵایەکی بەردەست بۆ سکانکردن نییە.");
+    document.addEventListener("keydown", (event) => {
+      const now = Date.now();
+      const activeElement = document.activeElement;
+      const modalIsOpen = Boolean(
+        document.querySelector(".module-modal-backdrop:not([hidden]), dialog[open]") ||
+        drawer.classList.contains("is-open") ||
+        !drawerModalBackdrop.hidden
+      );
+      if (
+        screens.pos.hidden ||
+        modalIsOpen ||
+        activeElement === posHardwareInput ||
+        (activeElement instanceof HTMLElement &&
+          (activeElement.matches("input, textarea, select") || activeElement.isContentEditable))
+      ) {
+        posHardwareBarcodeBuffer = "";
+        posHardwareBarcodeLastKeyAt = 0;
         return;
       }
-      addProductToCart(product);
+      if (event.key === "Enter") {
+        if (posHardwareBarcodeBuffer && now - posHardwareBarcodeLastKeyAt <= 150) {
+          event.preventDefault();
+          processPosHardwareBarcode(posHardwareBarcodeBuffer, true);
+        }
+        posHardwareBarcodeBuffer = "";
+        posHardwareBarcodeLastKeyAt = 0;
+        return;
+      }
+      if (event.ctrlKey || event.altKey || event.metaKey || event.repeat || event.key.length !== 1) {
+        return;
+      }
+      if (now - posHardwareBarcodeLastKeyAt > 150) {
+        posHardwareBarcodeBuffer = "";
+      }
+      posHardwareBarcodeBuffer += event.key;
+      posHardwareBarcodeLastKeyAt = now;
     });
     byId("pos-product-search").addEventListener("input", renderPOS);
     byId("pos-sort").addEventListener("click", (event) => {
@@ -5643,6 +5909,9 @@
       if (!modal || modal.hidden) {
         return;
       }
+      if (modal.id === "modal-product-scan") {
+        void stopCameraScanner();
+      }
       if (modal.id === "sheet-daily-eod-summary") {
         markDailyEodSummaryDismissed();
       }
@@ -6104,12 +6373,20 @@
       byId("product-barcode").value = makeBarcode();
       showToast("بارکۆدی ١٣ ژمارەیی دروست کرا.");
     });
-    byId("product-scan").addEventListener("click", () => openModal("modal-product-scan"));
-    byId("simulate-scan").addEventListener("click", () => {
-      byId("product-barcode").value = makeBarcode();
-      closeModal(byId("modal-product-scan"));
-      showToast("بارکۆد سکان کرا.");
-      byId("product-name").focus();
+    byId("product-scan").addEventListener("click", () => {
+      let scanHandled = false;
+      openModal("modal-product-scan");
+      void startCameraScanner("product-qr-reader", (barcode) => {
+        if (scanHandled) {
+          return false;
+        }
+        scanHandled = true;
+        byId("product-barcode").value = normalizeDigits(barcode);
+        closeModal(byId("modal-product-scan"));
+        byId("product-name").focus();
+        showToast("بارکۆد سکان کرا.");
+        return true;
+      });
     });
 
     byId("add-category-open").addEventListener("click", () => {
@@ -6207,10 +6484,6 @@
       proToggle.innerHTML = `${moduleState.plan === "free" ? '<i class="ph-bold ph-lock-key" aria-hidden="true"></i>' : '<i class="ph-bold ph-check" aria-hidden="true"></i>'}<span>${shortLabels[moduleState.plan]}</span>`;
     }
 
-    function setProStatus(value) {
-      return setActivePlan(value ? "annual" : "free", false);
-    }
-
     updateProControl();
     proToggle.addEventListener("click", () => {
       if (currentAuthProfile?.is_admin !== true) {
@@ -6234,10 +6507,8 @@
       openModal("modal-csv-import");
     });
     byId("pro-gate-activate").addEventListener("click", () => {
-      if (setProStatus(true)) {
-        closeModal(byId("modal-pro-gate"));
-        showToast("پلانی ساڵانە لەم ئامێرەدا چالاک کرا.");
-      }
+      closeModal(byId("modal-pro-gate"));
+      openModuleScreen("subscriptions");
     });
 
     function parseCSV(text) {
