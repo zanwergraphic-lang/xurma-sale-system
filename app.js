@@ -8,10 +8,10 @@
   let currentAuthUser = null;
   let currentAuthProfile = null;
   let cloudAccountReady = false;
+  let activeSupabaseSession = false;
   let subscriptionBlocked = false;
   let authInitializationPending = false;
   let splashTransitionPending = false;
-  let authInitializationFailed = false;
   let passwordRecoveryActive = false;
   let pendingRecoveryEmail = "";
   const authenticatedScreens = new Set([
@@ -270,7 +270,6 @@
   };
 
   let splashTimer;
-  let forceIntroFlow = false;
   let slideIndex = 0;
   let surveyIndex = 0;
   let selectedAnswers = Array(surveySteps.length).fill(null);
@@ -416,12 +415,11 @@
   }
 
   function showScreen(name) {
-    if (passwordRecoveryActive && name !== "verifyOtp" && name !== "resetPassword") {
+    if (passwordRecoveryActive && name !== "verifyOtp" && name !== "resetPassword" && name !== "splash") {
       name = pendingRecoveryEmail ? "verifyOtp" : "resetPassword";
-    } else if (authenticatedScreens.has(name) && !cloudAccountReady) {
+    } else if (authenticatedScreens.has(name) && !cloudAccountReady &&
+        !(name === "dashboard" && (currentAuthUser || activeSupabaseSession))) {
       name = "login";
-    } else if (authenticatedScreens.has(name) && subscriptionBlocked) {
-      name = "subscriptions";
     }
     if (name === "login") {
       document.querySelector("#login-password").value = "";
@@ -452,81 +450,31 @@
     }
   }
 
-  function hasCompletedOnboarding() {
-    try {
-      return localStorage.getItem(STORAGE_KEY) === "true";
-    } catch (error) {
-      if (error instanceof DOMException) {
-        return false;
-      }
-      throw error;
-    }
-  }
-
   function enterAfterSplash() {
     window.clearTimeout(splashTimer);
     if (passwordRecoveryActive) {
       showScreen(pendingRecoveryEmail ? "verifyOtp" : "resetPassword");
       return;
     }
-    const authenticatedScreenActive = Array.from(authenticatedScreens).some((name) =>
-      screens[name] && !screens[name].hidden
-    );
-    if (screens.splash.hidden || authenticatedScreenActive) return;
+    if (screens.splash.hidden) return;
+    if (currentAuthUser || cloudAccountReady || activeSupabaseSession) {
+      showScreen("dashboard");
+      return;
+    }
     if (authInitializationPending) {
       splashTransitionPending = true;
       return;
     }
-    if (forceIntroFlow) {
-      forceIntroFlow = false;
-      showScreen("language");
-      return;
-    }
-    if (currentAuthUser) {
-      if (cloudAccountReady) showScreen(subscriptionBlocked ? "subscriptions" : "dashboard");
-      return;
-    }
-    const sharedStorePreview = new URLSearchParams(window.location.search).has("store") && window.location.hash === "#screen-online-store";
-    if (sharedStorePreview && typeof window.openXurmaAppScreen === "function") {
-      window.openXurmaAppScreen("online-store");
-      return;
-    }
-    if (!hasCompletedOnboarding()) {
-      showScreen("language");
-      return;
-    }
-    if (authInitializationFailed) {
-      showScreen("login");
-      return;
-    }
-    showScreen("dashboard");
+    showScreen("login");
   }
 
-  function startSplash(forceIntro = false) {
+  function startSplash() {
     window.clearTimeout(splashTimer);
-    forceIntroFlow = forceIntro;
     splashTransitionPending = false;
-    if (!forceIntro && passwordRecoveryActive) {
-      showScreen(pendingRecoveryEmail ? "verifyOtp" : "resetPassword");
-      return;
-    }
-    if (!forceIntro && currentAuthUser && cloudAccountReady) {
-      showScreen(subscriptionBlocked ? "subscriptions" : "dashboard");
-      return;
-    }
-    if (!forceIntro && authInitializationFailed) {
-      showScreen("login");
-      return;
-    }
     showScreen("splash");
     splashTimer = window.setTimeout(() => {
-      if (forceIntro) {
-        forceIntroFlow = false;
-        showScreen("language");
-      } else {
-        enterAfterSplash();
-      }
-    }, 2200);
+      enterAfterSplash();
+    }, 5000);
   }
 
   function renderSlide() {
@@ -717,7 +665,6 @@
     document.querySelector("#drawer-open").focus();
   }
 
-  screens.splash.addEventListener("click", enterAfterSplash);
   document.querySelector("#language-continue").addEventListener("click", () => {
     slideIndex = 0;
     renderSlide();
@@ -879,7 +826,7 @@
     closeDrawer(false);
     slideIndex = 0;
     selectedAnswers = Array(surveySteps.length).fill(null);
-    startSplash(true);
+    startSplash();
   });
 
   document.addEventListener("keydown", (event) => {
@@ -1926,6 +1873,8 @@
       const badge = byId("cloud-sync-status");
       if (!badge) return;
       badge.hidden = !currentAuthUser;
+      const statusContainer = byId("drawer-cloud-status");
+      if (statusContainer) statusContainer.hidden = !currentAuthUser;
       const labels = {
         saving: "هاوکات دەکرێت...",
         saved: "هاوکات کرا",
@@ -2258,13 +2207,13 @@
         subscriptionExpiryTimer = window.setTimeout(() => {
           if (!currentAuthProfile) return;
           refreshSubscriptionAccess(currentAuthProfile);
-          if (subscriptionBlocked) showScreen("subscriptions");
         }, Math.min(expiresAt - Date.now() + 10, 2147483647));
       }
       const planLabel = isAdmin ? "بەڕێوەبەری سیستەم" : (subscriptionPlanNames[planKey] || String(profile.plan_type || "پلانی سەرەتایی"));
       const summary = remainingDays === null ? planLabel : `${planLabel} · ${remainingDays} ڕۆژ ماوە`;
       byId("cloud-plan-summary").textContent = summary;
       byId("cloud-plan-summary").hidden = false;
+      byId("drawer-cloud-status").hidden = false;
       byId("settings-account-email").textContent = currentAuthUser ? currentAuthUser.email || "هەژماری هەور" : "هەژماری هەور";
       byId("settings-plan-summary").textContent = summary;
       const notice = byId("subscription-account-notice");
@@ -2511,12 +2460,11 @@
           if (generation !== authLoadGeneration || currentAuthUser?.id !== user.id) return;
           setAuthMessage("login", "");
           setAuthMessage("signup", "");
-          window.clearTimeout(splashTimer);
-          showScreen(subscriptionBlocked ? "subscriptions" : "dashboard");
+          if (screens.splash.hidden) showScreen("dashboard");
         } catch (error) {
           if (generation === authLoadGeneration && currentAuthUser?.id === user.id) {
             cloudAccountReady = false;
-            showScreen("login");
+            if (screens.splash.hidden) showScreen("login");
             setAuthMessage("login", `نەتوانرا داتاکانی هەژمارەکەت باربکرێن. ${formatCloudError(error)}`);
           }
           throw error;
@@ -2541,6 +2489,7 @@
       currentAuthUser = null;
       currentAuthProfile = null;
       cloudAccountReady = false;
+      activeSupabaseSession = false;
       clearLocalStoreData();
       subscriptionBlocked = false;
       window.clearTimeout(subscriptionExpiryTimer);
@@ -2552,6 +2501,7 @@
       cloudRealtimeChannel = null;
       byId("cloud-plan-summary").hidden = true;
       byId("cloud-sync-status").hidden = true;
+      byId("drawer-cloud-status").hidden = true;
       byId("subscription-account-notice").hidden = true;
       byId("login-password").value = "";
       byId("signup-password").value = "";
@@ -2573,12 +2523,11 @@
       }
       passwordRecoveryActive = true;
       cloudAccountReady = false;
-      showScreen(screenName);
+      if (screens.splash.hidden) showScreen(screenName);
     }
 
     async function initializeCloudAuthentication() {
       authInitializationPending = true;
-      authInitializationFailed = false;
       const recoveryHash = window.location.hash;
       if (recoveryHash.includes("type=recovery") || recoveryHash.includes("access_token=")) {
         activatePasswordRecovery("resetPassword");
@@ -2597,6 +2546,7 @@
         }
         if (passwordRecoveryActive) return;
         if (session?.user) {
+          activeSupabaseSession = true;
           window.setTimeout(() => {
             if (authLoadUserId === session.user.id ||
                 (cloudAccountReady && currentAuthUser?.id === session.user.id)) {
@@ -2605,12 +2555,14 @@
             loadAuthenticatedUser(session.user).catch(() => {});
           }, 0);
         } else if (event === "SIGNED_OUT") {
+          activeSupabaseSession = false;
           resetAuthenticatedState();
           showScreen("login");
         }
       });
       const { data, error } = await supabaseClient.auth.getSession();
       if (error) throw error;
+      activeSupabaseSession = Boolean(data.session?.user);
       if (data.session?.user && !passwordRecoveryActive) {
         await loadAuthenticatedUser(data.session.user);
       }
@@ -2636,6 +2588,7 @@
         const password = new FormData(form).get("password").toString();
         const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
         if (error) throw error;
+        activeSupabaseSession = Boolean(data.session?.user);
         if (data.user) await loadAuthenticatedUser(data.user);
       } catch (error) {
         setAuthMessage("login", formatCloudError(error));
@@ -2666,6 +2619,7 @@
         });
         if (error) throw error;
         if (data.user && data.session) {
+          activeSupabaseSession = true;
           await loadAuthenticatedUser(data.user);
         } else {
           form.reset();
@@ -2923,21 +2877,16 @@
 
     initializeCloudAuthentication().then(() => {
       authInitializationPending = false;
-      if (splashTransitionPending && !passwordRecoveryActive && !screens.splash.hidden) {
+      if (splashTransitionPending && !screens.splash.hidden) {
         enterAfterSplash();
       }
     }).catch((error) => {
       authInitializationPending = false;
-      authInitializationFailed = true;
       setAuthMessage(passwordRecoveryActive ? "reset-password" : "login", `پەیوەندی هەور سەرکەوتوو نەبوو. ${formatCloudError(error)}`);
       const continueSplash = splashTransitionPending;
       splashTransitionPending = false;
-      if (!passwordRecoveryActive && !screens.splash.hidden) {
-        if (hasCompletedOnboarding()) {
-          showScreen("login");
-        } else if (continueSplash) {
-          enterAfterSplash();
-        }
+      if (continueSplash && !screens.splash.hidden) {
+        enterAfterSplash();
       }
     });
 
@@ -5627,16 +5576,6 @@
         openModuleScreen(button.dataset.openScreen);
       });
     });
-    document.querySelectorAll("[data-subscribe-plan]").forEach((button) => {
-      button.addEventListener("click", () => {
-        const requestedPlan = button.dataset.subscribePlan;
-        if (!Object.prototype.hasOwnProperty.call(planRank, requestedPlan) || requestedPlan === "free") {
-          showToast("پلانەکە دروست نییە.");
-          return;
-        }
-        openModuleScreen("subscriptions", requestedPlan);
-      });
-    });
     document.querySelectorAll("[data-go-dashboard]").forEach((button) => {
       button.addEventListener("click", () => showScreen("dashboard"));
     });
@@ -5809,7 +5748,7 @@
     }
 
     function checkDailyEodSummary() {
-      if (!currentAuthUser || !cloudAccountReady || subscriptionBlocked || !hasDailyEodStoreActivity()) return;
+      if (!currentAuthUser || !cloudAccountReady || !hasDailyEodStoreActivity()) return;
       if (moduleState.cart.length > 0 || !byId("sheet-pos-checkout").hidden) return;
       const activeModal = document.querySelector(".module-modal-backdrop:not([hidden])");
       if (activeModal) return;

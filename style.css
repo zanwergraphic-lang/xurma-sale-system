@@ -169,8 +169,7 @@ button:active {
   place-items: center;
   overflow: hidden;
   color: #fff;
-  background: linear-gradient(132deg, var(--xurma-maroon) 4%, #762817 51%, var(--xurma-primary) 100%);
-  cursor: pointer;
+  background: #b2521d;
   isolation: isolate;
 }
 
@@ -178,47 +177,18 @@ button:active {
   display: none;
 }
 
-.splash-screen::before,
-.splash-screen::after {
-  position: absolute;
-  z-index: -1;
-  width: 420px;
-  height: 420px;
-  border: 1px solid rgb(255 255 255 / 8%);
-  border-radius: 50%;
-  content: "";
+.splash-content {
+  display: grid;
+  width: 100%;
+  place-items: center;
+  padding: 24px;
 }
 
-.splash-screen::before {
-  inset-block-start: -200px;
-  inset-inline-start: -130px;
-}
-
-.splash-screen::after {
-  inset-block-end: -255px;
-  inset-inline-end: -100px;
-  width: 520px;
-  height: 520px;
-}
-
-.splash-pattern {
-  z-index: -1;
-  inset: -20%;
-  width: 140%;
-  height: 140%;
-  opacity: 0.065;
-}
-
-.splash-skip {
-  display: flex;
-  width: min(100%, 380px);
-  flex-direction: column;
-  align-items: center;
-  padding: 48px 25px;
-  border: 0;
-  color: inherit;
-  background: transparent;
-  cursor: pointer;
+.splash-logo {
+  display: block;
+  width: min(100%, 620px);
+  max-height: 78vh;
+  object-fit: contain;
 }
 
 .brand-emblem {
@@ -265,24 +235,6 @@ button:active {
   font-weight: 900;
 }
 
-.splash-welcome {
-  margin-top: 21px;
-  color: #f5e1d5;
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.splash-tap {
-  margin-top: 54px;
-  color: rgb(255 255 255 / 55%);
-  font-size: 10px;
-  animation: tap-pulse 1.8s ease-in-out infinite;
-}
-
-@keyframes tap-pulse {
-  50% { opacity: 0.5; }
-}
-
 .splash-version {
   position: absolute;
   inset-block-end: max(25px, env(safe-area-inset-bottom));
@@ -327,8 +279,8 @@ button:active {
 
 .header-logo {
   display: block;
-  width: 38px;
-  height: 38px;
+  width: 56px;
+  height: 56px;
   padding: 3px;
   border-radius: 11px;
   background: #b2521d;
@@ -336,11 +288,12 @@ button:active {
 }
 
 .small-brand .header-logo {
-  width: 92px;
-  height: 48px;
+  width: 150px;
+  height: 72px;
   padding: 0;
   border-radius: 10px;
-  object-fit: cover;
+  object-fit: contain;
+  transform: scale(2.3);
 }
 
 .brand-emblem-small {
@@ -867,12 +820,13 @@ button:active {
 .dashboard-header {
   z-index: 3;
   display: flex;
-  min-height: 72px;
+  min-height: 74px;
   height: auto;
   flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
   padding: 8px 28px;
+  overflow: visible;
   border-bottom: 1px solid rgb(230 216 204 / 72%);
   background: rgb(250 247 244 / 95%);
   backdrop-filter: blur(14px);
@@ -927,21 +881,34 @@ button:active {
 }
 
 .dashboard-brand {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  justify-content: flex-end;
+  height: 54px;
+  overflow: visible;
   color: var(--xurma-maroon);
   text-decoration: none;
 }
 
-.dashboard-brand .cloud-sync-status {
-  flex: 0 0 auto;
+.dashboard-brand-logo {
+  display: block;
+  height: 54px;
+  width: auto;
+  max-width: 190px;
+  object-fit: contain;
+  border-radius: 10px;
+  transform: scale(3.1);
+  transform-origin: left center;
+}
+
+[dir="ltr"] .dashboard-brand-logo {
+  transform-origin: right center;
 }
 
 .brand-home-button {
   display: grid;
-  width: 44px;
-  height: 44px;
+  width: 64px;
+  height: 64px;
   place-items: center;
   padding: 2px;
   border: 1px solid var(--border-color);
@@ -951,8 +918,9 @@ button:active {
 }
 
 .brand-home-button .header-logo {
-  width: 36px;
-  height: 36px;
+  width: 56px;
+  height: 56px;
+  transform: scale(2.3);
 }
 
 .dashboard-emblem {
@@ -1667,6 +1635,43 @@ button:active {
   gap: 10px;
   padding-bottom: 13px;
   border-bottom: 1px solid #E6D8CC;
+}
+
+.drawer-cloud-status {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-subtle);
+}
+
+.drawer-cloud-status .cloud-plan-summary,
+.drawer-cloud-status .cloud-sync-status {
+  display: inline-flex;
+  min-height: 26px;
+  max-width: 100%;
+  align-items: center;
+  border-radius: 999px;
+  padding: 5px 9px;
+  overflow: hidden;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawer-cloud-status .cloud-plan-summary {
+  background: color-mix(in srgb, var(--brand-primary) 10%, var(--bg-surface));
+}
+
+.drawer-cloud-status .cloud-sync-status {
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  font-size: 11px !important;
 }
 
 .profile-avatar {
@@ -2555,11 +2560,6 @@ i.ph-bold::before {
 }
 
 .kilim-pattern,
-.splash-screen::before,
-.splash-screen::after {
-  display: none;
-}
-
 .setup-content {
   width: min(100%, 620px);
   padding-inline: 22px;
@@ -2701,7 +2701,7 @@ i.ph-bold::before {
 }
 
 .dashboard-header {
-  min-height: 72px;
+  min-height: 74px;
   height: auto;
   padding-block: 8px;
   padding-inline: 20px;
@@ -3301,6 +3301,10 @@ i.ph-bold::before {
   color: var(--text-primary);
 }
 
+[data-theme="dark"] .screen.splash-screen {
+  background: #b2521d;
+}
+
 [data-theme="dark"] .app-frame {
   border-color: var(--border-color);
 }
@@ -3518,10 +3522,24 @@ i.ph-bold::before {
 
 @media (max-width: 600px) {
   .dashboard-header {
-    min-height: 72px;
+    min-height: 74px;
     height: auto;
     padding-block: 8px;
     padding-inline: 16px;
+  }
+
+  #dashboard-screen .dashboard-header .dashboard-brand-logo {
+    transform: scale(2.7);
+  }
+
+  .small-brand .header-logo {
+    width: 132px;
+    height: 68px;
+  }
+
+  .auth-brand .header-logo {
+    width: 160px;
+    height: 86px;
   }
 
   .dashboard-content {
@@ -8178,8 +8196,8 @@ button.customer-stat {
 
 .about-app-mark {
   display: grid;
-  width: 110px;
-  height: 110px;
+  width: 132px;
+  height: 132px;
   place-items: center;
   border: 1px solid color-mix(in srgb, var(--brand-gold) 55%, transparent);
   border-radius: 28px;
@@ -8191,8 +8209,8 @@ button.customer-stat {
 
 .about-app-mark img {
   display: block;
-  width: 88%;
-  height: 88%;
+  width: 112px;
+  height: 112px;
   object-fit: contain;
 }
 
@@ -8264,8 +8282,8 @@ button.customer-stat {
 
 .developer-emblem {
   display: grid;
-  width: 120px;
-  height: 120px;
+  width: 140px;
+  height: 140px;
   place-items: center;
   border: 1px solid color-mix(in srgb, var(--brand-gold) 65%, transparent);
   border-radius: 50%;
@@ -8275,8 +8293,8 @@ button.customer-stat {
 
 .developer-emblem img {
   display: block;
-  width: 72px;
-  height: 72px;
+  width: 96px;
+  height: 96px;
   object-fit: contain;
 }
 
@@ -8493,8 +8511,8 @@ button.customer-stat {
 }
 
 .subscription-app-mark {
-  width: 74px;
-  height: 74px;
+  width: 96px;
+  height: 96px;
   object-fit: contain;
 }
 
@@ -9310,150 +9328,6 @@ button.customer-stat {
   }
 }
 
-.pricing-section {
-  display: grid;
-  gap: 16px;
-  margin-top: 24px;
-}
-
-.pricing-heading {
-  display: grid;
-  gap: 5px;
-  text-align: center;
-}
-
-.pricing-heading h2 {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  color: var(--text-primary);
-  font-size: 22px;
-  font-weight: 900;
-}
-
-.pricing-heading h2 span {
-  color: var(--brand-primary);
-  font-size: 16px;
-}
-
-.pricing-heading p {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.pricing-grid {
-  display: grid;
-  gap: 12px;
-}
-
-.pricing-card {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-  padding: 18px;
-  border: 1px solid var(--border-color);
-  border-radius: 18px;
-  background: var(--bg-surface);
-  box-shadow: var(--card-shadow);
-}
-
-.pricing-card-popular {
-  border-color: color-mix(in srgb, var(--brand-primary) 55%, var(--border-color));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 10%, transparent), var(--card-shadow);
-}
-
-.pricing-popular-label {
-  justify-self: start;
-  padding: 4px 9px;
-  border-radius: 999px;
-  color: var(--brand-maroon);
-  background: color-mix(in srgb, var(--brand-gold) 28%, var(--bg-surface));
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.pricing-card h3 {
-  display: grid;
-  gap: 1px;
-  margin: 0;
-  color: var(--text-primary);
-  direction: ltr;
-  font-size: 18px;
-  font-weight: 800;
-  text-align: left;
-}
-
-.pricing-card h3 span {
-  color: var(--text-secondary);
-  direction: rtl;
-  font-size: 14px;
-  text-align: right;
-}
-
-.pricing-price {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0;
-  direction: ltr;
-}
-
-.pricing-price > span:first-child {
-  color: var(--brand-primary);
-  font-size: 23px;
-  font-weight: 900;
-  white-space: nowrap;
-}
-
-.pricing-price small {
-  font-size: 13px;
-}
-
-.pricing-price > span:last-child {
-  color: var(--text-secondary);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.pricing-card ul {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  color: var(--text-secondary);
-  list-style: none;
-}
-
-.pricing-card li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-
-.pricing-card li i {
-  color: var(--brand-primary);
-}
-
-.pricing-cta {
-  min-height: 44px;
-  border: 0;
-  border-radius: 12px;
-  color: #fff;
-  background: var(--brand-primary);
-  cursor: pointer;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 800;
-  transition: background 160ms ease, transform 160ms ease;
-}
-
-.pricing-cta:hover {
-  background: var(--xurma-primary-dark);
-}
-
 .business-footer {
   display: grid;
   gap: 13px;
@@ -9619,14 +9493,6 @@ button.customer-stat {
 }
 
 @media (max-width: 380px) {
-  .pricing-card {
-    padding: 15px;
-  }
-
-  .pricing-price > span:first-child {
-    font-size: 21px;
-  }
-
   .business-footer {
     padding-inline: 14px;
   }
@@ -9673,11 +9539,12 @@ button.customer-stat {
 }
 
 .auth-brand .header-logo {
-  width: 104px;
-  height: 58px;
+  width: 180px;
+  height: 96px;
   padding: 0;
   border-radius: 12px;
-  object-fit: cover;
+  object-fit: contain;
+  transform: scale(2.3);
 }
 
 .auth-card {

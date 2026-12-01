@@ -28,27 +28,9 @@
   <body>
     <main class="app-frame" id="app">
       <section class="screen splash-screen is-visible" id="splash-screen" aria-label="پێشوازی">
-        <svg class="kilim-pattern splash-pattern" viewBox="0 0 240 240" aria-hidden="true">
-          <defs>
-            <pattern id="splash-kilim" width="72" height="72" patternUnits="userSpaceOnUse">
-              <path d="M36 4 68 36 36 68 4 36Z M36 18 54 36 36 54 18 36Z" fill="none" stroke="white" stroke-width="1.4"/>
-              <path d="M36 27 45 36 36 45 27 36Z" fill="white"/>
-            </pattern>
-          </defs>
-          <rect width="240" height="240" fill="url(#splash-kilim)"/>
-        </svg>
-        <button class="splash-skip" id="splash-skip" type="button" aria-label="بازدانەوەی پێشوازی">
-          <span class="brand-emblem brand-emblem-large" aria-hidden="true">
-            <svg viewBox="0 0 72 72" role="img">
-              <path d="M36 54V31M36 34C25 29 21 22 22 14c9 2 15 7 17 16M37 33c3-10 10-15 19-16 0 9-5 16-18 20M34 35C25 35 18 31 14 25c7-3 15-2 23 5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.3"/>
-              <path d="M28 52h18l-3 9H31z" fill="currentColor" opacity=".92"/>
-              <path d="M27 48h20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3"/>
-              <path d="m49 48 7 7-7 7m7-7H45" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/>
-            </svg>
-          </span>
-          <span class="splash-welcome">بەخێربێیت بۆ XURMA SALE</span>
-          <span class="splash-tap">بۆ بەردەوامبوون پەنجە لێبدە</span>
-        </button>
+        <div class="splash-content">
+          <img class="splash-logo" src="logo2.png" alt="XURMA SALE">
+        </div>
         <span class="splash-version">XURMA DIGITAL · 01</span>
       </section>
 
@@ -259,8 +241,7 @@
             <button class="pro-crown" type="button" data-open-screen="subscriptions" aria-label="XURMA PRO"><i class="ph-duotone ph-crown" aria-hidden="true"></i></button>
           </div>
           <a class="dashboard-brand" href="#" aria-label="XURMA SALE - سەرەکی">
-            <span class="dashboard-wordmark">XURMA <b>SALE</b><small>بەڕێوەبردنی فرۆشگا</small><small class="cloud-plan-summary" id="cloud-plan-summary" hidden></small><small class="cloud-sync-status" id="cloud-sync-status" role="status" aria-live="polite" hidden></small></span>
-            <span class="brand-emblem dashboard-emblem" aria-hidden="true"><i class="ph-duotone ph-storefront"></i></span>
+            <img src="logo4.png" alt="XURMA SALE" class="dashboard-brand-logo">
           </a>
         </header>
 
@@ -320,50 +301,6 @@
               <button class="pro-cta" type="button" data-open-screen="subscriptions">بینینی زانیاری زیاتر <i class="ph-bold ph-arrow-left" aria-hidden="true"></i></button>
             </section>
 
-            <section class="pricing-section" aria-labelledby="pricing-title">
-              <header class="pricing-heading">
-                <span class="eyebrow">XURMA SALE · SUBSCRIPTIONS</span>
-                <h2 id="pricing-title">Subscription Pricing <span>پلانی بەشداریکردن</span></h2>
-                <p>Choose the plan that fits your business. All prices are in Iraqi dinars.</p>
-              </header>
-              <div class="pricing-grid">
-                <article class="pricing-card">
-                  <h3>Monthly Plan <span>پلانی مانگانە</span></h3>
-                  <p class="pricing-price"><span dir="ltr">10,000 <small>IQD</small></span><span>/ month</span></p>
-                  <ul>
-                    <li><i class="ph-bold ph-check" aria-hidden="true"></i> Point of sale (POS)</li>
-                    <li><i class="ph-bold ph-check" aria-hidden="true"></i> Inventory management</li>
-                    <li><i class="ph-bold ph-check" aria-hidden="true"></i> Installment tracking</li>
-                    <li><i class="ph-bold ph-check" aria-hidden="true"></i> Debt tracking</li>
-                  </ul>
-                  <button class="pricing-cta" type="button" data-subscribe-plan="monthly">Subscribe Now</button>
-                </article>
-                <article class="pricing-card pricing-card-popular">
-                  <span class="pricing-popular-label">Most Popular · زۆرترین هەڵبژێردراو</span>
-                  <h3>6-Month Plan <span>پلانی ٦ مانگی</span></h3>
-                  <p class="pricing-price"><span dir="ltr">39,000 <small>IQD</small></span><span>/ 6 months</span></p>
-                  <ul>
-                    <li><i class="ph-bold ph-check" aria-hidden="true"></i> Point of sale (POS)</li>
-                    <li><i class="ph-bold ph-check" aria-hidden="true"></i> Inventory management</li>
-                    <li><i class="ph-bold ph-check" aria-hidden="true"></i> Installment tracking</li>
-                    <li><i class="ph-bold ph-check" aria-hidden="true"></i> Debt tracking</li>
-                  </ul>
-                  <button class="pricing-cta" type="button" data-subscribe-plan="semiannual">Subscribe Now</button>
-                </article>
-                <article class="pricing-card">
-                  <h3>Annual Plan <span>پلانی ساڵانە</span></h3>
-                  <p class="pricing-price"><span dir="ltr">79,000 <small>IQD</small></span><span>/ year</span></p>
-                  <ul>
-                    <li><i class="ph-bold ph-check" aria-hidden="true"></i> Point of sale (POS)</li>
-                    <li><i class="ph-bold ph-check" aria-hidden="true"></i> Inventory management</li>
-                    <li><i class="ph-bold ph-check" aria-hidden="true"></i> Installment tracking</li>
-                    <li><i class="ph-bold ph-check" aria-hidden="true"></i> Debt tracking</li>
-                  </ul>
-                  <button class="pricing-cta" type="button" data-subscribe-plan="annual">Subscribe Now</button>
-                </article>
-              </div>
-            </section>
-
             <section class="action-section settings-section" aria-labelledby="more-actions-title">
               <div class="section-title-row"><div><span class="eyebrow">زیاتر لە XURMA</span><h2 id="more-actions-title">ئامراز و ڕێکخستنەکان</h2></div><span class="section-count">٠٣</span></div>
               <div class="action-container action-grid-3">
@@ -409,6 +346,10 @@
             </div>
             <button class="drawer-theme-toggle" type="button" data-theme-toggle aria-label="چالاککردنی دۆخی تاریک"><i class="ph-duotone ph-moon-stars" data-theme-icon aria-hidden="true"></i></button>
             <button class="drawer-settings" type="button" data-drawer-store-settings aria-label="ڕێکخستنی فرۆشگا"><i class="ph-duotone ph-gear" aria-hidden="true"></i></button>
+          </div>
+          <div class="drawer-cloud-status" id="drawer-cloud-status" hidden>
+            <small class="cloud-plan-summary" id="cloud-plan-summary" hidden></small>
+            <small class="cloud-sync-status" id="cloud-sync-status" role="status" aria-live="polite" hidden></small>
           </div>
 
           <div class="drawer-scroll">
