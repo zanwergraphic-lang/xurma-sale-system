@@ -1063,6 +1063,7 @@
   });
 
   function initModules() {
+    let modalStackZIndex = 35;
     const categoryDefaults = [
       { id: "category-test", name: "Test Category", subcategories: [] },
       { id: "category-food", name: "خۆراک", subcategories: [] },
@@ -5898,6 +5899,8 @@
         return;
       }
       moduleState.modalReturnFocus = document.activeElement;
+      modalStackZIndex += 1;
+      modal.style.zIndex = String(modalStackZIndex);
       modal.hidden = false;
       const firstFocusable = modal.querySelector("input:not([type='file']), select, textarea, button:not([data-close-modal]), label.file-picker-button");
       if (firstFocusable) {
@@ -5916,6 +5919,7 @@
         markDailyEodSummaryDismissed();
       }
       modal.hidden = true;
+      modal.style.zIndex = "";
       if (moduleState.modalReturnFocus instanceof HTMLElement && moduleState.modalReturnFocus.isConnected) {
         moduleState.modalReturnFocus.focus();
       }

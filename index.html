@@ -1477,23 +1477,6 @@
         </section>
       </div>
 
-      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-collect-installment" hidden>
-        <form class="filter-bottom-sheet module-bottom-sheet module-modal-form installment-collect-sheet" id="collect-installment-form" role="dialog" aria-modal="true" aria-labelledby="collect-installment-title">
-          <span class="sheet-handle" aria-hidden="true"></span>
-          <h2 id="collect-installment-title">وەرگرتنی قیست</h2>
-          <p class="installment-collect-customer" id="collect-installment-customer"></p>
-          <p class="installment-collect-item" id="collect-installment-item"></p>
-          <div class="installment-remaining-highlight"><span>بڕی قیستی ماوە</span><strong id="collect-installment-remaining"></strong></div>
-          <div class="module-sheet-fields">
-            <div class="form-field"><label for="collect-installment-amount">بڕی پارەی وەرگیراو (IQD) *</label><input id="collect-installment-amount" type="number" min="1" step="any" required></div>
-            <div class="form-field"><label for="collect-installment-date">بەرواری وەرگرتن</label><input id="collect-installment-date" type="date" required></div>
-            <div class="form-field"><label for="collect-installment-note">تێبینی</label><input id="collect-installment-note" type="text" maxlength="160" placeholder="تێبینییەکی ئارەزوومەندانە"></div>
-          </div>
-          <p class="installment-collect-preview" id="collect-installment-preview" aria-live="polite"></p>
-          <div class="modal-actions"><button class="module-secondary-button" type="button" data-close-modal>داخستن</button><button class="module-primary-button" id="collect-installment-submit" type="submit">پاشەکەوتکردن و وەرگرتنی پارە</button></div>
-        </form>
-      </div>
-
       <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-installment-details" hidden>
         <section class="filter-bottom-sheet module-bottom-sheet installment-details-sheet" role="dialog" aria-modal="true" aria-labelledby="installment-details-title">
           <span class="sheet-handle" aria-hidden="true"></span>
@@ -1517,6 +1500,23 @@
             <button class="module-secondary-button" type="button" data-close-modal>داخستن</button>
           </div>
         </section>
+      </div>
+
+      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-collect-installment" hidden>
+        <form class="filter-bottom-sheet module-bottom-sheet module-modal-form installment-collect-sheet" id="collect-installment-form" role="dialog" aria-modal="true" aria-labelledby="collect-installment-title">
+          <span class="sheet-handle" aria-hidden="true"></span>
+          <h2 id="collect-installment-title">وەرگرتنی قیست</h2>
+          <p class="installment-collect-customer" id="collect-installment-customer"></p>
+          <p class="installment-collect-item" id="collect-installment-item"></p>
+          <div class="installment-remaining-highlight"><span>بڕی قیستی ماوە</span><strong id="collect-installment-remaining"></strong></div>
+          <div class="module-sheet-fields">
+            <div class="form-field"><label for="collect-installment-amount">بڕی پارەی وەرگیراو (IQD) *</label><input id="collect-installment-amount" type="number" min="1" step="any" required></div>
+            <div class="form-field"><label for="collect-installment-date">بەرواری وەرگرتن</label><input id="collect-installment-date" type="date" required></div>
+            <div class="form-field"><label for="collect-installment-note">تێبینی</label><input id="collect-installment-note" type="text" maxlength="160" placeholder="تێبینییەکی ئارەزوومەندانە"></div>
+          </div>
+          <p class="installment-collect-preview" id="collect-installment-preview" aria-live="polite"></p>
+          <div class="modal-actions"><button class="module-secondary-button" type="button" data-close-modal>داخستن</button><button class="module-primary-button" id="collect-installment-submit" type="submit">پاشەکەوتکردن و وەرگرتنی پارە</button></div>
+        </form>
       </div>
 
       <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-installment-receipt" hidden>
