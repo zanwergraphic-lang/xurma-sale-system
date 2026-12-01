@@ -38,7 +38,7 @@
         <div class="setup-content">
           <header class="setup-header">
             <a class="small-brand" href="#" aria-label="XURMA SALE">
-              <img src="logo4.png" alt="XURMA SALE" class="header-logo">
+              <img src="logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
             </a>
             <span class="step-kicker">بەخێربێیت <span>01 / 03</span></span>
           </header>
@@ -105,7 +105,7 @@
       <section class="screen onboarding-screen" id="onboarding-screen" aria-label="پێشەکی ئەپ" hidden>
         <header class="flow-header">
           <a class="small-brand" href="#" aria-label="XURMA SALE">
-            <img src="logo4.png" alt="XURMA SALE" class="header-logo">
+            <img src="logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
           </a>
           <button class="text-button" id="skip-onboarding" type="button">بازدانەوە <i data-lucide="arrow-left"></i></button>
         </header>
@@ -128,7 +128,7 @@
         <header class="flow-header">
           <button class="back-button" id="survey-back" type="button" aria-label="گەڕانەوە"><i data-lucide="arrow-right"></i></button>
           <a class="small-brand" href="#" aria-label="XURMA SALE">
-            <img src="logo4.png" alt="XURMA SALE" class="header-logo">
+            <img src="logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
           </a>
           <span class="step-kicker">ڕێکخستنی سەرەتایی</span>
         </header>
@@ -151,7 +151,7 @@
       <section class="screen auth-screen" id="login-screen" aria-labelledby="login-title" hidden>
         <div class="auth-shell">
           <a class="auth-brand" href="#" aria-label="XURMA SALE">
-            <img src="logo4.png" alt="XURMA SALE" class="header-logo">
+            <img src="logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
           </a>
           <div class="auth-card">
             <span class="auth-kicker">بەخێربێیتەوە</span>
@@ -179,7 +179,7 @@
       <section class="screen auth-screen" id="signup-screen" aria-labelledby="signup-title" hidden>
         <div class="auth-shell">
           <a class="auth-brand" href="#" aria-label="XURMA SALE">
-            <img src="logo4.png" alt="XURMA SALE" class="header-logo">
+            <img src="logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
           </a>
           <div class="auth-card">
             <span class="auth-kicker">هەژماری فرۆشگاکەت</span>
@@ -214,7 +214,7 @@
       <section class="screen auth-screen auth-reset-password-screen" id="reset-password-screen" aria-labelledby="reset-password-title" hidden>
         <div class="auth-shell">
           <a class="auth-brand" href="#" aria-label="XURMA SALE">
-            <img src="logo4.png" alt="XURMA SALE" class="header-logo">
+            <img src="logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
           </a>
           <div class="auth-card">
             <span class="auth-kicker">پاراستنی هەژمار</span>
@@ -241,7 +241,7 @@
             <button class="pro-crown" type="button" data-open-screen="subscriptions" aria-label="XURMA PRO"><i class="ph-duotone ph-crown" aria-hidden="true"></i></button>
           </div>
           <a class="dashboard-brand" href="#" aria-label="XURMA SALE - سەرەکی">
-            <img src="logo4.png" alt="XURMA SALE" class="dashboard-brand-logo">
+            <img src="logo4.png" alt="XURMA SALE" class="dashboard-brand-logo" data-theme-logo>
           </a>
         </header>
 
@@ -358,7 +358,7 @@
                 <span class="pro-badge" aria-hidden="true"><i class="ph-duotone ph-crown"></i></span>
                 <span class="drawer-pro-copy"><strong data-i18n="plan">بەشداری پلانێک بکە</strong><small data-i18n="planCopy">تایبەتمەندی زیاتر بە دەست بهێنە</small></span>
               </button>
-              <button class="drawer-pro-toggle" id="drawer-pro-toggle" type="button" aria-pressed="true" aria-label="گۆڕینی دۆخی XURMA PRO"><i class="ph-bold ph-check" aria-hidden="true"></i><span>PRO</span></button>
+              <button class="drawer-pro-toggle" id="drawer-pro-toggle" type="button" aria-pressed="true" aria-label="گۆڕینی دۆخی XURMA PRO" hidden><i class="ph-bold ph-check" aria-hidden="true"></i><span>PRO</span></button>
             </div>
 
             <nav class="drawer-links" aria-label="بەشەکانی ئەپ">
@@ -527,7 +527,19 @@
             <img src="logo2.png" alt="XURMA SALE" class="subscription-app-mark">
             <h1 id="subscriptions-title">زیاتر لە هەژمار و دراوێک بەکاربهێنە و فرۆشگای ئۆنلاینت دروست بکە</h1>
             <p>بەشداری لە پلانەکان بکە و سوودمەند بە لە سەرجەم تایبەتمەندییەکان</p>
-            <span class="subscription-current-plan" id="subscription-current-plan"></span>
+            <section class="subscription-progress-card" id="subscription-progress-card" data-health="high" aria-label="دۆخی بەشداری">
+              <div class="subscription-progress-heading">
+                <strong id="subscription-plan-label">—</strong>
+                <span class="subscription-days-badge" id="subscription-days-badge">—</span>
+              </div>
+              <div class="subscription-health-track" id="subscription-health-track" role="progressbar" aria-label="ماوەی بەشداری" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                <span class="subscription-health-fill" id="subscription-health-fill"></span>
+              </div>
+              <div class="subscription-progress-dates">
+                <span id="subscription-start-date">دەستپێک: —</span>
+                <span id="subscription-end-date">کۆتایی: —</span>
+              </div>
+            </section>
             <aside class="subscription-account-notice" id="subscription-account-notice" aria-live="polite" hidden>
               <strong id="subscription-account-message"></strong>
               <p>بۆ نوێکردنەوەی بەشداری یان یارمەتی، پەیوەندیمان پێوە بکە.</p>
@@ -540,23 +552,22 @@
           </section>
           <div class="subscription-content">
             <section class="subscription-plan-list" aria-label="پلانەکانی بەشداریکردن">
-              <button class="subscription-plan-card" type="button" data-plan-card="monthly">
+              <article class="subscription-plan-card">
                 <span class="subscription-plan-heading"><strong>پلانی مانگانە</strong><span>١ مانگ</span></span>
                 <strong class="subscription-price">10,000 IQD</strong>
                 <span class="subscription-plan-description">POS، بەڕێوەبردنی کۆگا، قیست و بەدواداچوونی قەرز</span>
-              </button>
-              <button class="subscription-plan-card is-featured" type="button" data-plan-card="semiannual">
+              </article>
+              <article class="subscription-plan-card is-featured">
                 <span class="subscription-discount">Most Popular · زۆرترین هەڵبژێردراو</span>
                 <span class="subscription-plan-heading"><strong>پلانی شەش مانگی</strong><span>٦ مانگ</span></span>
                 <strong class="subscription-price">39,000 IQD</strong>
                 <span class="subscription-plan-description">POS، بەڕێوەبردنی کۆگا، قیست و بەدواداچوونی قەرز</span>
-              </button>
-              <button class="subscription-plan-card" type="button" data-plan-card="annual">
-                <span class="subscription-selected-mark"><i class="ph-bold ph-check" aria-hidden="true"></i></span>
+              </article>
+              <article class="subscription-plan-card">
                 <span class="subscription-plan-heading"><strong>پلانی ساڵانە</strong><span>١٢ مانگ</span></span>
                 <strong class="subscription-price">79,000 IQD</strong>
                 <span class="subscription-plan-description">POS، بەڕێوەبردنی کۆگا، قیست و بەدواداچوونی قەرز</span>
-              </button>
+              </article>
             </section>
             <section class="subscription-comparison">
               <h2>بەراوردی تایبەتمەندییەکان</h2>
@@ -586,8 +597,7 @@
           </div>
         </div>
         <footer class="subscription-sticky-bar">
-          <button class="module-primary-button" id="subscription-activate" type="button">بەشداریکردن</button>
-          <button class="subscription-restore" id="subscription-restore" type="button">گەڕاندنەوەی کڕین</button>
+          <button class="module-primary-button subscription-contact-button" id="subscription-contact-btn" type="button">بۆ بەشداریکردن لە پلانەکان پەیوەندیمان پێوە بکە</button>
         </footer>
       </section>
 
@@ -704,7 +714,7 @@
             <button class="icon-button drawer-trigger" type="button" aria-label="کردنەوەی لیستی لاوەکی"><i class="ph-bold ph-list" aria-hidden="true"></i></button>
             <button class="pro-crown" type="button" data-open-screen="subscriptions" aria-label="XURMA PRO"><i class="ph-duotone ph-crown" aria-hidden="true"></i></button>
           </div>
-          <button class="brand-home-button" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><img src="logo4.png" alt="XURMA SALE" class="header-logo"></button>
+          <button class="brand-home-button" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><img src="logo4.png" alt="XURMA SALE" class="dashboard-brand-logo" data-theme-logo></button>
         </header>
         <div class="module-scroll inventory-screen-scroll">
           <div class="inventory-screen-content">
@@ -769,7 +779,7 @@
             <button class="icon-button drawer-trigger" type="button" aria-label="کردنەوەی لیستی لاوەکی"><i class="ph-bold ph-list" aria-hidden="true"></i></button>
             <button class="pro-crown" type="button" data-open-screen="subscriptions" aria-label="XURMA PRO"><i class="ph-duotone ph-crown" aria-hidden="true"></i></button>
           </div>
-          <button class="brand-home-button" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><img src="logo4.png" alt="XURMA SALE" class="header-logo"></button>
+          <button class="brand-home-button" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><img src="logo4.png" alt="XURMA SALE" class="dashboard-brand-logo" data-theme-logo></button>
         </header>
         <div class="module-scroll sales-scroll">
           <div class="sales-content">
@@ -791,7 +801,7 @@
             <button class="icon-button drawer-trigger" type="button" aria-label="کردنەوەی لیستی لاوەکی"><i class="ph-bold ph-list" aria-hidden="true"></i></button>
             <button class="pro-crown" type="button" data-open-screen="subscriptions" aria-label="XURMA PRO"><i class="ph-duotone ph-crown" aria-hidden="true"></i></button>
           </div>
-          <button class="brand-home-button" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><img src="logo4.png" alt="XURMA SALE" class="header-logo"></button>
+          <button class="brand-home-button" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><img src="logo4.png" alt="XURMA SALE" class="dashboard-brand-logo" data-theme-logo></button>
         </header>
         <div class="module-scroll reports-scroll">
           <div class="reports-content">
@@ -1593,7 +1603,7 @@
       <section class="screen auth-screen auth-verify-otp-screen" id="verify-otp-screen" aria-labelledby="verify-otp-title" hidden>
         <div class="auth-shell">
           <a class="auth-brand" href="#" aria-label="XURMA SALE">
-            <img src="logo4.png" alt="XURMA SALE" class="header-logo">
+            <img src="logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
           </a>
           <div class="auth-card">
             <span class="auth-kicker">پاراستنی هەژمار</span>

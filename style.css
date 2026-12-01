@@ -283,17 +283,17 @@ button:active {
   height: 56px;
   padding: 3px;
   border-radius: 11px;
-  background: #b2521d;
+  background: transparent;
   object-fit: contain;
 }
 
 .small-brand .header-logo {
-  width: 150px;
-  height: 72px;
+  width: auto;
+  height: 48px;
+  max-width: 150px;
   padding: 0;
-  border-radius: 10px;
+  border-radius: 0;
   object-fit: contain;
-  transform: scale(2.3);
 }
 
 .brand-emblem-small {
@@ -906,21 +906,17 @@ button:active {
 }
 
 .brand-home-button {
-  display: grid;
-  width: 64px;
-  height: 64px;
-  place-items: center;
-  padding: 2px;
-  border: 1px solid var(--border-color);
-  border-radius: 14px;
-  background: var(--bg-surface);
+  display: inline-flex;
+  width: auto;
+  height: 54px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
   cursor: pointer;
-}
-
-.brand-home-button .header-logo {
-  width: 56px;
-  height: 56px;
-  transform: scale(2.3);
 }
 
 .dashboard-emblem {
@@ -2559,10 +2555,25 @@ i.ph-bold::before {
   background: var(--bg-app);
 }
 
-.kilim-pattern,
+.kilim-pattern {
+  display: none;
+}
+
 .setup-content {
   width: min(100%, 620px);
   padding-inline: 22px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .eyebrow {
@@ -3528,18 +3539,18 @@ i.ph-bold::before {
     padding-inline: 16px;
   }
 
-  #dashboard-screen .dashboard-header .dashboard-brand-logo {
+  .dashboard-header .dashboard-brand-logo {
     transform: scale(2.7);
   }
 
   .small-brand .header-logo {
-    width: 132px;
-    height: 68px;
+    height: 44px;
+    max-width: 128px;
   }
 
   .auth-brand .header-logo {
-    width: 160px;
-    height: 86px;
+    height: 72px;
+    max-width: min(100%, 220px);
   }
 
   .dashboard-content {
@@ -3646,6 +3657,10 @@ i.ph-bold::before {
   cursor: pointer;
   font-size: 10px;
   font-weight: 800;
+}
+
+.drawer-pro-toggle[hidden] {
+  display: none;
 }
 
 .drawer-pro-toggle .ph-bold {
@@ -7498,6 +7513,59 @@ button.customer-stat {
   background: var(--brand-primary);
 }
 
+.purchase-payment-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  padding: 4px;
+  border-radius: 13px;
+  background: var(--bg-subtle);
+}
+
+.purchase-payment-switch button {
+  min-height: 43px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+}
+
+.purchase-payment-switch button.is-active {
+  color: #fff;
+  background: var(--brand-primary);
+}
+
+.restock-cash-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 4px;
+  padding: 11px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+}
+
+.restock-cash-option input {
+  flex: 0 0 auto;
+}
+
+.supplier-payment-balance,
+.debt-direct-balance {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .pos-credit-hint {
   margin: -5px 0 0;
   color: #DC2626;
@@ -8460,7 +8528,7 @@ button.customer-stat {
   display: grid;
   justify-items: center;
   gap: 13px;
-  padding: 16px max(18px, calc((100% - 760px) / 2)) 27px;
+  padding: max(20px, env(safe-area-inset-top)) max(18px, calc((100% - 760px) / 2)) 27px;
   color: #fff;
   background:
     radial-gradient(circle at 15% 20%, rgb(217 155 38 / 25%), transparent 31%),
@@ -8531,14 +8599,77 @@ button.customer-stat {
   font-size: 15px;
 }
 
-.subscription-current-plan {
-  padding: 6px 12px;
-  border: 1px solid rgb(255 255 255 / 28%);
+.subscription-progress-card {
+  display: grid;
+  width: min(100%, 760px);
+  gap: 13px;
+  padding: 16px 18px;
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-radius: 18px;
+  background: rgb(255 255 255 / 10%);
+  box-shadow: 0 12px 30px rgb(26 10 5 / 16%);
+  text-align: start;
+  backdrop-filter: blur(12px);
+}
+
+.subscription-progress-heading,
+.subscription-progress-dates {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.subscription-progress-heading strong {
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.subscription-days-badge {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border: 1px solid rgb(255 255 255 / 24%);
   border-radius: 999px;
   color: #fff;
-  background: rgb(255 255 255 / 10%);
-  font-size: 13px;
-  font-weight: 700;
+  background: rgb(255 255 255 / 12%);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.subscription-health-track {
+  height: 13px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 999px;
+  background: rgb(18 13 12 / 28%);
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 18%);
+}
+
+.subscription-health-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #34d399, #10b981);
+  box-shadow: 0 0 14px rgb(52 211 153 / 55%);
+  transition: width 420ms ease, background 220ms ease, box-shadow 220ms ease;
+}
+
+.subscription-progress-card[data-health="medium"] .subscription-health-fill {
+  background: linear-gradient(90deg, #fbbf24, #f59e0b);
+  box-shadow: 0 0 14px rgb(251 191 36 / 55%);
+}
+
+.subscription-progress-card[data-health="low"] .subscription-health-fill {
+  background: linear-gradient(90deg, #fb7185, #e11d48);
+  box-shadow: 0 0 14px rgb(251 113 133 / 60%);
+}
+
+.subscription-progress-dates {
+  color: rgb(255 255 255 / 78%);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .subscription-content {
@@ -8565,30 +8696,14 @@ button.customer-stat {
   color: var(--text-primary);
   background: var(--bg-surface);
   box-shadow: var(--card-shadow);
-  cursor: pointer;
   font: inherit;
   text-align: right;
-  transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
-}
-
-.subscription-plan-card:hover {
-  transform: translateY(-2px);
-}
-
-.subscription-plan-card.is-selected {
-  border: 2px solid var(--brand-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 12%, transparent), var(--card-shadow);
-}
-
-.subscription-plan-card.is-current:not(.is-selected) {
-  border-color: color-mix(in srgb, var(--brand-gold) 75%, var(--border-color));
 }
 
 .subscription-plan-heading {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding-inline-end: 78px;
 }
 
 .subscription-plan-heading strong {
@@ -8628,21 +8743,9 @@ button.customer-stat {
   font-weight: 800;
 }
 
-.subscription-selected-mark {
-  position: absolute;
-  top: 14px;
-  left: 14px;
-  display: grid;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border-radius: 50%;
-  color: #fff;
-  background: var(--brand-primary);
-}
-
-.subscription-plan-card[data-plan-card="annual"] .subscription-discount {
-  left: 50px;
+[data-theme="dark"] .subscription-discount {
+  color: #fff4cc;
+  background: color-mix(in srgb, var(--brand-gold) 35%, #302825);
 }
 
 .subscription-comparison,
@@ -8708,10 +8811,6 @@ button.customer-stat {
   color: #DC2626;
 }
 
-.subscription-selected-mark[hidden] {
-  display: none;
-}
-
 .subscription-faq details {
   padding: 14px 16px;
   border: 1px solid var(--border-color);
@@ -8738,7 +8837,7 @@ button.customer-stat {
   z-index: 4;
   bottom: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: 1fr;
   align-items: center;
   gap: 12px;
   padding: 12px max(16px, calc((100% - 880px) / 2));
@@ -8748,19 +8847,13 @@ button.customer-stat {
 }
 
 .subscription-sticky-bar .module-primary-button {
-  min-height: 48px;
+  min-height: 54px;
+  width: 100%;
 }
 
-.subscription-restore {
-  min-height: 44px;
-  padding: 8px 10px;
-  border: 0;
-  color: var(--brand-primary);
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 700;
+.subscription-contact-button {
+  padding: 12px 18px;
+  line-height: 1.6;
 }
 
 .online-store-content {
@@ -8947,11 +9040,6 @@ button.customer-stat {
 
   .subscription-plan-heading {
     display: grid;
-    padding-inline-end: 0;
-  }
-
-  .subscription-plan-card[data-plan-card="annual"] .subscription-discount {
-    left: 14px;
   }
 }
 
@@ -8973,13 +9061,9 @@ button.customer-stat {
     font-size: 13px;
   }
 
-  .subscription-sticky-bar {
-    gap: 4px;
-    padding-inline: 10px;
-  }
-
-  .subscription-restore {
-    font-size: 12px;
+  .subscription-contact-button {
+    font-size: 13px;
+    padding-inline: 12px;
   }
 }
 
@@ -9539,12 +9623,12 @@ button.customer-stat {
 }
 
 .auth-brand .header-logo {
-  width: 180px;
-  height: 96px;
+  width: auto;
+  height: 82px;
+  max-width: min(100%, 240px);
   padding: 0;
-  border-radius: 12px;
+  border-radius: 0;
   object-fit: contain;
-  transform: scale(2.3);
 }
 
 .auth-card {

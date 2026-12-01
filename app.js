@@ -305,6 +305,7 @@
   const bottomNav = document.querySelector(".bottom-nav");
   const visibilityToggle = document.querySelector("#visibility-toggle");
   let currentTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  syncThemeLogos(currentTheme);
   appRoot.append(bottomNav, drawerBackdrop, drawer, drawerModalBackdrop);
   const drawerModalContent = {
     pro: {
@@ -566,10 +567,17 @@
     toastTimer = window.setTimeout(() => toast.remove(), 3000);
   }
 
+  function syncThemeLogos(theme) {
+    document.querySelectorAll("img[data-theme-logo]").forEach((img) => {
+      img.src = theme === "dark" ? "logo4.png" : "logo5.png";
+    });
+  }
+
   function applyTheme(theme, persist = true) {
     currentTheme = theme === "dark" ? "dark" : "light";
     const isDark = currentTheme === "dark";
     document.documentElement.dataset.theme = currentTheme;
+    syncThemeLogos(currentTheme);
     document.querySelector('meta[name="theme-color"]').content = isDark ? "#0E0C0B" : "#F7F5F2";
     themeToggleButtons.forEach((button) => {
       button.setAttribute("aria-label", isDark ? "چالاککردنی دۆخی ڕووناکی" : "چالاککردنی دۆخی تاریک");
@@ -826,7 +834,8 @@
     closeDrawer(false);
     slideIndex = 0;
     selectedAnswers = Array(surveySteps.length).fill(null);
-    startSplash();
+    renderSlide();
+    showScreen("onboarding");
   });
 
   document.addEventListener("keydown", (event) => {
@@ -939,7 +948,6 @@
       safeTransactions: [],
       isPro: true,
       plan: "annual",
-      selectedPlan: "annual",
       selectedCustomerId: null,
       customerTab: "info",
       reportPeriod: "all",
@@ -1274,7 +1282,6 @@
       const validPlans = new Set(["free", "monthly", "semiannual", "annual"]);
       const storedPlan = localStorage.getItem("xurma_plan");
       moduleState.plan = validPlans.has(storedPlan) ? storedPlan : "annual";
-      moduleState.selectedPlan = moduleState.plan;
       moduleState.isPro = moduleState.plan !== "free";
       if (storedPlan === null || !validPlans.has(storedPlan)) {
         localStorage.setItem("xurma_plan", moduleState.plan);
@@ -1353,6 +1360,7 @@
         : legacyTheme === "dark" ? "dark" : "light";
       appPreferences.darkMode = currentTheme === "dark";
       document.documentElement.dataset.theme = currentTheme;
+      syncThemeLogos(currentTheme);
       if (rawPreferences === null) {
         localStorage.setItem("xurma_app_prefs", JSON.stringify(appPreferences));
       }
@@ -2224,7 +2232,6 @@
           : "ماوەی بەشدارییەکەت بەسەرچووە.";
       }
       moduleState.plan = isAdmin || planKey === "trial" ? "annual" : (planKey in planRank ? planKey : "free");
-      moduleState.selectedPlan = moduleState.plan;
       moduleState.isPro = moduleState.plan !== "free";
       renderSubscriptionPlans();
     }
@@ -2488,6 +2495,7 @@
       if (dailyEodModal && !dailyEodModal.hidden) closeModal(dailyEodModal);
       currentAuthUser = null;
       currentAuthProfile = null;
+      byId("drawer-pro-toggle").hidden = true;
       cloudAccountReady = false;
       activeSupabaseSession = false;
       clearLocalStoreData();
@@ -3090,8 +3098,8 @@
         amount: invoice.total, note: `پسووڵە ${invoice.invoiceNumber}`, invoiceId: invoice.id, date: invoice.timestamp
       }));
       const activities = [
-        { id: makeId("activity"), type: "sale", title: "فرۆشتنی نموونە تۆمار کرا", description: `٣ پسووڵەی نموونە · ${today}`, date: new Date().toISOString() },
-        { id: makeId("activity"), type: "product", title: "کاڵاکانی نموونە زیاد کران", description: "١٠ کاڵا لە ٦ هاوپۆل", date: new Date().toISOString() }
+        { id: makeId("activity"), category: "sale", title: "فرۆشتنی نموونە تۆمار کرا", detail: `٣ پسووڵەی نموونە · ${today}`, timestamp: new Date().toISOString() },
+        { id: makeId("activity"), category: "product", title: "کاڵاکانی نموونە زیاد کران", detail: "١٠ کاڵا لە ٦ هاوپۆل", timestamp: new Date().toISOString() }
       ];
       const cities = [
         ["سلێمانی", 3000], ["هەولێر", 5000], ["دهۆک", 6000], ["کەرکوک", 4000], ["هەڵەبجە", 4000]
@@ -3389,29 +3397,46 @@
     runDailyAutoBackup();
 
     function renderSubscriptionPlans() {
-      document.querySelectorAll("[data-plan-card]").forEach((card) => {
-        const selected = card.dataset.planCard === moduleState.selectedPlan;
-        const active = card.dataset.planCard === moduleState.plan;
-        card.classList.toggle("is-selected", selected);
-        card.classList.toggle("is-current", active);
-        card.setAttribute("aria-pressed", String(selected));
-        const selectedMark = card.querySelector(".subscription-selected-mark");
-        if (selectedMark) selectedMark.hidden = !selected;
-      });
       const currentPlanLabel = currentAuthProfile
         ? (currentAuthProfile.is_admin === true
           ? "بەڕێوەبەری سیستەم"
           : subscriptionPlanNames[getSubscriptionPlanKey(currentAuthProfile)] || planLabels[moduleState.plan])
         : planLabels[moduleState.plan];
-      const currentExpiry = currentAuthProfile && currentAuthProfile.expires_at
+      const currentExpiry = currentAuthProfile?.expires_at
         ? Date.parse(currentAuthProfile.expires_at)
         : NaN;
-      const currentDays = Number.isFinite(currentExpiry)
-        ? Math.max(0, Math.ceil((currentExpiry - Date.now()) / 86400000))
-        : null;
-      byId("subscription-current-plan").textContent = `پلانێکی چالاک: ${currentPlanLabel}${currentDays === null ? "" : ` · ${currentDays} ڕۆژ ماوە`}`;
+      const planKey = currentAuthProfile ? getSubscriptionPlanKey(currentAuthProfile) : moduleState.plan;
+      const planDurationDays = { trial: 7, monthly: 30, semiannual: 180, annual: 365 }[planKey];
+      const dayInMilliseconds = 86400000;
+      let startDateLabel = "دەستپێک: —";
+      let endDateLabel = "کۆتایی: —";
+      let daysLabel = "—";
+      let remainingPercentage = 100;
+      let health = "high";
+      if (Number.isFinite(currentExpiry)) {
+        const remainingMilliseconds = currentExpiry - Date.now();
+        const remainingDays = Math.max(0, Math.ceil(remainingMilliseconds / dayInMilliseconds));
+        const formatDate = (date) => `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")}`;
+        endDateLabel = `کۆتایی: ${formatDate(new Date(currentExpiry))}`;
+        daysLabel = `${remainingDays} ڕۆژ ماوە`;
+        if (Number.isFinite(planDurationDays) && planDurationDays > 0) {
+          const durationMilliseconds = planDurationDays * dayInMilliseconds;
+          startDateLabel = `دەستپێک: ${formatDate(new Date(currentExpiry - durationMilliseconds))}`;
+          remainingPercentage = Math.min(100, Math.max(0, remainingMilliseconds / durationMilliseconds * 100));
+        }
+        health = remainingDays <= 5 ? "low" : remainingPercentage >= 50 ? "high" : "medium";
+      }
+      byId("subscription-plan-label").textContent = currentPlanLabel;
+      byId("subscription-days-badge").textContent = daysLabel;
+      byId("subscription-start-date").textContent = startDateLabel;
+      byId("subscription-end-date").textContent = endDateLabel;
+      byId("subscription-progress-card").dataset.health = health;
+      byId("subscription-health-fill").style.width = `${remainingPercentage}%`;
+      byId("subscription-health-track").setAttribute("aria-valuenow", String(Math.round(remainingPercentage)));
+      byId("subscription-health-track").setAttribute("aria-valuetext", daysLabel);
       const toggle = byId("drawer-pro-toggle");
       if (toggle) {
+        toggle.hidden = currentAuthProfile?.is_admin !== true;
         const shortLabels = { free: "FREE", monthly: "1M", semiannual: "6M", annual: "12M" };
         toggle.setAttribute("aria-pressed", String(moduleState.plan !== "free"));
         toggle.setAttribute("aria-label", `گۆڕینی پلان، پلانی ئێستا ${planLabels[moduleState.plan]}`);
@@ -3490,7 +3515,7 @@
       });
     }
 
-    function openModuleScreen(name, requestedPlan) {
+    function openModuleScreen(name) {
       if (typeof window.xurmaIsModuleAllowed === "function" && !window.xurmaIsModuleAllowed(name)) {
         showToast("ئەم بەشە بۆ هەژمارەکەت چالاک نەکراوە.");
         return;
@@ -3560,7 +3585,6 @@
         renderReports();
         showScreen("reports");
       } else if (name === "subscriptions") {
-        moduleState.selectedPlan = Object.prototype.hasOwnProperty.call(planRank, requestedPlan) ? requestedPlan : moduleState.plan;
         renderSubscriptionPlans();
         showScreen("subscriptions");
       } else if (name === "online-store") {
@@ -3603,7 +3627,6 @@
       }
       moduleState.plan = plan;
       moduleState.isPro = plan !== "free";
-      moduleState.selectedPlan = plan;
       renderSubscriptionPlans();
       renderDashboardReport();
       if (notify) {
@@ -3612,21 +3635,9 @@
       return true;
     }
 
-    document.querySelectorAll("[data-plan-card]").forEach((card) => {
-      card.addEventListener("click", () => {
-        moduleState.selectedPlan = card.dataset.planCard;
-        renderSubscriptionPlans();
-      });
-    });
-    byId("subscription-activate").addEventListener("click", () => {
-      if (currentAuthUser && currentAuthProfile && currentAuthProfile.is_admin !== true) {
-        showToast("بۆ گۆڕینی پلان یان نوێکردنەوە، تکایە لە ڕێگەی پەیوەندییەکانی سەرەوە داواکاری بنێرە.");
-        return;
-      }
-      setActivePlan(moduleState.selectedPlan);
-    });
-    byId("subscription-restore").addEventListener("click", () => {
-      showToast("پەیوەندی بە سیستەمی پارەدانی دەرەکی نییە؛ پلانەکەت تەنها لەم ئامێرەدا پاشەکەوت دەبێت.");
+    byId("subscription-contact-btn").addEventListener("click", () => {
+      const message = "سڵاو، تکایە یارمەتیم بدەن بۆ چالاککردنی بەشداری لە پلانەکانی XURMA SALE.";
+      window.open(`https://wa.me/9647708884226?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
     });
     byId("subscription-help").addEventListener("click", () => openModuleScreen("tutorials"));
     byId("subscription-gift").addEventListener("click", () => {
@@ -5367,6 +5378,8 @@
       customer: "ph-user-plus",
       installment: "ph-calendar-check",
       safe: "ph-vault",
+      debt: "ph-hand-coins",
+      purchase: "ph-shopping-bag-open",
       waste: "ph-trash",
       sale: "ph-receipt",
       settings: "ph-gear-six",
@@ -6187,6 +6200,7 @@
     const csvTrigger = byId("csv-trigger");
     const proToggle = byId("drawer-pro-toggle");
     function updateProControl() {
+      proToggle.hidden = currentAuthProfile?.is_admin !== true;
       const shortLabels = { free: "FREE", monthly: "1M", semiannual: "6M", annual: "12M" };
       proToggle.setAttribute("aria-pressed", String(moduleState.plan !== "free"));
       proToggle.setAttribute("aria-label", `گۆڕینی پلان، پلانی ئێستا ${planLabels[moduleState.plan]}`);
@@ -6199,6 +6213,10 @@
 
     updateProControl();
     proToggle.addEventListener("click", () => {
+      if (currentAuthProfile?.is_admin !== true) {
+        proToggle.hidden = true;
+        return;
+      }
       const plans = ["free", "monthly", "semiannual", "annual"];
       const nextPlan = plans[(plans.indexOf(moduleState.plan) + 1) % plans.length];
       if (setActivePlan(nextPlan, false)) {
