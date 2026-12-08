@@ -1391,10 +1391,59 @@
       }
     }
 
+    const criticalArrayStorageKeys = new Set([
+      "xurma_products", "xurma_invoices", "xurma_customers", "xurma_debts_ledger",
+      "xurma_installments", "xurma_purchases", "xurma_expenses", "xurma_expense_categories",
+      "xurma_categories", "xurma_suppliers", "xurma_waste", "xurma_delivery_cities",
+      "xurma_activities", "xurma_safe_transactions"
+    ]);
+    const criticalKeysForMirror = new Set([
+      ...criticalArrayStorageKeys,
+      "xurma_safe_balance",
+      "xurma_store_settings"
+    ]);
+
+    function isValidCriticalStorageValue(key, value) {
+      if (typeof value !== "string" || !value.trim()) return false;
+      if (key === "xurma_safe_balance") {
+        const balance = Number(value);
+        return Number.isFinite(balance) && balance >= 0;
+      }
+      if (key === "xurma_store_settings") {
+        try {
+          const settings = JSON.parse(value);
+          return Boolean(settings && typeof settings === "object" && !Array.isArray(settings));
+        } catch (error) {
+          return false;
+        }
+      }
+      if (criticalArrayStorageKeys.has(key)) {
+        try {
+          return Array.isArray(JSON.parse(value));
+        } catch (error) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function criticalStorageValueIsEmpty(key, value) {
+      if (value === null || !value.trim()) return true;
+      if (criticalArrayStorageKeys.has(key)) {
+        const parsed = JSON.parse(value);
+        return parsed.length === 0;
+      }
+      if (key === "xurma_store_settings") {
+        return Object.keys(JSON.parse(value)).length === 0;
+      }
+      return false;
+    }
+
     async function restoreCriticalStorageFromMirror() {
       const criticalKeys = new Set([
-        "xurma_products", "xurma_invoices", "xurma_customers", "xurma_debts_ledger",
-        "xurma_safe_balance", "xurma_installments", "xurma_expenses", "xurma_safe_transactions"
+        ...criticalArrayStorageKeys,
+        "xurma_safe_balance",
+        "xurma_store_settings"
       ]);
       try {
         const database = await openLocalMirror();
@@ -1411,30 +1460,15 @@
         const restore = {};
         backup.forEach((value, key) => {
           const current = localStorage.getItem(key);
-          if (current === null || current.trim() === "") {
-            if (key === "xurma_safe_balance") {
-              if (Number.isFinite(Number(value)) && Number(value) >= 0) restore[key] = value;
-              return;
-            }
-            try {
-              const parsed = JSON.parse(value);
-              if (Array.isArray(parsed) && parsed.length > 0) restore[key] = value;
-            } catch (error) {
-              console.error(`XURMA SALE IndexedDB backup for ${key} is invalid:`, error);
-            }
+          if (!isValidCriticalStorageValue(key, value)) {
+            console.error(`XURMA SALE IndexedDB backup for ${key} is invalid.`);
             return;
           }
-          if (!key.endsWith("_balance")) {
-            try {
-              const existing = JSON.parse(current);
-              const previous = JSON.parse(value);
-              if (Array.isArray(existing) && existing.length === 0 && Array.isArray(previous) && previous.length > 0) {
-                restore[key] = value;
-              }
-            } catch (error) {
-              console.error(`XURMA SALE local data check failed for ${key}:`, error);
-            }
+          let shouldRestore = current === null || !isValidCriticalStorageValue(key, current);
+          if (!shouldRestore && criticalStorageValueIsEmpty(key, current) && !criticalStorageValueIsEmpty(key, value)) {
+            shouldRestore = true;
           }
+          if (shouldRestore) restore[key] = value;
         });
         if (Object.keys(restore).length && !writeStorageAtomically(restore)) {
           throw new Error("IndexedDB backup could not be restored to local storage.");
@@ -1963,7 +1997,12 @@
         const store = transaction.objectStore("values");
         removeKeys.forEach((key) => store.delete(key));
         Object.entries(values).forEach(([key, value]) => {
-          if (key.startsWith("xurma_")) store.put({ key, value });
+          if (!key.startsWith("xurma_")) return;
+          if (criticalKeysForMirror.has(key) && !isValidCriticalStorageValue(key, value)) {
+            console.error(`XURMA SALE skipped invalid IndexedDB mirror value for ${key}.`);
+            return;
+          }
+          store.put({ key, value });
         });
         transaction.addEventListener("error", () => {
           console.error("XURMA SALE IndexedDB mirror write failed:", transaction.error);
