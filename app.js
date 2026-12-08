@@ -419,9 +419,9 @@
     }
   }
 
-  function icons() {
+  function icons(root = document) {
     if (window.lucide) {
-      window.lucide.createIcons();
+      window.lucide.createIcons({ root });
     }
   }
 
@@ -458,7 +458,7 @@
     if (name === "dashboard" && typeof window.xurmaRenderDashboardReport === "function") {
       window.xurmaRenderDashboardReport();
     }
-    icons();
+    icons(activeScreen);
     if (name === "dashboard") {
       if (typeof window.xurmaCheckDailyEodSummary === "function") { window.xurmaCheckDailyEodSummary(); }
     }
@@ -1072,7 +1072,7 @@
     });
   });
 
-  function initModules() {
+  async function initModules() {
     let modalStackZIndex = 35;
     const categoryDefaults = [
       { id: "category-test", name: "Test Category", subcategories: [] },
@@ -1106,9 +1106,11 @@
       posCameraOpen: false,
       posCategory: "all",
       posSortAscending: false,
+      posVisibleCount: 40,
       posReturnScreen: "dashboard",
       inventoryCategory: "all",
       inventoryDateFilter: "all",
+      inventoryVisibleCount: 40,
       salesDateFilter: "all",
       reportsType: "categories",
       reportsDateFilter: "month",
@@ -1148,13 +1150,17 @@
       editingCityId: null
     };
     let posHardwareInputDebounceTimer = null;
+    let posProductSearchTimer = null;
+    let inventorySearchTimer = null;
     let posHardwareBarcodeBuffer = "";
     let posHardwareBarcodeLastKeyAt = 0;
     let cloudSyncTimer = null;
     let cloudSyncInFlight = false;
     let cloudSyncDirty = false;
     let cloudSyncSuppressed = false;
+    let isCompletingSale = false;
     let localMirrorDbPromise = null;
+    let pendingImageDbPromise = null;
     let cloudRealtimeChannel = null;
     let subscriptionExpiryTimer = null;
     let authLoadPromise = null;
@@ -1211,7 +1217,9 @@
       websiteUrl: "",
       showProductQuantities: false,
       showRetailPrice: true,
-      taxRate: 0
+      taxRate: 0,
+      displayCurrency: "IQD",
+      exchangeRateIqdPerUsd: 1500
     };
 
     function isSupportedImageUrl(value) {
@@ -1383,6 +1391,62 @@
       }
     }
 
+    async function restoreCriticalStorageFromMirror() {
+      const criticalKeys = new Set([
+        "xurma_products", "xurma_invoices", "xurma_customers", "xurma_debts_ledger",
+        "xurma_safe_balance", "xurma_installments", "xurma_expenses", "xurma_safe_transactions"
+      ]);
+      try {
+        const database = await openLocalMirror();
+        if (!database) return;
+        const mirroredValues = await new Promise((resolve, reject) => {
+          const transaction = database.transaction("values", "readonly");
+          const request = transaction.objectStore("values").getAll();
+          request.addEventListener("success", () => resolve(request.result || []), { once: true });
+          request.addEventListener("error", () => reject(request.error || new Error("IndexedDB mirror read failed.")), { once: true });
+        });
+        const backup = new Map(mirroredValues
+          .filter((entry) => entry && criticalKeys.has(entry.key) && typeof entry.value === "string")
+          .map((entry) => [entry.key, entry.value]));
+        const restore = {};
+        backup.forEach((value, key) => {
+          const current = localStorage.getItem(key);
+          if (current === null || current.trim() === "") {
+            if (key === "xurma_safe_balance") {
+              if (Number.isFinite(Number(value)) && Number(value) >= 0) restore[key] = value;
+              return;
+            }
+            try {
+              const parsed = JSON.parse(value);
+              if (Array.isArray(parsed) && parsed.length > 0) restore[key] = value;
+            } catch (error) {
+              console.error(`XURMA SALE IndexedDB backup for ${key} is invalid:`, error);
+            }
+            return;
+          }
+          if (!key.endsWith("_balance")) {
+            try {
+              const existing = JSON.parse(current);
+              const previous = JSON.parse(value);
+              if (Array.isArray(existing) && existing.length === 0 && Array.isArray(previous) && previous.length > 0) {
+                restore[key] = value;
+              }
+            } catch (error) {
+              console.error(`XURMA SALE local data check failed for ${key}:`, error);
+            }
+          }
+        });
+        if (Object.keys(restore).length && !writeStorageAtomically(restore)) {
+          throw new Error("IndexedDB backup could not be restored to local storage.");
+        }
+      } catch (error) {
+        console.error("XURMA SALE startup recovery failed:", error);
+        showToast("هەندێک لە داتاکان لە بیرگەی ناوخۆیی نەتوانران بگەڕێندرێنەوە.");
+      }
+    }
+
+    await restoreCriticalStorageFromMirror();
+    getDeviceIdentifier();
     moduleState.products = loadCollection("xurma_products", defaults.xurma_products);
     const storedCategories = loadCollection("xurma_categories", defaults.xurma_categories);
     moduleState.categories = storedCategories.map((entry) => {
@@ -1514,7 +1578,13 @@
         lowStockAlertDays: Number.isInteger(lowStockValue) && lowStockValue >= 0 ? lowStockValue : defaultStoreSettings.lowStockThreshold,
         showProductQuantities: storedSettings.showProductQuantities === true,
         showRetailPrice: storedSettings.showRetailPrice !== false,
-        taxRate: Number.isFinite(taxValue) && taxValue >= 0 && taxValue <= 100 ? taxValue : defaultStoreSettings.taxRate
+        taxRate: Number.isFinite(taxValue) && taxValue >= 0 && taxValue <= 100 ? taxValue : defaultStoreSettings.taxRate,
+        displayCurrency: storedSettings.displayCurrency === "USD" || storedSettings.displayCurrency === "IQD"
+          ? storedSettings.displayCurrency
+          : moduleState.currency,
+        exchangeRateIqdPerUsd: Number.isFinite(Number(storedSettings.exchangeRateIqdPerUsd)) && Number(storedSettings.exchangeRateIqdPerUsd) > 0
+          ? Number(storedSettings.exchangeRateIqdPerUsd)
+          : defaultStoreSettings.exchangeRateIqdPerUsd
       };
       if (rawSettings === null) {
         localStorage.setItem("xurma_store_settings", JSON.stringify(moduleState.storeSettings));
@@ -1601,16 +1671,32 @@
       return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(Math.round(Number(value) || 0));
     }
 
+    function formatDisplayMoney(value) {
+      const amount = Number(value) || 0;
+      const rate = Number(moduleState.storeSettings.exchangeRateIqdPerUsd);
+      const displayCurrency = moduleState.storeSettings.displayCurrency || moduleState.currency;
+      if (moduleState.currency === displayCurrency) {
+        return formatMoney(amount);
+      }
+      if (!Number.isFinite(rate) || rate <= 0) {
+        return formatMoney(amount);
+      }
+      const converted = moduleState.currency === "IQD" ? amount / rate : amount * rate;
+      return moduleState.currency === "IQD" && displayCurrency === "USD"
+        ? new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(converted)
+        : formatMoney(converted);
+    }
+
     function currencySymbol() {
-      return moduleState.currency === "USD" ? "$" : "د.ع";
+      return (moduleState.storeSettings.displayCurrency || moduleState.currency) === "USD" ? "$" : "د.ع";
     }
 
     function currencyName() {
-      return moduleState.currency === "USD" ? "$" : "دینار";
+      return (moduleState.storeSettings.displayCurrency || moduleState.currency) === "USD" ? "$" : "دینار";
     }
 
     function formatCurrency(value) {
-      return `${formatMoney(value)} ${currencySymbol()}`;
+      return `${formatDisplayMoney(value)} ${currencySymbol()}`;
     }
 
     const planRank = { free: 0, monthly: 1, semiannual: 2, annual: 3 };
@@ -1662,6 +1748,24 @@
       return `${prefix}-${token}`;
     }
 
+    function getDeviceIdentifier() {
+      const key = "xurma_device_id";
+      const existing = localStorage.getItem(key);
+      if (existing && /^[A-Z0-9]{4}$/.test(existing)) return existing;
+      const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+      const randomValues = new Uint8Array(4);
+      if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+        window.crypto.getRandomValues(randomValues);
+      } else {
+        for (let index = 0; index < randomValues.length; index += 1) {
+          randomValues[index] = Math.floor(Math.random() * 256);
+        }
+      }
+      const identifier = Array.from(randomValues, (value) => alphabet[value % alphabet.length]).join("");
+      localStorage.setItem(key, identifier);
+      return identifier;
+    }
+
     function node(tagName, className, text) {
       const element = document.createElement(tagName);
       if (className) {
@@ -1695,7 +1799,7 @@
         key.startsWith("xurma_active_store_profile_");
     }
 
-    const profileGlobalKeys = new Set(["xurma_language", "xurma_app_prefs", "xurma-theme", "xurma_last_backup_at", "xurma_plan", "xurma_auto_backup_snapshot", "xurma_auto_backup_date", "xurma_cloud_local_pending_user", "xurma_sync_pending", "xurma_last_auth_user_id", "xurma_last_eod_summary_date"]);
+    const profileGlobalKeys = new Set(["xurma_language", "xurma_app_prefs", "xurma-theme", "xurma_last_backup_at", "xurma_plan", "xurma_auto_backup_snapshot", "xurma_auto_backup_date", "xurma_cloud_local_pending_user", "xurma_sync_pending", "xurma_last_auth_user_id", "xurma_last_eod_summary_date", "xurma_device_id"]);
     let storeProfiles = [];
     let activeStoreProfileId = "";
     const dailyEodDismissedDates = {};
@@ -1708,7 +1812,7 @@
         const keysToRemove = [];
         for (let index = 0; index < localStorage.length; index += 1) {
           const key = localStorage.key(index);
-          if (key && key.startsWith("xurma_") && key !== "xurma_language" && key !== "xurma_app_prefs" && key !== "xurma_last_eod_summary_date") {
+          if (key && key.startsWith("xurma_") && key !== "xurma_language" && key !== "xurma_app_prefs" && key !== "xurma_last_eod_summary_date" && key !== "xurma_device_id") {
             keysToRemove.push(key);
           }
         }
@@ -1780,6 +1884,76 @@
         });
       }
       return localMirrorDbPromise;
+    }
+
+    function openPendingImagesDb() {
+      if (!("indexedDB" in window)) return Promise.reject(new Error("IndexedDB is unavailable for offline image storage."));
+      if (!pendingImageDbPromise) {
+        pendingImageDbPromise = new Promise((resolve, reject) => {
+          const request = window.indexedDB.open("xurma-sale-pending-images", 1);
+          request.addEventListener("upgradeneeded", () => {
+            if (!request.result.objectStoreNames.contains("pending_images")) {
+              request.result.createObjectStore("pending_images", { keyPath: "id" });
+            }
+          });
+          request.addEventListener("success", () => resolve(request.result), { once: true });
+          request.addEventListener("error", () => reject(request.error || new Error("Pending image database could not be opened.")), { once: true });
+          request.addEventListener("blocked", () => reject(new Error("Pending image database upgrade was blocked.")), { once: true });
+        }).catch((error) => {
+          pendingImageDbPromise = null;
+          throw error;
+        });
+      }
+      return pendingImageDbPromise;
+    }
+
+    async function savePendingImage(id, blob) {
+      const database = await openPendingImagesDb();
+      return new Promise((resolve, reject) => {
+        const transaction = database.transaction("pending_images", "readwrite");
+        transaction.objectStore("pending_images").put({ id, blob, createdAt: new Date().toISOString() });
+        transaction.addEventListener("complete", () => resolve(true), { once: true });
+        transaction.addEventListener("error", () => reject(transaction.error || new Error("Offline image could not be stored.")), { once: true });
+        transaction.addEventListener("abort", () => reject(transaction.error || new Error("Offline image storage was aborted.")), { once: true });
+      });
+    }
+
+    async function readPendingImage(id) {
+      const database = await openPendingImagesDb();
+      return new Promise((resolve, reject) => {
+        const request = database.transaction("pending_images", "readonly").objectStore("pending_images").get(id);
+        request.addEventListener("success", () => resolve(request.result && request.result.blob || null), { once: true });
+        request.addEventListener("error", () => reject(request.error || new Error("Offline image could not be read.")), { once: true });
+      });
+    }
+
+    async function deletePendingImage(id) {
+      const database = await openPendingImagesDb();
+      return new Promise((resolve, reject) => {
+        const transaction = database.transaction("pending_images", "readwrite");
+        transaction.objectStore("pending_images").delete(id);
+        transaction.addEventListener("complete", () => resolve(true), { once: true });
+        transaction.addEventListener("error", () => reject(transaction.error || new Error("Uploaded offline image could not be removed.")), { once: true });
+      });
+    }
+
+    function setProductImageSource(image, source) {
+      if (typeof source !== "string") return;
+      if (!source.startsWith("idb://img_")) {
+        image.src = source;
+        return;
+      }
+      const imageId = source.slice("idb://".length);
+      readPendingImage(imageId).then((blob) => {
+        if (!blob) return;
+        const objectUrl = URL.createObjectURL(blob);
+        const revoke = () => URL.revokeObjectURL(objectUrl);
+        image.addEventListener("load", revoke, { once: true });
+        image.addEventListener("error", revoke, { once: true });
+        image.src = objectUrl;
+      }).catch((error) => {
+        console.error(`XURMA SALE pending image ${imageId} could not be displayed:`, error);
+      });
     }
 
     function mirrorStorageValues(values, removeKeys = []) {
@@ -2026,7 +2200,7 @@
             xurma_activities: "[]",
             xurma_safe_balance: "0",
             xurma_currency: currency,
-            xurma_store_settings: JSON.stringify({ ...defaultStoreSettings, companyName: name })
+            xurma_store_settings: JSON.stringify({ ...defaultStoreSettings, companyName: name, displayCurrency: currency })
           }
         }
       ];
@@ -2169,6 +2343,155 @@
       };
     }
 
+    async function readCloudSyncBaseline(userId) {
+      const database = await openLocalMirror();
+      if (!database) return null;
+      return new Promise((resolve, reject) => {
+        const request = database.transaction("values", "readonly")
+          .objectStore("values")
+          .get(`cloud-sync-baseline:${userId}`);
+        request.addEventListener("success", () => resolve(request.result?.value || null), { once: true });
+        request.addEventListener("error", () => reject(request.error || new Error("Cloud sync baseline read failed.")), { once: true });
+      });
+    }
+
+    async function saveCloudSyncBaseline(userId, row) {
+      const database = await openLocalMirror();
+      if (!database) return false;
+      return new Promise((resolve, reject) => {
+        const transaction = database.transaction("values", "readwrite");
+        transaction.objectStore("values").put({
+          key: `cloud-sync-baseline:${userId}`,
+          value: row
+        });
+        transaction.addEventListener("complete", () => resolve(true), { once: true });
+        transaction.addEventListener("error", () => reject(transaction.error || new Error("Cloud sync baseline write failed.")), { once: true });
+        transaction.addEventListener("abort", () => reject(transaction.error || new Error("Cloud sync baseline write was aborted.")), { once: true });
+      });
+    }
+
+    function collectionItemId(item, index) {
+      if (item && typeof item === "object" && item.id !== undefined && item.id !== null && String(item.id)) {
+        return String(item.id);
+      }
+      return `__item_${index}_${JSON.stringify(item)}`;
+    }
+
+    function cloudRecordChanged(value, baselineValue) {
+      return JSON.stringify(value) !== JSON.stringify(baselineValue);
+    }
+
+    function cloudRecordTimestamp(record, fallback) {
+      const timestamp = record && typeof record === "object"
+        ? record.updatedAt || record.updated_at || record.modifiedAt || record.timestamp || record.createdAt || record.date
+        : "";
+      const time = Date.parse(timestamp || "");
+      return Number.isFinite(time) ? time : Date.parse(fallback || "") || 0;
+    }
+
+    function mergeCloudCollection(baselineRows, localRows, remoteRows, localTimestamp, remoteTimestamp) {
+      const toMap = (rows) => new Map((Array.isArray(rows) ? rows : []).map((item, index) => [collectionItemId(item, index), item]));
+      const baseline = toMap(baselineRows);
+      const local = toMap(localRows);
+      const remote = toMap(remoteRows);
+      const ids = new Set([...baseline.keys(), ...local.keys(), ...remote.keys()]);
+      const merged = [];
+      ids.forEach((id) => {
+        const before = baseline.get(id);
+        const localItem = local.get(id);
+        const remoteItem = remote.get(id);
+        if (localItem === undefined) {
+          if (remoteItem !== undefined) merged.push(remoteItem);
+          return;
+        }
+        if (remoteItem === undefined) {
+          merged.push(localItem);
+          return;
+        }
+        if (before === undefined) {
+          const localTime = cloudRecordTimestamp(localItem, localTimestamp);
+          const remoteTime = cloudRecordTimestamp(remoteItem, remoteTimestamp);
+          merged.push(localTime > remoteTime ? localItem : remoteItem);
+          return;
+        }
+        const localChanged = cloudRecordChanged(localItem, before);
+        const remoteChanged = cloudRecordChanged(remoteItem, before);
+        if (localChanged && !remoteChanged) {
+          merged.push(localItem);
+        } else if (remoteChanged && !localChanged) {
+          merged.push(remoteItem);
+        } else if (localChanged && remoteChanged) {
+          const localTime = cloudRecordTimestamp(localItem, localTimestamp);
+          const remoteTime = cloudRecordTimestamp(remoteItem, remoteTimestamp);
+          merged.push(localTime > remoteTime ? localItem : remoteItem);
+        } else {
+          merged.push(remoteItem);
+        }
+      });
+      return merged;
+    }
+
+    function mergeCloudStoreRows(localRow, remoteRow, baseline, localTimestamp) {
+      const merged = { ...remoteRow };
+      const remoteTimestamp = remoteRow.updated_at || "";
+      const base = baseline || {};
+      ["products", "sales", "customers", "debts", "installments"].forEach((key) => {
+        merged[key] = mergeCloudCollection(base[key], localRow[key], remoteRow[key], localTimestamp, remoteTimestamp);
+      });
+      const localSettings = localRow.settings && typeof localRow.settings === "object" ? localRow.settings : {};
+      const remoteSettings = remoteRow.settings && typeof remoteRow.settings === "object" ? remoteRow.settings : {};
+      const baseSettings = base.settings && typeof base.settings === "object" ? base.settings : {};
+      const localExtras = localSettings.xurmaSale && typeof localSettings.xurmaSale === "object" ? localSettings.xurmaSale : {};
+      const remoteExtras = remoteSettings.xurmaSale && typeof remoteSettings.xurmaSale === "object" ? remoteSettings.xurmaSale : {};
+      const baseExtras = baseSettings.xurmaSale && typeof baseSettings.xurmaSale === "object" ? baseSettings.xurmaSale : {};
+      const mergedExtras = { ...remoteExtras };
+      [
+        "categories", "purchases", "expenses", "expenseCategories", "suppliers", "waste",
+        "deliveryCities", "activities", "safeTransactions"
+      ].forEach((key) => {
+        mergedExtras[key] = mergeCloudCollection(baseExtras[key], localExtras[key], remoteExtras[key], localTimestamp, remoteTimestamp);
+      });
+
+      const localBalance = Number(localExtras.safeBalance);
+      const remoteBalance = Number(remoteExtras.safeBalance);
+      if (Number.isFinite(localBalance) && Number.isFinite(remoteBalance)) {
+        const transactionIds = (rows) => new Set((Array.isArray(rows) ? rows : []).map((item, index) => collectionItemId(item, index)));
+        const remoteIds = transactionIds(remoteExtras.safeTransactions);
+        const baselineIds = transactionIds(baseExtras.safeTransactions);
+        const localAdded = (Array.isArray(localExtras.safeTransactions) ? localExtras.safeTransactions : [])
+          .filter((item, index) => !baselineIds.has(collectionItemId(item, index)));
+        const signedAmount = (item) => {
+          const amount = Math.max(0, Number(item && item.amount) || 0);
+          return item && /^(withdraw|withdrawal|expense)$/i.test(String(item.type || "")) ? -amount : amount;
+        };
+        const localEffect = localAdded.reduce((total, item) => total + signedAmount(item), 0);
+        const baseBalance = Number(baseExtras.safeBalance);
+        const untrackedLocalChange = Number.isFinite(baseBalance) ? localBalance - baseBalance - localEffect : 0;
+        const localTransactionsNotRemote = localAdded
+          .filter((item, index) => !remoteIds.has(collectionItemId(item, index)))
+          .reduce((total, item) => total + signedAmount(item), 0);
+        mergedExtras.safeBalance = remoteBalance + untrackedLocalChange + localTransactionsNotRemote;
+      }
+      const mergedSettings = { ...remoteSettings };
+      const localSettingsTime = Date.parse(localSettings.updatedAt || localTimestamp) || 0;
+      const remoteSettingsTime = Date.parse(remoteSettings.updatedAt || remoteTimestamp) || 0;
+      if (!baseline && localSettingsTime > remoteSettingsTime) {
+        Object.assign(mergedSettings, localSettings);
+      }
+      new Set([...Object.keys(baseSettings), ...Object.keys(localSettings), ...Object.keys(remoteSettings)]).forEach((key) => {
+        if (key === "xurmaSale") return;
+        if (!baseline) return;
+        const localChanged = cloudRecordChanged(localSettings[key], baseSettings[key]);
+        const remoteChanged = cloudRecordChanged(remoteSettings[key], baseSettings[key]);
+        if (localChanged && !remoteChanged) mergedSettings[key] = localSettings[key];
+        else if (localChanged && remoteChanged && localSettingsTime > remoteSettingsTime) mergedSettings[key] = localSettings[key];
+      });
+      mergedSettings.xurmaSale = mergedExtras;
+      merged.settings = mergedSettings;
+      merged.updated_at = new Date().toISOString();
+      return merged;
+    }
+
     async function syncStoreData() {
       if (!supabaseClient || !currentAuthUser || !cloudAccountReady) return false;
       if (cloudSyncInFlight) {
@@ -2193,9 +2516,35 @@
           setCloudSyncStatus("error", "هەندێک وێنە بۆ هەور نەنێردران؛ کاتێک پەیوەندی باشتر بوو دووبارە هەوڵ دەدرێتەوە.");
           return false;
         }
+        const userId = currentAuthUser.id;
+        const baseline = await readCloudSyncBaseline(userId);
+        const { data: remoteRow, error: fetchError } = await supabaseClient
+          .from("store_data")
+          .select("*")
+          .eq("user_id", userId)
+          .maybeSingle();
+        if (fetchError) throw fetchError;
+        let payload = collectCloudStorePayload();
+        if (remoteRow) {
+          let localTimestamp = new Date().toISOString();
+          try {
+            const pending = JSON.parse(localStorage.getItem("xurma_sync_pending") || "null");
+            if (pending && pending.user_id === userId && pending.updated_at) {
+              localTimestamp = pending.updated_at;
+            }
+          } catch (error) {
+            console.error("XURMA SALE pending sync timestamp could not be read:", error);
+          }
+          const baselineTimestamp = Date.parse(baseline && baseline.updated_at || "") || 0;
+          const remoteTimestamp = Date.parse(remoteRow.updated_at || "") || 0;
+          if (!baseline || remoteTimestamp > baselineTimestamp) {
+            payload = mergeCloudStoreRows(payload, remoteRow, baseline, localTimestamp);
+            applyCloudStoreRow(payload);
+          }
+        }
         const { error } = await supabaseClient
           .from("store_data")
-          .upsert(collectCloudStorePayload(), { onConflict: "user_id" });
+          .upsert(payload, { onConflict: "user_id" });
         if (error) {
           markCloudSyncPending();
           setCloudSyncStatus("error", formatCloudError(error));
@@ -2203,6 +2552,11 @@
           return false;
         }
         saved = true;
+        try {
+          await saveCloudSyncBaseline(userId, payload);
+        } catch (baselineError) {
+          console.error("XURMA SALE cloud sync baseline could not be saved:", baselineError);
+        }
         clearCloudSyncPending(currentAuthUser.id);
         setCloudSyncStatus("saved");
         return true;
@@ -2233,7 +2587,7 @@
       window.clearTimeout(cloudSyncTimer);
       cloudSyncTimer = window.setTimeout(() => {
         syncStoreData();
-      }, 450);
+      }, 2000);
     }
 
     function applyCloudStoreRow(row) {
@@ -2251,6 +2605,12 @@
         : expenseCategoryDefaults;
       const safeBalance = Number(extras.safeBalance);
       const currency = extras.currency === "USD" ? "USD" : "IQD";
+      settings.displayCurrency = cloudSettings.displayCurrency === "USD" || cloudSettings.displayCurrency === "IQD"
+        ? cloudSettings.displayCurrency
+        : currency;
+      settings.exchangeRateIqdPerUsd = Number.isFinite(Number(settings.exchangeRateIqdPerUsd)) && Number(settings.exchangeRateIqdPerUsd) > 0
+        ? Number(settings.exchangeRateIqdPerUsd)
+        : defaultStoreSettings.exchangeRateIqdPerUsd;
       const values = {
         xurma_products: arrayJSON(row.products),
         xurma_invoices: arrayJSON(row.sales),
@@ -2506,6 +2866,9 @@
           }
           try {
             applyCloudStoreRow(change.new);
+            saveCloudSyncBaseline(userId, change.new).catch((error) => {
+              console.error("XURMA SALE realtime sync baseline could not be saved:", error);
+            });
             setCloudSyncStatus("saved");
             renderVisibleDataScreen();
           } catch (error) {
@@ -2620,6 +2983,11 @@
           initializeStoreProfiles();
           if (storeResult.data && !preserveLocalData) {
             applyCloudStoreRow(storeResult.data);
+            try {
+              await saveCloudSyncBaseline(user.id, storeResult.data);
+            } catch (error) {
+              console.error("XURMA SALE initial cloud sync baseline could not be saved:", error);
+            }
           }
           let storeProfileSettingsChanged = false;
           const currentCompanyName = typeof moduleState.storeSettings.companyName === "string"
@@ -3124,7 +3492,7 @@
       const data = {};
       for (let index = 0; index < localStorage.length; index += 1) {
         const key = localStorage.key(index);
-        if (key && key.startsWith("xurma_") && !key.startsWith("xurma_cloud_cached_profile_") && key !== "xurma_cloud_local_pending_user" && key !== "xurma_sync_pending") {
+        if (key && key.startsWith("xurma_") && !key.startsWith("xurma_cloud_cached_profile_") && key !== "xurma_cloud_local_pending_user" && key !== "xurma_sync_pending" && key !== "xurma_device_id") {
           data[key] = localStorage.getItem(key);
         }
       }
@@ -3198,14 +3566,14 @@
           !envelope.data || typeof envelope.data !== "object" || Array.isArray(envelope.data)) {
         throw new TypeError("فایلی باکئەپ ناسراو نییە.");
       }
-      const entries = Object.entries(envelope.data);
+      const entries = Object.entries(envelope.data).filter(([key]) => key !== "xurma_device_id");
       if (!entries.length || entries.some(([key, value]) => !/^xurma_[a-z0-9_-]+$/i.test(key) || typeof value !== "string")) {
         throw new TypeError("ناوەڕۆکی فایلی باکئەپ دروست نییە.");
       }
       const currentKeys = [];
       for (let index = 0; index < localStorage.length; index += 1) {
         const key = localStorage.key(index);
-        if (key && key.startsWith("xurma_") && !key.startsWith("xurma_cloud_cached_profile_") && key !== "xurma_cloud_local_pending_user" && key !== "xurma_sync_pending") {
+        if (key && key.startsWith("xurma_") && !key.startsWith("xurma_cloud_cached_profile_") && key !== "xurma_cloud_local_pending_user" && key !== "xurma_sync_pending" && key !== "xurma_device_id") {
           currentKeys.push(key);
         }
       }
@@ -3479,8 +3847,8 @@
         result.profit += Number(invoice.profit) || 0;
         return result;
       }, { sales: 0, profit: 0 });
-      byId("profit-amount").textContent = dashboardMasked ? "•••••" : formatMoney(totals.profit);
-      byId("dashboard-sales-total").textContent = dashboardMasked ? "•••••" : formatMoney(totals.sales);
+      byId("profit-amount").textContent = dashboardMasked ? "•••••" : formatDisplayMoney(totals.profit);
+      byId("dashboard-sales-total").textContent = dashboardMasked ? "•••••" : formatDisplayMoney(totals.sales);
       byId("dashboard-profit-currency").textContent = currencyName();
       byId("dashboard-sales-currency").textContent = currencyName();
       const safeBadge = byId("dashboard-safe-badge");
@@ -3719,9 +4087,9 @@
       availableProducts.forEach((product) => {
         const card = node("article", "online-store-product-card");
         const imageBox = node("span", "online-store-product-image");
-        if (typeof product.image === "string" && /^(data:image\/|https:\/\/)/i.test(product.image)) {
+        if (isSupportedImageUrl(product.image) || (typeof product.image === "string" && product.image.startsWith("idb://img_"))) {
           const image = node("img");
-          image.src = product.image;
+          setProductImageSource(image, product.image);
           image.alt = "";
           image.loading = "lazy";
           imageBox.append(image);
@@ -4003,6 +4371,7 @@
       byId("inventory-date-filter").querySelector("span").textContent = inventoryDateLabels[moduleState.inventoryDateFilter];
       renderCategoryChips("inventory-category-chips", moduleState.inventoryCategory, (categoryId) => {
         moduleState.inventoryCategory = categoryId;
+        moduleState.inventoryVisibleCount = 40;
         renderInventory();
       });
       const products = inventoryProducts();
@@ -4011,22 +4380,24 @@
       const sales = products.reduce((sum, product) => sum + productPrice(product) * productStock(product), 0);
       byId("inventory-kpis").replaceChildren(
         inventoryKpi("ژمارەی کاڵاکان", formatMoney(quantity), "ph-cube"),
-        inventoryKpi("تێچووی کاڵاکان", `${formatMoney(cost)} ${currencySymbol()}`, "ph-coins"),
-        inventoryKpi("فرۆشتنی کاڵاکان", `${formatMoney(sales)} ${currencySymbol()}`, "ph-chart-line-up")
+        inventoryKpi("تێچووی کاڵاکان", `${formatDisplayMoney(cost)} ${currencySymbol()}`, "ph-coins"),
+        inventoryKpi("فرۆشتنی کاڵاکان", `${formatDisplayMoney(sales)} ${currencySymbol()}`, "ph-chart-line-up")
       );
       const list = byId("inventory-products-list");
       list.replaceChildren();
+      const loadMore = byId("inventory-load-more");
+      loadMore.hidden = products.length <= moduleState.inventoryVisibleCount;
       if (products.length === 0) {
         list.append(emptyState());
         populateInventoryLabelProducts();
         return;
       }
-      products.forEach((product) => {
+      products.slice(0, moduleState.inventoryVisibleCount).forEach((product) => {
         const card = node("article", "inventory-product-card");
         const image = node("span", "inventory-product-image");
-        if (isSupportedImageUrl(product.image)) {
+        if (isSupportedImageUrl(product.image) || (typeof product.image === "string" && product.image.startsWith("idb://img_"))) {
           const img = node("img");
-          img.src = product.image;
+          setProductImageSource(img, product.image);
           img.alt = "";
           image.append(img);
         } else {
@@ -4043,8 +4414,8 @@
         cardTop.append(image, details, node("span", `inventory-pill ${stock <= lowThreshold ? "is-danger" : "is-neutral"}`, `کۆگا: ${formatMoney(stock)}`));
         const prices = node("div", "inventory-product-prices");
         prices.append(
-          node("span", "", `تێچوو: ${formatMoney(productCost(product))} ${currencySymbol()}`),
-          node("span", "", `فرۆشتن: ${formatMoney(productPrice(product))} ${currencySymbol()}`)
+          node("span", "", `تێچوو: ${formatDisplayMoney(productCost(product))} ${currencySymbol()}`),
+          node("span", "", `فرۆشتن: ${formatDisplayMoney(productPrice(product))} ${currencySymbol()}`)
         );
         const actions = node("div", "inventory-product-actions");
         const edit = node("button", "inventory-icon-action");
@@ -4100,10 +4471,21 @@
       openModal("sheet-inventory-edit");
     }
 
-    byId("inventory-search").addEventListener("input", renderInventory);
+    byId("inventory-search").addEventListener("input", () => {
+      window.clearTimeout(inventorySearchTimer);
+      inventorySearchTimer = window.setTimeout(() => {
+        moduleState.inventoryVisibleCount = 40;
+        renderInventory();
+      }, 180);
+    });
+    byId("inventory-load-more").addEventListener("click", () => {
+      moduleState.inventoryVisibleCount += 40;
+      renderInventory();
+    });
     byId("inventory-date-filter").addEventListener("click", () => {
       const currentIndex = inventoryDateModes.indexOf(moduleState.inventoryDateFilter);
       moduleState.inventoryDateFilter = inventoryDateModes[(currentIndex + 1) % inventoryDateModes.length];
+      moduleState.inventoryVisibleCount = 40;
       renderInventory();
     });
     byId("inventory-print").addEventListener("click", printWithCompanyDetails);
@@ -4120,6 +4502,7 @@
         return;
       }
       moduleState.inventoryCategory = "all";
+      moduleState.inventoryVisibleCount = 40;
       byId("inventory-search").value = barcode;
       renderInventory();
       closeModal(byId("sheet-inventory-barcode"));
@@ -4147,7 +4530,7 @@
       printArea.replaceChildren();
       for (let index = 0; index < count; index += 1) {
         const label = node("article", "barcode-label");
-        label.append(node("strong", "", product.name), node("span", "barcode-bars"), node("span", "barcode-value", product.barcode || ""), node("b", "", `${formatMoney(productPrice(product))} ${currencySymbol()}`));
+        label.append(node("strong", "", product.name), node("span", "barcode-bars"), node("span", "barcode-value", product.barcode || ""), node("b", "", `${formatDisplayMoney(productPrice(product))} ${currencySymbol()}`));
         printArea.append(label);
       }
       closeModal(byId("sheet-inventory-labels"));
@@ -4272,7 +4655,7 @@
           isCustom: false
         });
       }
-      renderPOS();
+      renderCart();
       showToast(`${product.name} بۆ سەبەتە زیاد کرا.`);
       return true;
     }
@@ -4293,7 +4676,7 @@
         costPrice: 0,
         isCustom: true
       });
-      renderPOS();
+      renderCart();
       return true;
     }
 
@@ -4322,7 +4705,7 @@
         avatar.innerHTML = '<i class="ph-duotone ph-user" aria-hidden="true"></i>';
         const copy = node("span", "pos-customer-option-copy");
         copy.append(node("strong", "", customer.name), node("small", "", customer.phone || "ژمارەی مۆبایل نییە"));
-        const debt = node("span", "pos-customer-debt", `${formatMoney(customerDebt(customer))} ${currencySymbol()}`);
+        const debt = node("span", "pos-customer-debt", `${formatDisplayMoney(customerDebt(customer))} ${currencySymbol()}`);
         row.append(avatar, copy, debt);
         list.append(row);
       });
@@ -4337,22 +4720,25 @@
       scanButton.setAttribute("aria-label", moduleState.posCameraOpen ? "داخستنی کامێرای بارکۆد" : "کردنەوەی کامێرای بارکۆد");
       renderCategoryChips("pos-category-chips", moduleState.posCategory, (categoryId) => {
         moduleState.posCategory = categoryId;
+        moduleState.posVisibleCount = 40;
         renderPOS();
       });
       const grid = byId("pos-product-grid");
       grid.replaceChildren();
       const products = posProducts();
+      const loadMore = byId("pos-load-more");
+      loadMore.hidden = products.length <= moduleState.posVisibleCount;
       if (products.length === 0) {
         grid.append(emptyState("هیچ کاڵایەک نەدۆزرایەوە"));
       } else {
-        products.forEach((product) => {
+        products.slice(0, moduleState.posVisibleCount).forEach((product) => {
           const card = node("button", "pos-product-card");
           card.type = "button";
           card.dataset.posProduct = product.id;
           const thumb = node("span", "pos-product-thumb");
-          if (isSupportedImageUrl(product.image)) {
+          if (isSupportedImageUrl(product.image) || (typeof product.image === "string" && product.image.startsWith("idb://img_"))) {
             const image = node("img");
-            image.src = product.image;
+            setProductImageSource(image, product.image);
             image.alt = "";
             image.loading = "lazy";
             thumb.append(image);
@@ -4361,14 +4747,18 @@
           }
           const name = node("strong", "", product.name);
           const stock = node("small", "", `کۆگا: ${formatMoney(productStock(product))}`);
-          const price = node("b", "", `${formatMoney(moduleState.posPriceMode === "wholesale" ? Number(product.wholesalePrice || productPrice(product)) : productPrice(product))} ${currencySymbol()}`);
+          const price = node("b", "", `${formatDisplayMoney(moduleState.posPriceMode === "wholesale" ? Number(product.wholesalePrice || productPrice(product)) : productPrice(product))} ${currencySymbol()}`);
           card.append(thumb, name, stock, price);
           grid.append(card);
         });
       }
       updatePosCustomerCard();
-      renderPosCartBar();
+      renderCart();
       renderPosCustomerList();
+    }
+
+    function renderCart() {
+      renderPosCartBar();
       renderCheckout();
     }
 
@@ -4427,7 +4817,7 @@
     function renderPosCartBar() {
       const count = moduleState.cart.reduce((sum, item) => sum + item.quantity, 0);
       byId("pos-cart-count-label").textContent = `${formatMoney(count)} کاڵاکان ⌄`;
-      byId("pos-cart-total-label").textContent = `${formatMoney(cartSubtotal())} ${currencySymbol()}`;
+      byId("pos-cart-total-label").textContent = `${formatDisplayMoney(cartSubtotal())} ${currencySymbol()}`;
     }
 
     function renderCheckout() {
@@ -4439,7 +4829,7 @@
       moduleState.cart.forEach((item) => {
         const row = node("article", "pos-checkout-line");
         const details = node("div", "pos-checkout-line-copy");
-        details.append(node("strong", "", item.name), node("small", "", `${formatMoney(item.unitPrice)} × ${formatMoney(item.quantity)} ${currencySymbol()}`));
+        details.append(node("strong", "", item.name), node("small", "", `${formatDisplayMoney(item.unitPrice)} × ${formatMoney(item.quantity)} ${currencySymbol()}`));
         const actions = node("div", "pos-quantity-actions");
         const minus = node("button", "pos-quantity-button", "−");
         minus.type = "button";
@@ -4478,7 +4868,7 @@
 
     function totalRow(label, amount, isGrand = false) {
       const row = node("div", `pos-total-row${isGrand ? " is-grand" : ""}`);
-      row.append(node("span", "", label), node("strong", "", `${amount < 0 ? "−" : ""}${formatMoney(Math.abs(amount))} ${currencySymbol()}`));
+      row.append(node("span", "", label), node("strong", "", `${amount < 0 ? "−" : ""}${formatDisplayMoney(Math.abs(amount))} ${currencySymbol()}`));
       return row;
     }
 
@@ -4490,10 +4880,10 @@
     function receiptMarkup(invoice) {
       const settings = moduleState.storeSettings;
       const items = (invoice.items || []).map((item) =>
-        `<tr><td>${escapeHtml(item.name)}</td><td>${formatMoney(item.quantity)}</td><td>${formatMoney(item.unitPrice || item.price || 0)}</td><td>${formatMoney(Number(item.quantity) * Number(item.unitPrice || item.price || 0))}</td></tr>`
+        `<tr><td>${escapeHtml(item.name)}</td><td>${formatMoney(item.quantity)}</td><td>${formatDisplayMoney(item.unitPrice || item.price || 0)}</td><td>${formatDisplayMoney(Number(item.quantity) * Number(item.unitPrice || item.price || 0))}</td></tr>`
       ).join("");
       const payment = invoice.paymentMethod === "credit" ? "قەرز" : "نەقد";
-      return `<article class="receipt-document" dir="rtl"><header>${settings.logoDataUrl ? `<img src="${escapeHtml(settings.logoDataUrl)}" alt="">` : ""}<h1>${escapeHtml(settings.companyName || "XURMA SALE")}</h1><p>${escapeHtml(settings.address || "")}</p><p>${escapeHtml([settings.phone1, settings.phone2].filter(Boolean).join(" · "))}</p></header><h2>پسووڵەی فرۆشتن</h2><p>ژمارە: ${escapeHtml(invoice.invoiceNumber || invoice.number || "")}</p><p>کڕیار: ${escapeHtml(invoice.customerName || "کڕیاری نەناسراو")}</p><p>بەروار: ${escapeHtml(invoice.date || "")}</p><table><thead><tr><th>کاڵا</th><th>دانە</th><th>نرخ</th><th>کۆی نرخ</th></tr></thead><tbody>${items}</tbody></table><p>کۆی کاڵاکان: ${formatMoney(invoice.subtotal || invoice.total)} ${currencySymbol()}</p><p>داشکاندن: ${formatMoney(invoice.discount || 0)} ${currencySymbol()}</p><p>باج: ${formatMoney(invoice.taxAmount || 0)} ${currencySymbol()}</p><strong class="receipt-total">کۆی گشتی: ${formatMoney(invoice.total)} ${currencySymbol()}</strong><p>پارەدان: ${payment}</p><footer>${escapeHtml(settings.companyBio || "")}</footer></article>`;
+      return `<article class="receipt-document" dir="rtl"><header>${settings.logoDataUrl ? `<img src="${escapeHtml(settings.logoDataUrl)}" alt="">` : ""}<h1>${escapeHtml(settings.companyName || "XURMA SALE")}</h1><p>${escapeHtml(settings.address || "")}</p><p>${escapeHtml([settings.phone1, settings.phone2].filter(Boolean).join(" · "))}</p></header><h2>پسووڵەی فرۆشتن</h2><p>ژمارە: ${escapeHtml(invoice.invoiceNumber || invoice.number || "")}</p><p>کڕیار: ${escapeHtml(invoice.customerName || "کڕیاری نەناسراو")}</p><p>بەروار: ${escapeHtml(invoice.date || "")}</p><table><thead><tr><th>کاڵا</th><th>دانە</th><th>نرخ</th><th>کۆی نرخ</th></tr></thead><tbody>${items}</tbody></table><p>کۆی کاڵاکان: ${formatDisplayMoney(invoice.subtotal || invoice.total)} ${currencySymbol()}</p><p>داشکاندن: ${formatDisplayMoney(invoice.discount || 0)} ${currencySymbol()}</p><p>باج: ${formatDisplayMoney(invoice.taxAmount || 0)} ${currencySymbol()}</p><strong class="receipt-total">کۆی گشتی: ${formatDisplayMoney(invoice.total)} ${currencySymbol()}</strong><p>پارەدان: ${payment}</p><footer>${escapeHtml(settings.companyBio || "")}</footer></article>`;
     }
 
     function escapeHtml(value) {
@@ -4503,7 +4893,7 @@
     }
 
     function shareInvoice(invoice) {
-      const text = `${moduleState.storeSettings.companyName || "XURMA SALE"}\n${invoice.invoiceNumber || invoice.number || ""}\n${invoice.items.map((item) => `${item.name} × ${item.quantity}`).join("\n")}\nکۆی گشتی: ${formatMoney(invoice.total)} ${currencySymbol()}`;
+      const text = `${moduleState.storeSettings.companyName || "XURMA SALE"}\n${invoice.invoiceNumber || invoice.number || ""}\n${invoice.items.map((item) => `${item.name} × ${item.quantity}`).join("\n")}\nکۆی گشتی: ${formatDisplayMoney(invoice.total)} ${currencySymbol()}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
     }
 
@@ -4514,6 +4904,11 @@
     }
 
     function completeSale() {
+      if (isCompletingSale) return;
+      isCompletingSale = true;
+      const submitButton = byId("pos-complete-sale");
+      submitButton.disabled = true;
+      try {
       if (!hasPlan("monthly") && moduleState.invoices.length >= 10) {
         requirePlan("monthly", "زیاتر لە ١٠ فرۆشتن");
         return;
@@ -4543,7 +4938,7 @@
       const tax = window.xurmaCalculateTax(subtotal - discount);
       const cost = moduleState.cart.reduce((sum, item) => sum + item.costPrice * item.quantity, 0);
       const now = new Date();
-      const invoiceNumber = `XS-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}-${String(Date.now()).slice(-6)}`;
+      const invoiceNumber = `XS-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}-${getDeviceIdentifier()}-${Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, "0")}`;
       const invoice = {
         id: makeId("invoice"),
         invoiceNumber,
@@ -4640,12 +5035,20 @@
         button.classList.toggle("is-active", button.dataset.posPayment === "cash");
       });
       if (window.logXurmaActivity) {
-        window.logXurmaActivity("فرۆشتنی نوێ", `${invoiceNumber} · ${formatMoney(invoice.total)} ${currencySymbol()} · ${invoice.paymentMethod === "cash" ? "نەقد" : "قەرز"}`, "sale");
+        window.logXurmaActivity("فرۆشتنی نوێ", `${invoiceNumber} · ${formatDisplayMoney(invoice.total)} ${currencySymbol()} · ${invoice.paymentMethod === "cash" ? "نەقد" : "قەرز"}`, "sale");
       }
       refreshAllAccountingViews();
       closeModal(byId("sheet-pos-checkout"));
       showReceipt(invoice);
       showToast("فرۆشتن بە سەرکەوتوویی تۆمار کرا.");
+      } catch (error) {
+        console.error("XURMA SALE sale completion failed:", error);
+        showToast("فرۆشتنەکە تەواو نەبوو؛ جارێکی تر هەوڵ بدە.");
+      } finally {
+        isCompletingSale = false;
+        const creditSelected = byId("pos-payment-toggle").querySelector('[data-pos-payment="credit"].is-active');
+        submitButton.disabled = moduleState.cart.length === 0 || Boolean(creditSelected && !currentPosCustomer());
+      }
     }
 
     function printInvoice(invoice, targetId) {
@@ -4665,7 +5068,7 @@
         showToast("سەبەتەکە بەتاڵە.");
         return;
       }
-      const message = `${moduleState.storeSettings.companyName || "XURMA SALE"}\n${moduleState.cart.map((item) => `${item.name} × ${item.quantity} = ${formatMoney(item.unitPrice * item.quantity)} ${currencySymbol()}`).join("\n")}\nکۆی گشتی: ${formatMoney(cartSubtotal())} ${currencySymbol()}`;
+      const message = `${moduleState.storeSettings.companyName || "XURMA SALE"}\n${moduleState.cart.map((item) => `${item.name} × ${item.quantity} = ${formatDisplayMoney(item.unitPrice * item.quantity)} ${currencySymbol()}`).join("\n")}\nکۆی گشتی: ${formatDisplayMoney(cartSubtotal())} ${currencySymbol()}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank", "noopener");
     });
     byId("pos-scan-mode").addEventListener("click", () => {
@@ -4736,9 +5139,20 @@
       posHardwareBarcodeBuffer += event.key;
       posHardwareBarcodeLastKeyAt = now;
     });
-    byId("pos-product-search").addEventListener("input", renderPOS);
+    byId("pos-product-search").addEventListener("input", () => {
+      window.clearTimeout(posProductSearchTimer);
+      posProductSearchTimer = window.setTimeout(() => {
+        moduleState.posVisibleCount = 40;
+        renderPOS();
+      }, 180);
+    });
+    byId("pos-load-more").addEventListener("click", () => {
+      moduleState.posVisibleCount += 40;
+      renderPOS();
+    });
     byId("pos-sort").addEventListener("click", (event) => {
       moduleState.posSortAscending = !moduleState.posSortAscending;
+      moduleState.posVisibleCount = 40;
       event.currentTarget.setAttribute("aria-pressed", String(moduleState.posSortAscending));
       renderPOS();
     });
@@ -4858,7 +5272,7 @@
           }
         }
       }
-      renderPOS();
+      renderCart();
     });
     byId("pos-discount").addEventListener("input", renderCheckout);
     byId("pos-payment-toggle").addEventListener("click", (event) => {
@@ -4930,7 +5344,7 @@
           node("time", "", formatDate(invoiceDate(invoice)))
         );
         const summary = node("div", "sales-invoice-summary");
-        summary.append(node("strong", "", `${formatMoney(invoice.total)} ${currencySymbol()}`), node("span", "", `قازانج: ${formatMoney(invoice.profit || 0)} ${currencySymbol()}`));
+        summary.append(node("strong", "", `${formatDisplayMoney(invoice.total)} ${currencySymbol()}`), node("span", "", `قازانج: ${formatDisplayMoney(invoice.profit || 0)} ${currencySymbol()}`));
         card.append(top, meta, summary);
         list.append(card);
       });
@@ -5108,8 +5522,8 @@
         }
         ordered.forEach((group) => list.append(makeReportBreakdownCard(group.name, [
           ["ژمارەی دانە", formatMoney(group.quantity)],
-          ["فرۆشتن", `${formatMoney(group.revenue)} ${currencyName()}`],
-          ["قازانج", `${formatMoney(group.profit)} ${currencyName()}`, "is-profit"]
+          ["فرۆشتن", `${formatDisplayMoney(group.revenue)} ${currencyName()}`],
+          ["قازانج", `${formatDisplayMoney(group.profit)} ${currencyName()}`, "is-profit"]
         ])));
         return;
       }
@@ -5132,8 +5546,8 @@
           const customer = moduleState.customers.find((entry) => entry.id === group.customerId);
           list.append(makeReportBreakdownCard(group.name, [
             ["ژمارەی پسووڵە", formatMoney(group.count)],
-            ["کڕین", `${formatMoney(group.purchases)} ${currencyName()}`],
-            ["قەرزی ماوە", `${formatMoney(customer ? customerDebt(customer) : 0)} ${currencyName()}`]
+            ["کڕین", `${formatDisplayMoney(group.purchases)} ${currencyName()}`],
+            ["قەرزی ماوە", `${formatDisplayMoney(customer ? customerDebt(customer) : 0)} ${currencyName()}`]
           ]));
         });
         return;
@@ -5157,8 +5571,8 @@
           }
         });
         months.forEach((month) => list.append(makeReportBreakdownCard(`مانگی ${month.month}`, [
-          ["فرۆشتن", `${formatMoney(month.sales)} ${currencyName()}`],
-          ["قازانج", `${formatMoney(month.profit)} ${currencyName()}`, "is-profit"]
+          ["فرۆشتن", `${formatDisplayMoney(month.sales)} ${currencyName()}`],
+          ["قازانج", `${formatDisplayMoney(month.profit)} ${currencyName()}`, "is-profit"]
         ])));
         return;
       }
@@ -5193,8 +5607,8 @@
         const remaining = contracts.reduce((sum, installment) => sum + installmentRemaining(installment), 0);
         list.append(makeReportBreakdownCard("پوختەی قیستەکان", [
           ["کۆی گرێبەستەکان", formatMoney(contracts.length)],
-          ["پارەی وەرگیراو", `${formatMoney(collected)} ${currencyName()}`],
-          ["باڵانسی ماوە", `${formatMoney(remaining)} ${currencyName()}`]
+          ["پارەی وەرگیراو", `${formatDisplayMoney(collected)} ${currencyName()}`],
+          ["باڵانسی ماوە", `${formatDisplayMoney(remaining)} ${currencyName()}`]
         ]));
         return;
       }
@@ -5212,9 +5626,9 @@
         }, 0);
         const tax = rows.reduce((sum, row) => sum + (Number(row.invoice.taxAmount) || 0), 0);
         list.append(makeReportBreakdownCard("پوختەی باج", [
-          ["فرۆشی باج‌لێوەرگیراو", `${formatMoney(taxableSales)} ${currencyName()}`],
+          ["فرۆشی باج‌لێوەرگیراو", `${formatDisplayMoney(taxableSales)} ${currencyName()}`],
           ["ڕێژەی باج", `${new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(Number(moduleState.storeSettings.taxRate) || 0)}%`],
-          ["کۆی باجی وەرگیراو", `${formatMoney(tax)} ${currencyName()}`]
+          ["کۆی باجی وەرگیراو", `${formatDisplayMoney(tax)} ${currencyName()}`]
         ]));
       }
     }
@@ -5239,7 +5653,7 @@
       ordered.forEach(([name, group]) => {
         list.append(makeReportBreakdownCard(name, [
           ["ژمارەی خەرجی", formatMoney(group.count)],
-          ["کۆی خەرجی", `${formatMoney(group.amount)} ${currencyName()}`]
+          ["کۆی خەرجی", `${formatDisplayMoney(group.amount)} ${currencyName()}`]
         ]));
       });
     }
@@ -5277,11 +5691,11 @@
       }) : [];
       const totalExpenses = reportExpenses.reduce((total, expense) => total + Math.max(0, Number(expense.amount) || 0), 0);
       byId("reports-summary-quantity").textContent = formatMoney(summary.quantity);
-      byId("reports-summary-revenue").textContent = `${formatMoney(summary.revenue)} ${currencyName()}`;
-      byId("reports-summary-profit").textContent = `${formatMoney(summary.profit)} ${currencyName()}`;
-      byId("reports-summary-waste").textContent = `${formatMoney(wasteLoss)} ${currencyName()}`;
-      byId("reports-summary-expenses").textContent = `${formatMoney(totalExpenses)} ${currencyName()}`;
-      byId("reports-summary-net-profit").textContent = `${formatMoney(summary.profit - totalExpenses)} ${currencyName()}`;
+      byId("reports-summary-revenue").textContent = `${formatDisplayMoney(summary.revenue)} ${currencyName()}`;
+      byId("reports-summary-profit").textContent = `${formatDisplayMoney(summary.profit)} ${currencyName()}`;
+      byId("reports-summary-waste").textContent = `${formatDisplayMoney(wasteLoss)} ${currencyName()}`;
+      byId("reports-summary-expenses").textContent = `${formatDisplayMoney(totalExpenses)} ${currencyName()}`;
+      byId("reports-summary-net-profit").textContent = `${formatDisplayMoney(summary.profit - totalExpenses - wasteLoss)} ${currencyName()}`;
       renderReportsBreakdown(reportRows);
       renderReportsExpenseBreakdown(reportExpenses);
     }
@@ -5329,9 +5743,9 @@
       );
       const items = node("div", "invoice-detail-items");
       (invoice.items || []).forEach((item) => {
-        items.append(node("div", "invoice-detail-item", `${item.name} · ${formatMoney(item.quantity)} × ${formatMoney(item.unitPrice || item.price || 0)} ${currencySymbol()}`));
+        items.append(node("div", "invoice-detail-item", `${item.name} · ${formatMoney(item.quantity)} × ${formatDisplayMoney(item.unitPrice || item.price || 0)} ${currencySymbol()}`));
       });
-      content.append(items, node("strong", "invoice-detail-total", `کۆی گشتی: ${formatMoney(invoice.total)} ${currencySymbol()}`));
+      content.append(items, node("strong", "invoice-detail-total", `کۆی گشتی: ${formatDisplayMoney(invoice.total)} ${currencySymbol()}`));
       byId("sales-invoice-return").hidden = Boolean(invoice.returnedAt || invoice.status === "returned");
     }
 
@@ -5499,7 +5913,7 @@
     }
 
     function hasPendingLocalImages() {
-      return moduleState.products.some((product) => typeof product.image === "string" && /^data:image\//i.test(product.image)) ||
+      return moduleState.products.some((product) => typeof product.image === "string" && (/^data:image\//i.test(product.image) || product.image.startsWith("idb://img_"))) ||
         (typeof moduleState.storeSettings.logoDataUrl === "string" && /^data:image\//i.test(moduleState.storeSettings.logoDataUrl));
     }
 
@@ -5507,7 +5921,7 @@
       if (!currentAuthUser || !navigator.onLine) return !hasPendingLocalImages();
       const userId = currentAuthUser.id;
       const productImages = moduleState.products
-        .filter((product) => typeof product.image === "string" && /^data:image\//i.test(product.image))
+        .filter((product) => typeof product.image === "string" && (/^data:image\//i.test(product.image) || product.image.startsWith("idb://img_")))
         .map((product) => ({ id: product.id, source: product.image }));
       const uploadedProductImages = [];
       const originalLogo = moduleState.storeSettings.logoDataUrl;
@@ -5515,7 +5929,13 @@
 
       for (const productImage of productImages) {
         try {
-          const blob = await fetch(productImage.source).then((response) => response.blob());
+          const blob = productImage.source.startsWith("idb://img_")
+            ? await readPendingImage(productImage.source.slice("idb://".length))
+            : await fetch(productImage.source).then((response) => response.blob());
+          if (!blob) {
+            allUploadsSucceeded = false;
+            continue;
+          }
           const baseName = String(productImage.id || "product").replace(/[^a-zA-Z0-9._-]/g, "_") || "product";
           const extension = blob.type === "image/webp" ? "webp" : blob.type === "image/jpeg" ? "jpg" : "img";
           const optimized = await optimizeImage(imageFileFromBlob(blob, `${baseName}.${extension}`), 800);
@@ -5528,7 +5948,13 @@
             allUploadsSucceeded = false;
             continue;
           }
-          uploadedProductImages.push({ ...productImage, publicUrl });
+          uploadedProductImages.push({
+            ...productImage,
+            publicUrl,
+            pendingImageId: productImage.source.startsWith("idb://img_")
+              ? productImage.source.slice("idb://".length)
+              : ""
+          });
         } catch (error) {
           console.error(`XURMA SALE offline image sync failed for product ${productImage.id || "unknown"}:`, error);
           allUploadsSucceeded = false;
@@ -5576,6 +6002,14 @@
         if (!writeStorageAtomically(values)) return false;
         if (productsChanged) moduleState.products = products;
         if (settingsChanged) moduleState.storeSettings = settings;
+        for (const uploadedImage of uploadedProductImages) {
+          if (!uploadedImage.pendingImageId) continue;
+          try {
+            await deletePendingImage(uploadedImage.pendingImageId);
+          } catch (error) {
+            console.error(`XURMA SALE uploaded image ${uploadedImage.pendingImageId} could not be cleaned up:`, error);
+          }
+        }
         if (productsChanged && !screens.inventory.hidden) renderInventory();
         if (productsChanged && !screens.onlineStore.hidden) renderOnlineStore();
         if (settingsChanged) {
@@ -5630,7 +6064,9 @@
         "setting-instagram": settings.instagramUrl,
         "setting-tiktok": settings.tiktokUrl,
         "setting-website": settings.websiteUrl,
-        "setting-tax-rate": settings.taxRate
+        "setting-tax-rate": settings.taxRate,
+        "setting-display-currency": settings.displayCurrency || moduleState.currency,
+        "setting-iqd-usd-rate": settings.exchangeRateIqdPerUsd || defaultStoreSettings.exchangeRateIqdPerUsd
       };
       Object.entries(values).forEach(([id, value]) => {
         byId(id).value = value === null || value === undefined ? "" : String(value);
@@ -5673,9 +6109,10 @@
     }
 
     function saveStoreSettings(settings) {
-      if (saveCollection("xurma_store_settings", settings)) {
-        moduleState.storeSettings = settings;
-        const companyName = typeof settings.companyName === "string" ? settings.companyName.trim() : "";
+      const updatedSettings = { ...settings, updatedAt: new Date().toISOString() };
+      if (saveCollection("xurma_store_settings", updatedSettings)) {
+        moduleState.storeSettings = updatedSettings;
+        const companyName = typeof updatedSettings.companyName === "string" ? updatedSettings.companyName.trim() : "";
         if (companyName) {
           const nextProfiles = storeProfiles.map((profile) =>
             profile.id === activeStoreProfileId
@@ -5695,6 +6132,7 @@
         renderLowStock();
         renderExpiredItems();
         updatePrintCompanyHeader();
+        refreshAllAccountingViews();
         return true;
       }
       return false;
@@ -5844,7 +6282,9 @@
       const expiryAlertDays = numberFrom(byId("setting-expiry-days").value);
       const lowStockThreshold = numberFrom(byId("setting-low-stock").value);
       const taxRate = numberFrom(byId("setting-tax-rate").value);
-      if (!byId("setting-company-name").value.trim() || !Number.isInteger(expiryAlertDays) || expiryAlertDays < 0 || !Number.isInteger(lowStockThreshold) || lowStockThreshold < 0 || !Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) {
+      const exchangeRateIqdPerUsd = numberFrom(byId("setting-iqd-usd-rate").value);
+      const displayCurrency = byId("setting-display-currency").value;
+      if (!byId("setting-company-name").value.trim() || !Number.isInteger(expiryAlertDays) || expiryAlertDays < 0 || !Number.isInteger(lowStockThreshold) || lowStockThreshold < 0 || !Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100 || !Number.isFinite(exchangeRateIqdPerUsd) || exchangeRateIqdPerUsd <= 0 || !["IQD", "USD"].includes(displayCurrency)) {
         showToast("ناوی کۆمپانیا، ئاگادارکردنەوەی کۆگا و ڕێژەی باج بە دروستی بنووسە.");
         return;
       }
@@ -5864,7 +6304,9 @@
         websiteUrl: byId("setting-website").value.trim(),
         showProductQuantities: byId("setting-show-quantity").checked,
         showRetailPrice: byId("setting-show-price").checked,
-        taxRate
+        taxRate,
+        displayCurrency,
+        exchangeRateIqdPerUsd
       };
       if (saveStoreSettings(nextSettings)) {
         window.logXurmaActivity("ڕێکخستنەکانی فرۆشگا نوێکرانەوە", `${nextSettings.companyName} · باج ${nextSettings.taxRate}%`, "settings");
@@ -6117,7 +6559,10 @@
       const lowStockCount = moduleState.products.filter((product) =>
         product && productStock(product) <= (Number.isFinite(threshold) ? threshold : 0)
       ).length;
-      const amount = (value) => `${formatMoney(value)} ${currencySymbol()}`;
+      const dailyExpenses = moduleState.expenses.reduce((sum, expense) =>
+        sum + (dailyEodRecordDate(expense) === date ? Math.max(0, Number(expense.amount) || 0) : 0), 0
+      );
+      const amount = (value) => `${formatDisplayMoney(value)} ${currencySymbol()}`;
 
       byId("daily-eod-shop-name").textContent = moduleState.storeSettings.companyName || "XURMA SALE";
       byId("daily-eod-date").textContent = formatDate(date);
@@ -6125,7 +6570,7 @@
       byId("daily-eod-invoice-count").textContent = formatMoney(invoices.length);
       byId("daily-eod-cash-total").textContent = amount(cashSales);
       byId("daily-eod-credit-total").textContent = amount(creditSales);
-      byId("daily-eod-net-profit").textContent = amount(invoiceProfit - wasteLoss);
+      byId("daily-eod-net-profit").textContent = amount(invoiceProfit - dailyExpenses - wasteLoss);
       byId("daily-eod-debt-collected").textContent = amount(debtCollected);
       byId("daily-eod-installments-collected").textContent = amount(installmentsCollected);
       byId("daily-eod-purchases-total").textContent = amount(purchases);
@@ -6384,7 +6829,7 @@
       const cost = numberFrom(byId("product-cost").value);
       const selling = numberFrom(byId("product-selling").value);
       const profit = Number.isFinite(cost) && Number.isFinite(selling) ? selling - cost : 0;
-      byId("product-profit").textContent = `قازانج: ${formatMoney(profit)} ${currencySymbol()}`;
+      byId("product-profit").textContent = `قازانج: ${formatDisplayMoney(profit)} ${currencySymbol()}`;
     }
 
     byId("product-cost").addEventListener("input", updateProductProfit);
@@ -6443,8 +6888,11 @@
               (currentAuthUser ? currentAuthUser.id : null) !== selectedUserId) return null;
           if (publicUrl) {
             moduleState.productImage = publicUrl;
-            byId("product-image").src = publicUrl;
+            return publicUrl;
           }
+          const imageId = `img_${makeId("image").replace(/[^a-zA-Z0-9_-]/g, "")}`;
+          await savePendingImage(imageId, optimizedFile);
+          moduleState.productImage = `idb://${imageId}`;
           return moduleState.productImage;
         } catch (error) {
           if (selectionGeneration === productImageSelectionGeneration) {
@@ -7004,9 +7452,9 @@
       filterRow.append(filter);
       const stats = node("div", "customer-stat-grid");
       appendStat(stats, "ژمارەی کاڵای فرۆشراو", formatMoney(soldQuantity), "sold");
-      appendStat(stats, "نرخی فرۆشراوەکان", `${formatMoney(sales)} ${currencySymbol()}`, "revenue");
-      appendStat(stats, "قازانج", `${formatMoney(profit)} ${currencySymbol()}`, "profit");
-      appendStat(stats, "قەرزی ئێستا", `${formatMoney(customerDebt(customer))} ${currencySymbol()}`, "debt", () => {
+      appendStat(stats, "نرخی فرۆشراوەکان", `${formatDisplayMoney(sales)} ${currencySymbol()}`, "revenue");
+      appendStat(stats, "قازانج", `${formatDisplayMoney(profit)} ${currencySymbol()}`, "profit");
+      appendStat(stats, "قەرزی ئێستا", `${formatDisplayMoney(customerDebt(customer))} ${currencySymbol()}`, "debt", () => {
         byId("customer-debt-form").reset();
         byId("debt-amount").value = "";
         byId("debt-note").value = "";
@@ -7031,7 +7479,7 @@
         const top = node("div", "invoice-card-top");
         top.append(node("strong", "", invoice.number), node("span", "installment-status", formatDate(invoice.date)));
         const description = invoice.items.map((item) => `${item.name} × ${formatMoney(item.quantity)}`).join("، ");
-        card.append(top, node("p", "", description), node("p", "", `کۆی گشتی: ${formatMoney(invoice.total)} ${currencySymbol()} · پارەدراو: ${formatMoney(invoice.paid)} ${currencySymbol()}`));
+        card.append(top, node("p", "", description), node("p", "", `کۆی گشتی: ${formatDisplayMoney(invoice.total)} ${currencySymbol()} · پارەدراو: ${formatDisplayMoney(invoice.paid)} ${currencySymbol()}`));
         panel.append(card);
       });
     }
@@ -7051,8 +7499,8 @@
       const remaining = contracts.reduce((sum, item) => sum + installmentRemaining(item), 0);
       summary.append(
         makeInstallmentSummaryCard("ژمارەی قیستەکان", formatMoney(contracts.length)),
-        makeInstallmentSummaryCard("بڕی پارەی وەرگیراو", `${formatMoney(received)} ${currencySymbol()}`, "received"),
-        makeInstallmentSummaryCard("بڕی پارەی ماوە", `${formatMoney(remaining)} ${currencySymbol()}`, "remaining")
+        makeInstallmentSummaryCard("بڕی پارەی وەرگیراو", `${formatDisplayMoney(received)} ${currencySymbol()}`, "received"),
+        makeInstallmentSummaryCard("بڕی پارەی ماوە", `${formatDisplayMoney(remaining)} ${currencySymbol()}`, "remaining")
       );
       panel.append(summary);
       if (contracts.length === 0) {
@@ -7082,7 +7530,7 @@
       }
       const directDebt = directCustomerDebt(customer);
       if (action === "receive" && amount > directDebt) {
-        showToast(`بڕی وەرگیراو نابێت لە قەرزی ڕاستەوخۆی ماوە (${formatMoney(directDebt)} ${currencySymbol()}) زیاتر بێت.`);
+        showToast(`بڕی وەرگیراو نابێت لە قەرزی ڕاستەوخۆی ماوە (${formatDisplayMoney(directDebt)} ${currencySymbol()}) زیاتر بێت.`);
         return false;
       }
       const now = new Date().toISOString();
@@ -7137,7 +7585,7 @@
       moduleState.safeBalance = nextBalance;
       moduleState.safeTransactions = nextTransactions;
       if (window.logXurmaActivity) {
-        window.logXurmaActivity(action === "add" ? "قەرزی کڕیار زیاد کرا" : "قەرزی کڕیار وەرگیرا", `${customer.name} · ${formatMoney(amount)} ${currencySymbol()}`, "debt");
+        window.logXurmaActivity(action === "add" ? "قەرزی کڕیار زیاد کرا" : "قەرزی کڕیار وەرگیرا", `${customer.name} · ${formatDisplayMoney(amount)} ${currencySymbol()}`, "debt");
       }
       refreshAllAccountingViews();
       return true;
@@ -7156,7 +7604,7 @@
 
     function renderDirectDebtBalance(customer) {
       const debt = directCustomerDebt(customer);
-      byId("debt-direct-balance").textContent = `قەرزی ڕاستەوخۆی ماوە: ${formatMoney(debt)} ${currencySymbol()}`;
+      byId("debt-direct-balance").textContent = `قەرزی ڕاستەوخۆی ماوە: ${formatDisplayMoney(debt)} ${currencySymbol()}`;
       byId("debt-amount").max = byId("debt-action").value === "receive" ? String(debt) : "";
     }
 
@@ -7180,7 +7628,7 @@
     function renderQuickDebtBalance() {
       const customer = moduleState.customers.find((item) => item.id === byId("quick-debt-customer").value);
       const balance = customer ? directCustomerDebt(customer) : 0;
-      byId("quick-debt-balance").textContent = `قەرزی ڕاستەوخۆی ماوە: ${formatMoney(balance)} ${currencySymbol()}`;
+      byId("quick-debt-balance").textContent = `قەرزی ڕاستەوخۆی ماوە: ${formatDisplayMoney(balance)} ${currencySymbol()}`;
       byId("quick-debt-amount").max = byId("quick-debt-action").value === "receive" ? String(balance) : "";
     }
 
@@ -7262,8 +7710,8 @@
       const summary = byId("debts-summary");
       summary.replaceChildren(
         makeInstallmentSummaryCard("ژمارەی قەرزدارەکان", formatMoney(moduleState.customers.filter((customer) => directCustomerDebt(customer) > 0).length)),
-        makeInstallmentSummaryCard("کۆی قەرزی وەرگیراو", `${formatMoney(received)} ${currencySymbol()}`, "received"),
-        makeInstallmentSummaryCard("کۆی قەرزی ماوە", `${formatMoney(outstanding)} ${currencySymbol()}`, "remaining")
+        makeInstallmentSummaryCard("کۆی قەرزی وەرگیراو", `${formatDisplayMoney(received)} ${currencySymbol()}`, "received"),
+        makeInstallmentSummaryCard("کۆی قەرزی ماوە", `${formatDisplayMoney(outstanding)} ${currencySymbol()}`, "remaining")
       );
       document.querySelectorAll("[data-debt-tab]").forEach((tab) => {
         const active = tab.dataset.debtTab === moduleState.debtTab;
@@ -7279,7 +7727,7 @@
         debtors.forEach((customer) => {
           const card = node("article", "debtor-card");
           const top = node("div", "debtor-card-top");
-          top.append(node("strong", "", customer.name), node("span", "debtor-amount", `${formatMoney(directCustomerDebt(customer))} ${currencySymbol()}`));
+          top.append(node("strong", "", customer.name), node("span", "debtor-amount", `${formatDisplayMoney(directCustomerDebt(customer))} ${currencySymbol()}`));
           const phone = node("p", "debtor-phone", customer.phone || "ژمارەی مۆبایل تۆمار نەکراوە");
           const actions = node("div", "debtor-actions");
           const receive = node("button", "module-primary-button", "وەرگرتنی قەرز");
@@ -7314,7 +7762,7 @@
           node("span", "", customer ? customer.name : "کڕیاری سڕاوە"),
           node("span", "", record.note || formatDate(record.date)),
           node("time", "", formatDate(record.date)),
-          node("b", "", `${amountPrefix} ${formatMoney(record.amount)} ${currencySymbol()}`)
+          node("b", "", `${amountPrefix} ${formatDisplayMoney(record.amount)} ${currencySymbol()}`)
         );
         list.append(card);
       });
@@ -7442,9 +7890,9 @@
         ? `<img src="${escapeHtml(settings.logoDataUrl)}" alt="">`
         : "";
       const remainingText = remainingAfter > 0
-        ? `${formatMoney(remainingAfter)} ${currencySymbol()}`
-        : `تەواو بووە (${formatMoney(0)} ${currencySymbol()})`;
-      return `<article class="receipt-document installment-payment-receipt" dir="rtl"><header>${logo}<h1>${escapeHtml(settings.companyName || "XURMA SALE")}</h1><p>${escapeHtml(settings.address || "")}</p><p>${escapeHtml([settings.phone1, settings.phone2].filter(Boolean).join(" · "))}</p></header><h2>وەسڵی وەرگرتنی قیست</h2><p>ژمارەی وەسڵ: #${escapeHtml(payment.receiptNumber || "")}</p><p>بەرواری پارەدان: ${escapeHtml(formatDate(payment.date || payment.timestamp))}</p><div class="installment-receipt-facts"><p><span>ناوی کڕیار</span><strong>${escapeHtml(customer ? customer.name : customerName(installment.customerId))}</strong></p><p><span>ناوی کاڵا / گرێبەست</span><strong>${escapeHtml(installment.itemTitle || "")}</strong></p><p><span>کۆی گشتی نرخی قیست</span><strong>${formatMoney(totalAmount)} ${currencySymbol()}</strong></p><p class="is-paid-now"><span>بڕی پارەی وەرگیراو لەم وەسڵەدا</span><strong>${formatMoney(payment.amount)} ${currencySymbol()}</strong></p><p><span>کۆی گشتی پارەدراو تا ئێستا</span><strong>${formatMoney(paidAfter)} ${currencySymbol()}</strong></p><p class="is-balance"><span>بڕی قیستی ماوە لەسەر کڕیار</span><strong>${remainingText}</strong></p><p><span>بەرواری قیستی داهاتوو</span><strong>${remainingAfter > 0 ? escapeHtml(formatDate(payment.nextDueDate || installment.nextDueDate)) : "تەواو بووە"}</strong></p>${payment.note ? `<p><span>تێبینی</span><strong>${escapeHtml(payment.note)}</strong></p>` : ""}</div><footer>${escapeHtml(settings.companyBio || "")}</footer></article>`;
+        ? `${formatDisplayMoney(remainingAfter)} ${currencySymbol()}`
+        : `تەواو بووە (${formatDisplayMoney(0)} ${currencySymbol()})`;
+      return `<article class="receipt-document installment-payment-receipt" dir="rtl"><header>${logo}<h1>${escapeHtml(settings.companyName || "XURMA SALE")}</h1><p>${escapeHtml(settings.address || "")}</p><p>${escapeHtml([settings.phone1, settings.phone2].filter(Boolean).join(" · "))}</p></header><h2>وەسڵی وەرگرتنی قیست</h2><p>ژمارەی وەسڵ: #${escapeHtml(payment.receiptNumber || "")}</p><p>بەرواری پارەدان: ${escapeHtml(formatDate(payment.date || payment.timestamp))}</p><div class="installment-receipt-facts"><p><span>ناوی کڕیار</span><strong>${escapeHtml(customer ? customer.name : customerName(installment.customerId))}</strong></p><p><span>ناوی کاڵا / گرێبەست</span><strong>${escapeHtml(installment.itemTitle || "")}</strong></p><p><span>کۆی گشتی نرخی قیست</span><strong>${formatDisplayMoney(totalAmount)} ${currencySymbol()}</strong></p><p class="is-paid-now"><span>بڕی پارەی وەرگیراو لەم وەسڵەدا</span><strong>${formatDisplayMoney(payment.amount)} ${currencySymbol()}</strong></p><p><span>کۆی گشتی پارەدراو تا ئێستا</span><strong>${formatDisplayMoney(paidAfter)} ${currencySymbol()}</strong></p><p class="is-balance"><span>بڕی قیستی ماوە لەسەر کڕیار</span><strong>${remainingText}</strong></p><p><span>بەرواری قیستی داهاتوو</span><strong>${remainingAfter > 0 ? escapeHtml(formatDate(payment.nextDueDate || installment.nextDueDate)) : "تەواو بووە"}</strong></p>${payment.note ? `<p><span>تێبینی</span><strong>${escapeHtml(payment.note)}</strong></p>` : ""}</div><footer>${escapeHtml(settings.companyBio || "")}</footer></article>`;
     }
 
     function installmentContractMarkup(installment) {
@@ -7452,12 +7900,12 @@
       const customer = moduleState.customers.find((entry) => entry.id === installment.customerId);
       const payments = installmentPaymentHistory(installment).slice().reverse();
       const paymentRows = payments.map((payment) =>
-        `<tr><td>#${escapeHtml(payment.receiptNumber)}</td><td>${escapeHtml(formatDate(payment.date || payment.timestamp))}</td><td>${formatMoney(payment.amount)} ${currencySymbol()}</td><td>${formatMoney(payment.remainingAfter)} ${currencySymbol()}</td><td>${escapeHtml(payment.note || "")}</td></tr>`
+        `<tr><td>#${escapeHtml(payment.receiptNumber)}</td><td>${escapeHtml(formatDate(payment.date || payment.timestamp))}</td><td>${formatDisplayMoney(payment.amount)} ${currencySymbol()}</td><td>${formatDisplayMoney(payment.remainingAfter)} ${currencySymbol()}</td><td>${escapeHtml(payment.note || "")}</td></tr>`
       ).join("");
       const logo = settings.logoDataUrl
         ? `<img src="${escapeHtml(settings.logoDataUrl)}" alt="">`
         : "";
-      return `<article class="receipt-document installment-contract-document" dir="rtl"><header>${logo}<h1>${escapeHtml(settings.companyName || "XURMA SALE")}</h1><p>${escapeHtml(settings.address || "")}</p><p>${escapeHtml([settings.phone1, settings.phone2].filter(Boolean).join(" · "))}</p></header><h2>کەشفی قیست</h2><p>ناوی کڕیار: ${escapeHtml(customer ? customer.name : customerName(installment.customerId))}</p><p>ژمارەی مۆبایل: ${escapeHtml(customer ? customer.phone || "" : "")}</p><p>ناوی کاڵا / گرێبەست: ${escapeHtml(installment.itemTitle || "")}</p><p>دۆخ: ${installmentStatus(installment) === "completed" ? "تەواو" : "چالاک"}</p><p>بەرواری قیستی داهاتوو: ${escapeHtml(formatDate(installment.nextDueDate))}</p><p>کۆی گشتی قیست: ${formatMoney(installment.totalAmount)} ${currencySymbol()}</p><p>کۆی پارەی وەرگیراو: ${formatMoney(installment.paidAmount)} ${currencySymbol()}</p><p>بڕی قیستی ماوە: ${formatMoney(installmentRemaining(installment))} ${currencySymbol()}</p><h2>وەسڵەکانی پارەدان</h2><table><thead><tr><th>ژمارەی وەسڵ</th><th>بەروار</th><th>پارەی وەرگیراو</th><th>ماوە دوای پارەدان</th><th>تێبینی</th></tr></thead><tbody>${paymentRows || `<tr><td colspan="5">هیچ پارەدانێک تۆمار نەکراوە</td></tr>`}</tbody></table><footer>${escapeHtml(settings.companyBio || "")}</footer></article>`;
+      return `<article class="receipt-document installment-contract-document" dir="rtl"><header>${logo}<h1>${escapeHtml(settings.companyName || "XURMA SALE")}</h1><p>${escapeHtml(settings.address || "")}</p><p>${escapeHtml([settings.phone1, settings.phone2].filter(Boolean).join(" · "))}</p></header><h2>کەشفی قیست</h2><p>ناوی کڕیار: ${escapeHtml(customer ? customer.name : customerName(installment.customerId))}</p><p>ژمارەی مۆبایل: ${escapeHtml(customer ? customer.phone || "" : "")}</p><p>ناوی کاڵا / گرێبەست: ${escapeHtml(installment.itemTitle || "")}</p><p>دۆخ: ${installmentStatus(installment) === "completed" ? "تەواو" : "چالاک"}</p><p>بەرواری قیستی داهاتوو: ${escapeHtml(formatDate(installment.nextDueDate))}</p><p>کۆی گشتی قیست: ${formatDisplayMoney(installment.totalAmount)} ${currencySymbol()}</p><p>کۆی پارەی وەرگیراو: ${formatDisplayMoney(installment.paidAmount)} ${currencySymbol()}</p><p>بڕی قیستی ماوە: ${formatDisplayMoney(installmentRemaining(installment))} ${currencySymbol()}</p><h2>وەسڵەکانی پارەدان</h2><table><thead><tr><th>ژمارەی وەسڵ</th><th>بەروار</th><th>پارەی وەرگیراو</th><th>ماوە دوای پارەدان</th><th>تێبینی</th></tr></thead><tbody>${paymentRows || `<tr><td colspan="5">هیچ پارەدانێک تۆمار نەکراوە</td></tr>`}</tbody></table><footer>${escapeHtml(settings.companyBio || "")}</footer></article>`;
     }
 
     function showInstallmentPaymentReceipt(installment, payment) {
@@ -7475,9 +7923,9 @@
       statusElement.textContent = status === "completed" ? "تەواو" : "چالاک";
       statusElement.className = `installment-status${status === "completed" ? " is-complete" : ""}`;
       byId("installment-details-next-due").textContent = `بەرواری قیستی داهاتوو: ${formatDate(installment.nextDueDate)}`;
-      byId("installment-details-total").textContent = `${formatMoney(installment.totalAmount)} ${currencySymbol()}`;
-      byId("installment-details-paid").textContent = `${formatMoney(installment.paidAmount)} ${currencySymbol()}`;
-      byId("installment-details-remaining").textContent = `${formatMoney(installmentRemaining(installment))} ${currencySymbol()}`;
+      byId("installment-details-total").textContent = `${formatDisplayMoney(installment.totalAmount)} ${currencySymbol()}`;
+      byId("installment-details-paid").textContent = `${formatDisplayMoney(installment.paidAmount)} ${currencySymbol()}`;
+      byId("installment-details-remaining").textContent = `${formatDisplayMoney(installmentRemaining(installment))} ${currencySymbol()}`;
       const collect = byId("installment-details-collect");
       collect.disabled = status === "completed";
       collect.onclick = () => openInstallmentCollection(installment.id);
@@ -7495,8 +7943,8 @@
         copy.append(
           node("strong", "", `#${payment.receiptNumber}`),
           node("span", "", formatDate(payment.date || payment.timestamp)),
-          node("span", "installment-payment-amount", `+ ${formatMoney(payment.amount)} ${currencySymbol()}`),
-          node("span", "installment-payment-balance", `ماوە: ${formatMoney(payment.remainingAfter)} ${currencySymbol()}`)
+          node("span", "installment-payment-amount", `+ ${formatDisplayMoney(payment.amount)} ${currencySymbol()}`),
+          node("span", "installment-payment-balance", `ماوە: ${formatDisplayMoney(payment.remainingAfter)} ${currencySymbol()}`)
         );
         if (payment.note) {
           copy.append(node("small", "", payment.note));
@@ -7528,7 +7976,7 @@
       const remaining = installment ? installmentRemaining(installment) : 0;
       const remainingAfter = Math.max(0, remaining - (Number.isFinite(amount) ? amount : 0));
       byId("collect-installment-preview").textContent =
-        `بڕی ماوە دوای ئەم پارەدانە: ${formatMoney(remainingAfter)} ${currencySymbol()}`;
+        `بڕی ماوە دوای ئەم پارەدانە: ${formatDisplayMoney(remainingAfter)} ${currencySymbol()}`;
     }
 
     function openInstallmentCollection(installmentId) {
@@ -7540,7 +7988,7 @@
       const customer = moduleState.customers.find((entry) => entry.id === installment.customerId);
       byId("collect-installment-customer").textContent = customer ? customer.name : customerName(installment.customerId);
       byId("collect-installment-item").textContent = `ناوی کاڵا: ${installment.itemTitle}`;
-      byId("collect-installment-remaining").textContent = `${formatMoney(installmentRemaining(installment))} ${currencySymbol()}`;
+      byId("collect-installment-remaining").textContent = `${formatDisplayMoney(installmentRemaining(installment))} ${currencySymbol()}`;
       byId("collect-installment-amount").value = String(Math.min(Number(installment.monthlyAmount) || installmentRemaining(installment), installmentRemaining(installment)));
       byId("collect-installment-date").value = todayISO();
       byId("collect-installment-note").value = "";
@@ -7629,13 +8077,13 @@
       );
       const customer = node("p", "", `کڕیار: ${customerName(installment.customerId)}`);
       customer.hidden = !showCustomer;
-      const monthly = node("p", "", `قیستی مانگانە: ${formatMoney(installment.monthlyAmount)} ${currencySymbol()}`);
+      const monthly = node("p", "", `قیستی مانگانە: ${formatDisplayMoney(installment.monthlyAmount)} ${currencySymbol()}`);
       const progressWrap = node("div", "installment-progress");
       const progress = node("span");
       const percent = installment.totalAmount > 0 ? Math.min(100, Math.round((installment.paidAmount / installment.totalAmount) * 100)) : 0;
       progress.style.width = `${percent}%`;
       progressWrap.append(progress);
-      const progressText = node("p", "", `پارەدراو ${formatMoney(installment.paidAmount)} لە ${formatMoney(installment.totalAmount)} ${currencySymbol()}`);
+      const progressText = node("p", "", `پارەدراو ${formatDisplayMoney(installment.paidAmount)} لە ${formatDisplayMoney(installment.totalAmount)} ${currencySymbol()}`);
       const bottom = node("div", "installment-card-bottom");
       bottom.append(node("p", "", `بەرواری قیستی داهاتوو: ${formatDate(installment.nextDueDate)}`));
       const collect = node("button", "installment-collect", "وەرگرتنی قیست");
@@ -7654,12 +8102,12 @@
       const summary = byId("installment-summary");
       summary.replaceChildren(
         makeInstallmentSummaryCard("ژمارەی قیستەکان", formatMoney(activeContracts.length)),
-        makeInstallmentSummaryCard("بڕی پارەی وەرگیراو", `${formatMoney(received)} ${currencySymbol()}`, "received"),
-        makeInstallmentSummaryCard("بڕی پارەی ماوە", `${formatMoney(remaining)} ${currencySymbol()}`, "remaining")
+        makeInstallmentSummaryCard("بڕی پارەی وەرگیراو", `${formatDisplayMoney(received)} ${currencySymbol()}`, "received"),
+        makeInstallmentSummaryCard("بڕی پارەی ماوە", `${formatDisplayMoney(remaining)} ${currencySymbol()}`, "remaining")
       );
       const dueTotal = activeContracts.reduce((sum, item) => sum + dueAmount(item), 0);
       const dueCard = byId("due-total-card");
-      dueCard.replaceChildren(node("span", "", "کۆی ئەو قیستانەی کاتی وەرگرتنیان هاتووە"), node("strong", "", `IQD ${formatMoney(dueTotal)}`));
+      dueCard.replaceChildren(node("span", "", "کۆی ئەو قیستانەی کاتی وەرگرتنیان هاتووە"), node("strong", "", `${formatDisplayMoney(dueTotal)} ${currencySymbol()}`));
     }
 
     function renderInstallments() {
@@ -7796,9 +8244,9 @@
         moduleState.safeTransactions = nextTransactions;
         closeModal(byId("modal-add-installment"));
         if (window.logXurmaActivity) {
-          window.logXurmaActivity("قیستی نوێ تۆمار کرا", `${itemTitle} · ${formatMoney(totalAmount)} ${currencySymbol()}`, "installment");
+          window.logXurmaActivity("قیستی نوێ تۆمار کرا", `${itemTitle} · ${formatDisplayMoney(totalAmount)} ${currencySymbol()}`, "installment");
           if (downPayment > 0) {
-            window.logXurmaActivity("پێشەکی قیست وەرگیرا", `${customerName(customerId)} · ${formatMoney(downPayment)} ${currencySymbol()}`, "installment");
+            window.logXurmaActivity("پێشەکی قیست وەرگیرا", `${customerName(customerId)} · ${formatDisplayMoney(downPayment)} ${currencySymbol()}`, "installment");
           }
         }
         refreshAllAccountingViews();
@@ -7866,7 +8314,7 @@
       moduleState.safeBalance = nextBalance;
       moduleState.safeTransactions = nextTransactions;
       if (window.logXurmaActivity) {
-        window.logXurmaActivity("وەرگرتنی قیست", `${installment.itemTitle} · ${customerName(installment.customerId)} · ${formatMoney(amount)} ${currencySymbol()}`, "installment");
+        window.logXurmaActivity("وەرگرتنی قیست", `${installment.itemTitle} · ${customerName(installment.customerId)} · ${formatDisplayMoney(amount)} ${currencySymbol()}`, "installment");
       }
       refreshAllAccountingViews();
       const detailsSheet = byId("sheet-installment-details");
@@ -7875,7 +8323,7 @@
       }
       closeModal(byId("sheet-collect-installment"));
       showInstallmentPaymentReceipt(updated, payment);
-      showToast(`${formatMoney(amount)} ${currencySymbol()} وەک قیست وەرگیرا.`);
+      showToast(`${formatDisplayMoney(amount)} ${currencySymbol()} وەک قیست وەرگیرا.`);
     });
 
     document.addEventListener("click", (event) => {
@@ -7900,9 +8348,9 @@
         `ژمارە: #${payment.receiptNumber}`,
         `کڕیار: ${customer ? customer.name : customerName(installment.customerId)}`,
         `کاڵا: ${installment.itemTitle}`,
-        `پارەی وەرگیراو: ${formatMoney(payment.amount)} ${currencySymbol()}`,
-        `کۆی پارەدراو: ${formatMoney(payment.paidAfter)} ${currencySymbol()}`,
-        `بڕی قیستی ماوە: ${formatMoney(payment.remainingAfter)} ${currencySymbol()}`
+        `پارەی وەرگیراو: ${formatDisplayMoney(payment.amount)} ${currencySymbol()}`,
+        `کۆی پارەدراو: ${formatDisplayMoney(payment.paidAfter)} ${currencySymbol()}`,
+        `بڕی قیستی ماوە: ${formatDisplayMoney(payment.remainingAfter)} ${currencySymbol()}`
       ].join("\n");
       window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
     });
@@ -7956,10 +8404,10 @@
             .reduce((sum, purchase) => sum + Math.max(0, Number(purchase.total || 0) - Number(purchase.paidAmount || 0)), 0);
           const card = node("article", "supplier-card");
           const top = node("div", "purchase-card-top");
-          top.append(node("strong", "", supplier.name), node("span", "supplier-balance", `${formatMoney(outstanding)} ${currencySymbol()}`));
+          top.append(node("strong", "", supplier.name), node("span", "supplier-balance", `${formatDisplayMoney(outstanding)} ${currencySymbol()}`));
           card.append(top);
           card.append(node("p", "", `${supplier.phone}${supplier.address ? ` · ${supplier.address}` : ""}`));
-          card.append(node("p", "supplier-debt-line", `بڕی قەرز / حسابی ماوە: ${formatMoney(outstanding)} ${currencySymbol()}`));
+          card.append(node("p", "supplier-debt-line", `بڕی قەرز / حسابی ماوە: ${formatDisplayMoney(outstanding)} ${currencySymbol()}`));
           if (supplier.notes) {
             card.append(node("p", "purchase-note", supplier.notes));
           }
@@ -8001,7 +8449,7 @@
         card.append(node("h2", "purchase-item-title", purchase.itemName));
         const detail = node("div", "purchase-card-detail");
         detail.append(
-          node("span", "", `کۆی گشتی: ${formatMoney(purchase.total)} ${currencySymbol()}`),
+          node("span", "", `کۆی گشتی: ${formatDisplayMoney(purchase.total)} ${currencySymbol()}`),
           node("span", "", `ژمارەی کاڵاکان: ${formatMoney(purchase.quantity)}`)
         );
         card.append(detail);
@@ -8032,7 +8480,7 @@
       }
       moduleState.selectedSupplierId = supplier.id;
       byId("supplier-payment-title").textContent = `پارەدان بە ${supplier.name}`;
-      byId("supplier-payment-balance").textContent = `قەرزی ماوە: ${formatMoney(outstanding)} ${currencySymbol()}`;
+      byId("supplier-payment-balance").textContent = `قەرزی ماوە: ${formatDisplayMoney(outstanding)} ${currencySymbol()}`;
       byId("supplier-payment-form").reset();
       byId("supplier-payment-amount").max = String(Math.floor(outstanding));
       byId("supplier-payment-amount").value = String(Math.floor(outstanding));
@@ -8212,7 +8660,7 @@
         moduleState.safeTransactions = nextTransactions;
         closeModal(byId("sheet-add-purchase"));
         if (window.logXurmaActivity) {
-          window.logXurmaActivity("کڕینی نوێ تۆمار کرا", `${purchase.itemName} · ${formatMoney(total)} ${currencySymbol()} · ${purchase.paymentMethod === "cash" ? "نەقد" : "قەرز"}`, "purchase");
+          window.logXurmaActivity("کڕینی نوێ تۆمار کرا", `${purchase.itemName} · ${formatDisplayMoney(total)} ${currencySymbol()} · ${purchase.paymentMethod === "cash" ? "نەقد" : "قەرز"}`, "purchase");
         }
         refreshAllAccountingViews();
         showToast(matchingProduct ? "کڕینەکە تۆمار کرا و کۆگای کاڵاکە نوێکرایەوە." : "کڕینەکە تۆمار کرا.");
@@ -8276,7 +8724,7 @@
         moduleState.safeTransactions = nextTransactions;
         closeModal(byId("sheet-pay-supplier"));
         if (window.logXurmaActivity) {
-          window.logXurmaActivity("پارەدان بە دابینکەر", `${supplier.name} · ${formatMoney(amount)} ${currencySymbol()}`, "purchase");
+          window.logXurmaActivity("پارەدان بە دابینکەر", `${supplier.name} · ${formatDisplayMoney(amount)} ${currencySymbol()}`, "purchase");
         }
         refreshAllAccountingViews();
         showToast("پارەدان بە دابینکەر تۆمار کرا.");
@@ -8589,7 +9037,7 @@
     byId("expense-category-cancel-edit").addEventListener("click", resetExpenseCategoryForm);
 
     function renderSafe() {
-      byId("safe-balance").textContent = `${formatMoney(moduleState.safeBalance)} ${currencySymbol()}`;
+      byId("safe-balance").textContent = `${formatDisplayMoney(moduleState.safeBalance)} ${currencySymbol()}`;
       const list = byId("safe-transaction-list");
       list.replaceChildren();
       const transactions = moduleState.safeTransactions.slice().sort((left, right) =>
@@ -8611,7 +9059,7 @@
           node("strong", "", deposit ? "پارە دانان" : "پارە ڕاکێشان"),
           node("span", "", `${formatDate(transaction.date)}${transaction.note ? ` · ${transaction.note}` : ""}`)
         );
-        const amount = node("strong", "safe-transaction-amount", `${deposit ? "+" : "−"} ${formatMoney(transaction.amount)} ${currencySymbol()}`);
+        const amount = node("strong", "safe-transaction-amount", `${deposit ? "+" : "−"} ${formatDisplayMoney(transaction.amount)} ${currencySymbol()}`);
         card.append(icon, content, amount);
         list.append(card);
       });
@@ -8660,7 +9108,7 @@
         moduleState.safeBalance = nextBalance;
         moduleState.safeTransactions = nextTransactions;
         closeModal(byId("sheet-safe-form"));
-        window.logXurmaActivity(deposit ? "پارە بۆ قاسە زیاد کرا" : "پارە لە قاسە ڕاکێشرا", `${formatMoney(amount)} ${currencySymbol()} · ${date}`, "safe");
+        window.logXurmaActivity(deposit ? "پارە بۆ قاسە زیاد کرا" : "پارە لە قاسە ڕاکێشرا", `${formatDisplayMoney(amount)} ${currencySymbol()} · ${date}`, "safe");
         refreshAllAccountingViews();
         showToast(deposit ? "پارەکە بۆ قاسە زیاد کرا." : "پارەکە لە قاسە ڕاکێشرا.");
       }
@@ -9012,9 +9460,9 @@
         moduleState.waste = nextWaste;
         moduleState.selectedWasteProductId = null;
         closeModal(byId("sheet-add-waste"));
-        window.logXurmaActivity("کاڵای بەفیڕۆچوو تۆمار کرا", `${product.name} · ${quantity} دانە · زیان ${formatMoney(lossAmount)} ${currencySymbol()}`, "waste");
+        window.logXurmaActivity("کاڵای بەفیڕۆچوو تۆمار کرا", `${product.name} · ${quantity} دانە · زیان ${formatDisplayMoney(lossAmount)} ${currencySymbol()}`, "waste");
         refreshAllAccountingViews();
-        showToast(`کاڵای بەفیڕۆچوو تۆمار کرا؛ زیان: ${formatMoney(lossAmount)} ${currencySymbol()}.`);
+        showToast(`کاڵای بەفیڕۆچوو تۆمار کرا؛ زیان: ${formatDisplayMoney(lossAmount)} ${currencySymbol()}.`);
       }
     });
 
@@ -9045,7 +9493,7 @@
         top.append(node("strong", "", record.productName), node("span", "inventory-pill is-danger", `-${formatMoney(record.qty)} دانە`));
         const details = node("div", "waste-record-details");
         details.append(
-          node("span", "waste-loss", `زیان: ${formatMoney(record.lossAmount)} ${currencySymbol()}`),
+          node("span", "waste-loss", `زیان: ${formatDisplayMoney(record.lossAmount)} ${currencySymbol()}`),
           node("span", "", formatDate(record.date))
         );
         card.append(top, details, node("p", "waste-reason", `هۆکار: ${record.reason || "تۆمار نەکراوە"}`));
@@ -9081,7 +9529,7 @@
         const card = node("article", "delivery-city-card");
         const copy = node("div", "delivery-city-copy");
         copy.append(node("strong", "", city.name));
-        copy.append(node("span", "delivery-city-fee", `نرخی گەیاندن: ${formatMoney(city.fee)} ${currencySymbol()}`));
+        copy.append(node("span", "delivery-city-fee", `نرخی گەیاندن: ${formatDisplayMoney(city.fee)} ${currencySymbol()}`));
         const actions = node("div", "delivery-city-actions");
         const edit = node("button", "city-icon-button");
         edit.type = "button";
@@ -9166,20 +9614,27 @@
 
   }
 
-  initModules();
-  let initialLanguage = "ckb";
-  try {
-    const storedLanguage = localStorage.getItem("xurma_language");
-    if (storedLanguage && Object.prototype.hasOwnProperty.call(I18N, storedLanguage)) {
-      initialLanguage = storedLanguage;
+  async function startApplication() {
+    await initModules();
+    let initialLanguage = "ckb";
+    try {
+      const storedLanguage = localStorage.getItem("xurma_language");
+      if (storedLanguage && Object.prototype.hasOwnProperty.call(I18N, storedLanguage)) {
+        initialLanguage = storedLanguage;
+      }
+    } catch (error) {
+      console.error("XURMA SALE language initialization error:", error);
     }
-  } catch (error) {
-    console.error("XURMA SALE language initialization error:", error);
+    applyLanguage(initialLanguage);
+    renderSlide();
+    renderSurveyStep();
+    applyTheme(currentTheme, false);
+    icons();
+    startSplash();
   }
-  applyLanguage(initialLanguage);
-  renderSlide();
-  renderSurveyStep();
-  applyTheme(currentTheme, false);
-  icons();
-  startSplash();
+
+  startApplication().catch((error) => {
+    console.error("XURMA SALE application initialization failed:", error);
+    showToast("بەرنامەکە نەتوانرا تەواو باربکرێت.");
+  });
 })();

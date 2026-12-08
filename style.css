@@ -6647,6 +6647,7 @@ button.customer-stat {
 }
 
 .store-settings-card input:not([type="checkbox"]),
+.store-settings-card select,
 .store-settings-card textarea {
   width: 100%;
   min-height: 48px;
@@ -6667,9 +6668,16 @@ button.customer-stat {
 }
 
 .store-settings-card input:focus,
+.store-settings-card select:focus,
 .store-settings-card textarea:focus {
   border-color: var(--brand-primary);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 14%, transparent);
+}
+
+.inventory-load-more,
+.pos-load-more {
+  width: calc(100% - 32px);
+  margin: 14px 16px 24px;
 }
 
 .phone-input-wrap {

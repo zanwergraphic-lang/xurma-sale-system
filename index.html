@@ -670,6 +670,12 @@
               <div class="form-field"><label for="setting-tax-rate">ڕێژەی باج (%)</label><input id="setting-tax-rate" name="taxRate" type="number" inputmode="decimal" min="0" max="100" step="0.01" required></div>
               <p class="settings-help">ڕێژەی باج بنووسە وەک ڕێژەی سەدی (نموونە: 15 واتا 15%)</p>
             </section>
+            <section class="store-settings-card" aria-labelledby="currency-settings-title">
+              <h2 id="currency-settings-title"><i class="ph-duotone ph-currency-circle-dollar" aria-hidden="true"></i> ڕێکخستنی دراو</h2>
+              <div class="form-field"><label for="setting-display-currency">دراوی پیشاندان</label><select id="setting-display-currency" name="displayCurrency"><option value="IQD">دیناری عێراقی (IQD)</option><option value="USD">دۆلاری ئەمریکی (USD)</option></select></div>
+              <div class="form-field"><label for="setting-iqd-usd-rate">نرخی گۆڕینی ١ دۆلار بە دینار</label><input id="setting-iqd-usd-rate" name="exchangeRateIqdPerUsd" type="number" inputmode="decimal" min="0.000001" step="any" required></div>
+              <p class="settings-help">بڕە پارە هەڵگیراوەکان ناگۆڕدرێن؛ تەنها بڕی پیشاندراو بە نرخی گۆڕین دەگۆڕێت.</p>
+            </section>
             <button class="module-primary-button settings-submit" type="submit">نوێکردنەوە</button>
           </form>
         </div>
@@ -730,6 +736,7 @@
             <div class="inventory-category-chips" id="inventory-category-chips" role="group" aria-label="پاڵاوتن بە هاوپۆل"></div>
             <div class="inventory-kpis" id="inventory-kpis" aria-live="polite"></div>
             <div class="module-list inventory-products-list" id="inventory-products-list" aria-live="polite"></div>
+            <button class="module-secondary-button inventory-load-more" id="inventory-load-more" type="button" hidden>زیاتر پیشان بدە</button>
           </div>
         </div>
       </section>
@@ -763,6 +770,7 @@
             </div>
             <div class="inventory-category-chips pos-category-chips" id="pos-category-chips" role="group" aria-label="پاڵاوتن بە هاوپۆل"></div>
             <div class="pos-product-grid" id="pos-product-grid" aria-live="polite"></div>
+            <button class="module-secondary-button pos-load-more" id="pos-load-more" type="button" hidden>زیاتر پیشان بدە</button>
           </div>
         </div>
         <div class="pos-cart-bar" id="pos-cart-bar">
