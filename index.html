@@ -276,6 +276,7 @@
                 <button class="action-card" type="button" data-open-screen="categories"><span class="action-icon icon-plum"><i class="ph-duotone ph-squares-four" aria-hidden="true"></i></span><span>هاوپۆل</span></button>
                 <button class="action-card" type="button" data-open-screen="purchases"><span class="action-icon icon-blue"><i class="ph-duotone ph-shopping-bag-open" aria-hidden="true"></i></span><span>کڕینەکان</span></button>
                 <button class="action-card" type="button" data-open-screen="safe"><span class="action-icon icon-rose"><i class="ph-duotone ph-vault" aria-hidden="true"></i></span><span>قاسە</span></button>
+                <button class="action-card expense-dashboard-card" type="button" data-open-screen="expenses"><span class="action-icon icon-terracotta"><i class="ph-duotone ph-wallet" aria-hidden="true"></i></span><span class="expense-dashboard-copy">خەرجییەکان<small>تۆمارکردن و جۆرەکانی خەرجی</small></span></button>
               </div>
             </section>
 
@@ -818,9 +819,12 @@
               <label class="reports-filter-field">
                 <span>بەروار</span>
                 <select id="reports-date-filter" aria-label="پاڵاوتن بە بەروار">
-                  <option value="this-month">ئەم مانگە</option>
+                  <option value="today">ئەمڕۆ</option>
+                  <option value="week">ئەم هەفتەیە</option>
+                  <option value="month">ئەم مانگە</option>
                   <option value="last-month">مانگی ڕابردوو</option>
                   <option value="this-year">ئەم ساڵە</option>
+                  <option value="all">هەموو کات</option>
                   <option value="custom">ماوەیەکی دیاریکراو</option>
                 </select>
               </label>
@@ -840,9 +844,14 @@
             <section class="reports-summary-card" aria-label="پوختەی ڕاپۆرت">
               <div class="reports-summary-row"><span>ژمارەی کاڵای فرۆشراو</span><strong id="reports-summary-quantity">0</strong></div>
               <div class="reports-summary-row"><span>نرخی فرۆشراوەکان</span><strong id="reports-summary-revenue">0 دینار</strong></div>
-              <div class="reports-summary-row"><span>قازانج</span><strong id="reports-summary-profit">0 دینار</strong></div>
+              <div class="reports-summary-row"><span>قازانجی گشتی پێش خەرجی</span><strong id="reports-summary-profit">0 دینار</strong></div>
               <div class="reports-summary-row"><span>زیانی کاڵای بەفیڕۆچوو</span><strong id="reports-summary-waste">0 دینار</strong></div>
-              <div class="reports-summary-row"><span>قازانجی خاوێن دوای زیان</span><strong id="reports-summary-net-profit">0 دینار</strong></div>
+              <div class="reports-summary-row"><span>کۆی خەرجییەکان</span><strong id="reports-summary-expenses">0 دینار</strong></div>
+              <div class="reports-summary-row"><span>قازانجی خاوێن دوای خەرجی</span><strong id="reports-summary-net-profit">0 دینار</strong></div>
+            </section>
+            <section class="reports-breakdown-section expense-report-section" aria-labelledby="reports-expense-breakdown-title">
+              <h2 id="reports-expense-breakdown-title">خەرجییەکان بە جۆر</h2>
+              <div class="reports-breakdown-list" id="reports-expense-breakdown-list" aria-live="polite"></div>
             </section>
             <section class="reports-breakdown-section" aria-labelledby="reports-breakdown-title">
               <h2 id="reports-breakdown-title">ڕاپۆرتی هاوپۆلەکان</h2>
@@ -1149,6 +1158,30 @@
         <button class="module-fab" id="safe-add-open" type="button" aria-label="زیادکردنی مامەڵە"><i class="ph-bold ph-plus" aria-hidden="true"></i></button>
       </section>
 
+      <section class="screen module-screen" id="screen-expenses" aria-labelledby="expenses-title" hidden>
+        <header class="module-header expense-module-header">
+          <button class="module-back" type="button" data-go-dashboard data-back-home aria-label="گەڕانەوە بۆ سەرەکی"><i class="ph-bold ph-arrow-right" aria-hidden="true"></i></button>
+          <h1 id="expenses-title">خەرجییەکان</h1>
+          <div class="expense-header-actions">
+            <button class="module-header-action expense-header-button" id="btn-manage-expense-categories" type="button"><i class="ph-duotone ph-squares-four" aria-hidden="true"></i><span>+ جۆری خەرجی</span></button>
+            <button class="module-header-action expense-header-button is-primary" id="btn-open-add-expense" type="button"><i class="ph-duotone ph-plus-circle" aria-hidden="true"></i><span>+ تۆمارکردنی خەرجی</span></button>
+          </div>
+        </header>
+        <div class="module-scroll expense-scroll">
+          <section class="expense-kpi-strip" aria-label="پوختەی خەرجییەکان">
+            <article class="expense-kpi-card"><span>کۆی خەرجی ئەمڕۆ</span><strong id="expenses-today-total">0 د.ع</strong></article>
+            <article class="expense-kpi-card"><span>کۆی خەرجی ئەم مانگە</span><strong id="expenses-month-total">0 د.ع</strong></article>
+            <article class="expense-kpi-card is-total"><span>کۆی گشتی خەرجییەکان</span><strong id="expenses-total">0 د.ع</strong></article>
+          </section>
+          <div class="expense-filter-bar">
+            <label class="module-search"><i class="ph-duotone ph-magnifying-glass" aria-hidden="true"></i><input id="expense-search" type="search" placeholder="گەڕان" aria-label="گەڕان لە خەرجییەکان"></label>
+            <label class="expense-filter-field"><span>جۆر</span><select id="expense-filter-category" aria-label="پاڵاوتن بە جۆری خەرجی"></select></label>
+            <label class="expense-filter-field"><span>بەروار</span><select id="expense-filter-date" aria-label="پاڵاوتن بە بەروار"><option value="all">هەموو کات</option><option value="today">ئەمڕۆ</option><option value="month">ئەم مانگە</option></select></label>
+          </div>
+          <div class="module-list expense-list" id="expenses-list" aria-live="polite"></div>
+        </div>
+      </section>
+
       <section class="screen module-screen" id="screen-low-stock" aria-labelledby="low-stock-title" hidden>
         <header class="module-header">
           <button class="module-back" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><i class="ph-bold ph-arrow-right" aria-hidden="true"></i></button>
@@ -1278,6 +1311,7 @@
               <div class="form-field"><label for="purchase-quantity">بڕی دانە *</label><input id="purchase-quantity" type="number" min="0.001" step="any" required></div>
               <div class="form-field"><label for="purchase-unit-cost">نرخی کڕینی یەکە *</label><input id="purchase-unit-cost" type="number" min="0" step="any" required></div>
             </div>
+
             <div class="form-field"><span class="form-label">شێوازی پارەدان</span><div class="purchase-payment-switch" id="purchase-payment-switch" role="group" aria-label="شێوازی پارەدان"><button type="button" class="is-active" data-purchase-payment="cash" aria-pressed="true">نەقد</button><button type="button" data-purchase-payment="credit" aria-pressed="false">قەرز</button></div></div>
             <div class="form-field"><label for="purchase-date">بەروار *</label><input id="purchase-date" type="date" required></div>
             <div class="form-field"><label for="purchase-notes">تێبینی</label><textarea id="purchase-notes" rows="2" maxlength="240"></textarea></div>
@@ -1294,6 +1328,40 @@
           <div class="module-sheet-fields"><div class="form-field"><label for="supplier-payment-amount">بڕی پارەدان *</label><input id="supplier-payment-amount" type="number" min="1" step="1" required></div></div>
           <div class="modal-actions"><button class="module-secondary-button" type="button" data-close-modal>داخستن</button><button class="module-primary-button" type="submit">پارەدان</button></div>
         </form>
+      </div>
+
+      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="modal-add-expense" hidden>
+        <form class="filter-bottom-sheet module-bottom-sheet module-modal-form" id="expense-form" role="dialog" aria-modal="true" aria-labelledby="expense-form-title">
+          <span class="sheet-handle" aria-hidden="true"></span>
+          <h2 id="expense-form-title">تۆمارکردنی خەرجی</h2>
+          <div class="module-sheet-fields">
+            <div class="form-field"><label for="expense-title">ناونیشانی خەرجی *</label><input id="expense-title" maxlength="120" required></div>
+            <div class="form-field"><label for="expense-category-select">جۆری خەرجی *</label><div class="expense-category-select-row"><select id="expense-category-select" required></select><button class="module-secondary-button" id="expense-category-quick-add" type="button">+ جۆری نوێ</button></div></div>
+            <div class="form-field"><label for="expense-amount">بڕی پارە *</label><input id="expense-amount" type="number" min="1" step="1" required></div>
+            <div class="form-field"><label for="expense-date">بەروار *</label><input id="expense-date" type="date" required></div>
+            <label class="expense-safe-toggle"><input id="expense-deduct-from-safe" type="checkbox" checked><span>کەمکردنەوە لە باڵانسی قاسە</span></label>
+            <div class="form-field"><label for="expense-note">تێبینی</label><textarea id="expense-note" rows="2" maxlength="240"></textarea></div>
+          </div>
+          <div class="modal-actions"><button class="module-secondary-button" type="button" data-close-modal>داخستن</button><button class="module-primary-button" type="submit">پاشەکەوتکردن</button></div>
+        </form>
+      </div>
+
+      <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="modal-expense-categories" hidden>
+        <section class="filter-bottom-sheet module-bottom-sheet expense-category-manager" role="dialog" aria-modal="true" aria-labelledby="expense-categories-title">
+          <span class="sheet-handle" aria-hidden="true"></span>
+          <h2 id="expense-categories-title">بەڕێوەبردنی جۆرەکانی خەرجی</h2>
+          <div class="expense-category-list" id="expense-category-list" aria-live="polite"></div>
+          <form id="expense-category-form" class="expense-category-form">
+            <h3 id="expense-category-form-title">زیادکردنی جۆری خەرجی</h3>
+            <div class="form-field"><label for="expense-category-name">ناوی جۆر *</label><input id="expense-category-name" maxlength="70" required></div>
+            <div class="expense-category-form-row">
+              <div class="form-field"><label for="expense-category-icon">ئایکۆن (ئارەزوومەندانە)</label><input id="expense-category-icon" maxlength="40" placeholder="ph-receipt" dir="ltr"></div>
+              <div class="form-field"><label for="expense-category-color">ڕەنگ</label><input id="expense-category-color" type="color" value="#64748B"></div>
+            </div>
+            <div class="modal-actions"><button class="module-secondary-button" id="expense-category-cancel-edit" type="button" hidden>پاشگەزبوونەوە</button><button class="module-primary-button" id="expense-category-save" type="submit">زیادکردن</button></div>
+          </form>
+          <button class="module-secondary-button" type="button" data-close-modal>داخستن</button>
+        </section>
       </div>
 
       <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-add-supplier" hidden>
@@ -1404,7 +1472,7 @@
           <h2 id="scan-modal-title">سکانکردنی بارکۆد</h2>
           <div id="product-qr-reader" class="camera-reader-box"></div>
         </section>
-      </div>
+0      </div>
 
       <div class="module-modal-backdrop" id="modal-add-category" hidden>
         <form class="module-modal module-modal-form" id="category-form" role="dialog" aria-modal="true" aria-labelledby="category-modal-title">

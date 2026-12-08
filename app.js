@@ -16,7 +16,7 @@
   let pendingRecoveryEmail = "";
   const authenticatedScreens = new Set([
     "dashboard", "addProduct", "customers", "customerDetails", "installments", "debts",
-    "categories", "purchases", "safe", "lowStock", "expiredItems", "wastedItems",
+    "categories", "purchases", "safe", "expenses", "lowStock", "expiredItems", "wastedItems",
     "deliveryCities", "storeSettings", "activities", "tutorials", "inventory", "pos",
     "sales", "reports", "backup", "appLanguage", "appSettings"
   ]);
@@ -126,6 +126,7 @@
     categories: document.querySelector("#screen-categories"),
     purchases: document.querySelector("#screen-purchases"),
     safe: document.querySelector("#screen-safe"),
+    expenses: document.querySelector("#screen-expenses"),
     lowStock: document.querySelector("#screen-low-stock"),
     expiredItems: document.querySelector("#screen-expired-items"),
     wastedItems: document.querySelector("#screen-wasted-items"),
@@ -175,6 +176,15 @@
       description: "داتاکانت لەسەر ئامێرەکەت و لە هەوری XURMA SALE هەڵدەگیرێن بۆ ئەوەی لە ئامێرە جیاوازەکان دەستت پێیان بگات؛ هەمیشە باکئەپێکی زیاتر هەڵبگرە.",
       illustration: "secure"
     }
+  ];
+  const expenseCategoryDefaults = [
+    { id: "exp-cat-rent", name: "کرێی دوکان", icon: "ph-buildings", color: "#B34B20" },
+    { id: "exp-cat-utilities", name: "کارەبا و ئاو و ئینتەرنێت", icon: "ph-lightning", color: "#D97706" },
+    { id: "exp-cat-salary", name: "مووچەی کارمەند", icon: "ph-users-three", color: "#2563EB" },
+    { id: "exp-cat-transport", name: "گواستنەوە و گەیاندن", icon: "ph-truck", color: "#0D9488" },
+    { id: "exp-cat-supplies", name: "پێداویستی دوکان", icon: "ph-bag", color: "#7C3AED" },
+    { id: "exp-cat-food", name: "خواردن و میوانداری", icon: "ph-coffee", color: "#EA580C" },
+    { id: "exp-cat-other", name: "خەرجی تر", icon: "ph-receipt", color: "#64748B" }
   ];
 
   const surveySteps = [
@@ -1080,6 +1090,8 @@
       installments: [],
       invoices: [],
       purchases: [],
+      expenses: [],
+      expenseCategories: [],
       suppliers: [],
       waste: [],
       deliveryCities: [],
@@ -1099,7 +1111,7 @@
       inventoryDateFilter: "all",
       salesDateFilter: "all",
       reportsType: "categories",
-      reportsDateFilter: "this-month",
+      reportsDateFilter: "month",
       reportsPayment: "all",
       selectedSalesInvoiceId: null,
       editingInventoryProductId: null,
@@ -1119,6 +1131,7 @@
       modalReturnFocus: null,
       customerSortAscending: false,
       categoryEditId: null,
+      editingExpenseCategoryId: null,
       subcategoryCategoryId: null,
       purchaseTab: "purchases",
       purchaseDateFilter: "all",
@@ -1274,6 +1287,8 @@
       xurma_installments: sampleInstallments,
       xurma_invoices: sampleInvoices,
       xurma_purchases: [],
+      xurma_expenses: [],
+      xurma_expense_categories: expenseCategoryDefaults,
       xurma_suppliers: [],
       xurma_waste: [],
       xurma_delivery_cities: [],
@@ -1311,6 +1326,8 @@
         xurma_installments: "installments",
         xurma_invoices: "invoices",
         xurma_purchases: "purchases",
+        xurma_expenses: "expenses",
+        xurma_expense_categories: "expenseCategories",
         xurma_suppliers: "suppliers",
         xurma_waste: "waste",
         xurma_delivery_cities: "deliveryCities",
@@ -1411,6 +1428,25 @@
     moduleState.installments = loadCollection("xurma_installments", defaults.xurma_installments);
     moduleState.invoices = loadCollection("xurma_invoices", defaults.xurma_invoices);
     moduleState.purchases = loadCollection("xurma_purchases", defaults.xurma_purchases);
+    moduleState.expenses = loadCollection("xurma_expenses", defaults.xurma_expenses);
+    const storedExpenseCategories = loadCollection("xurma_expense_categories", defaults.xurma_expense_categories);
+    moduleState.expenseCategories = (storedExpenseCategories.length ? storedExpenseCategories : expenseCategoryDefaults).map((category) => {
+      if (!category || typeof category !== "object" || typeof category.name !== "string" || !category.name.trim()) {
+        return null;
+      }
+      return {
+        id: typeof category.id === "string" && category.id ? category.id : makeId("exp-cat"),
+        name: category.name.trim(),
+        icon: typeof category.icon === "string" && /^ph-[a-z0-9-]+$/i.test(category.icon) ? category.icon : "ph-receipt",
+        color: typeof category.color === "string" && /^#[\da-f]{6}$/i.test(category.color) ? category.color : "#64748B"
+      };
+    }).filter(Boolean);
+    if (!moduleState.expenseCategories.length) {
+      moduleState.expenseCategories = clone(expenseCategoryDefaults);
+    }
+    if (JSON.stringify(storedExpenseCategories) !== JSON.stringify(moduleState.expenseCategories)) {
+      saveCollection("xurma_expense_categories", moduleState.expenseCategories);
+    }
     moduleState.suppliers = loadCollection("xurma_suppliers", defaults.xurma_suppliers);
     moduleState.waste = loadCollection("xurma_waste", defaults.xurma_waste);
     moduleState.deliveryCities = loadCollection("xurma_delivery_cities", defaults.xurma_delivery_cities);
@@ -1696,6 +1732,8 @@
       moduleState.debtsLedger = [];
       moduleState.installments = [];
       moduleState.purchases = [];
+      moduleState.expenses = [];
+      moduleState.expenseCategories = clone(expenseCategoryDefaults);
       moduleState.suppliers = [];
       moduleState.waste = [];
       moduleState.deliveryCities = [];
@@ -2117,6 +2155,8 @@
           xurmaSale: {
             categories: moduleState.categories,
             purchases: moduleState.purchases,
+            expenses: moduleState.expenses,
+            expenseCategories: moduleState.expenseCategories,
             suppliers: moduleState.suppliers,
             waste: moduleState.waste,
             deliveryCities: moduleState.deliveryCities,
@@ -2206,6 +2246,9 @@
       const settings = { ...defaultStoreSettings, ...cloudSettings };
       delete settings.xurmaSale;
       const arrayJSON = (value, fallback = []) => JSON.stringify(Array.isArray(value) ? value : fallback);
+      const expenseCategories = Array.isArray(extras.expenseCategories) && extras.expenseCategories.length
+        ? extras.expenseCategories
+        : expenseCategoryDefaults;
       const safeBalance = Number(extras.safeBalance);
       const currency = extras.currency === "USD" ? "USD" : "IQD";
       const values = {
@@ -2216,6 +2259,8 @@
         xurma_installments: arrayJSON(row.installments),
         xurma_categories: arrayJSON(extras.categories, categoryDefaults),
         xurma_purchases: arrayJSON(extras.purchases),
+        xurma_expenses: arrayJSON(extras.expenses),
+        xurma_expense_categories: arrayJSON(expenseCategories, expenseCategoryDefaults),
         xurma_suppliers: arrayJSON(extras.suppliers),
         xurma_waste: arrayJSON(extras.waste),
         xurma_delivery_cities: arrayJSON(extras.deliveryCities),
@@ -2237,6 +2282,8 @@
         moduleState.installments = JSON.parse(values.xurma_installments);
         moduleState.categories = JSON.parse(values.xurma_categories);
         moduleState.purchases = JSON.parse(values.xurma_purchases);
+        moduleState.expenses = JSON.parse(values.xurma_expenses);
+        moduleState.expenseCategories = JSON.parse(values.xurma_expense_categories);
         moduleState.suppliers = JSON.parse(values.xurma_suppliers);
         moduleState.waste = JSON.parse(values.xurma_waste);
         moduleState.deliveryCities = JSON.parse(values.xurma_delivery_cities);
@@ -2423,6 +2470,7 @@
         categories: renderCategoryList,
         purchases: renderPurchases,
         safe: renderSafe,
+        expenses: renderExpenses,
         lowStock: renderLowStock,
         expiredItems: renderExpiredItems,
         wastedItems: renderWastedItems,
@@ -3285,6 +3333,8 @@
         xurma_installments: JSON.stringify(installments),
         xurma_invoices: JSON.stringify(invoices),
         xurma_purchases: JSON.stringify(purchases),
+        xurma_expenses: "[]",
+        xurma_expense_categories: JSON.stringify(expenseCategoryDefaults),
         xurma_suppliers: JSON.stringify(suppliers),
         xurma_waste: "[]",
         xurma_delivery_cities: JSON.stringify(cities),
@@ -3311,7 +3361,7 @@
       } else {
         byId("data-action-confirm-copy").textContent = isDemo
           ? "ئەم کردارە داتاکانی هەژماری چالاک دەگۆڕێت بە داتای مارکێت. پێشتر باکئەپ بگرە ئەگەر داتاکانت پێویستن."
-          : "ئەم کردارە کاڵا، کڕیار، فرۆشتن، قیست، قەرز، کڕین و مامەڵەکانی قاسەی هەژماری چالاک پاک دەکاتەوە. ئەم کردارە ناگەڕێندرێتەوە.";
+          : "ئەم کردارە کاڵا، کڕیار، فرۆشتن، قیست، قەرز، کڕین، خەرجی و مامەڵەکانی قاسەی هەژماری چالاک پاک دەکاتەوە. ئەم کردارە ناگەڕێندرێتەوە.";
         byId("data-action-confirm").textContent = isDemo ? "بەڵێ، داتای نموونە باربکە" : "بەڵێ، داتا سفر بکە";
       }
       byId("data-action-confirm").classList.toggle("module-danger-button", !isDemo);
@@ -3333,6 +3383,8 @@
           xurma_installments: "[]",
           xurma_invoices: "[]",
           xurma_purchases: "[]",
+          xurma_expenses: "[]",
+          xurma_expense_categories: JSON.stringify(expenseCategoryDefaults),
           xurma_suppliers: "[]",
           xurma_waste: "[]",
           xurma_delivery_cities: "[]",
@@ -3721,6 +3773,9 @@
       } else if (name === "safe") {
         renderSafe();
         showScreen("safe");
+      } else if (name === "expenses") {
+        renderExpenses();
+        showScreen("expenses");
       } else if (name === "low-stock") {
         renderLowStock();
         showScreen("lowStock");
@@ -3863,6 +3918,7 @@
       if (!screens.installments.hidden) renderInstallments();
       if (!screens.purchases.hidden) renderPurchases();
       if (!screens.safe.hidden) renderSafe();
+      if (!screens.expenses.hidden) renderExpenses();
       if (!screens.lowStock.hidden) renderLowStock();
       if (!screens.expiredItems.hidden) renderExpiredItems();
       if (!screens.wastedItems.hidden) renderWastedItems();
@@ -4897,6 +4953,17 @@
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const todayValue = todayISO();
+      if (moduleState.reportsDateFilter === "today") {
+        return { start: todayValue, end: todayValue, valid: true };
+      }
+      if (moduleState.reportsDateFilter === "week") {
+        const start = new Date(today);
+        start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+        return { start: reportLocalISO(start), end: todayValue, valid: true };
+      }
+      if (moduleState.reportsDateFilter === "all") {
+        return { start: "0000-01-01", end: "9999-12-31", valid: true };
+      }
       if (moduleState.reportsDateFilter === "custom") {
         const from = byId("reports-date-from").value;
         const to = byId("reports-date-to").value;
@@ -5152,6 +5219,31 @@
       }
     }
 
+    function renderReportsExpenseBreakdown(expenses) {
+      const list = byId("reports-expense-breakdown-list");
+      list.replaceChildren();
+      const groups = new Map();
+      expenses.forEach((expense) => {
+        const category = moduleState.expenseCategories.find((entry) => entry.id === expense.categoryId);
+        const name = category ? category.name : expense.categoryName || "خەرجی تر";
+        const group = groups.get(name) || { amount: 0, count: 0 };
+        group.amount += Math.max(0, Number(expense.amount) || 0);
+        group.count += 1;
+        groups.set(name, group);
+      });
+      const ordered = Array.from(groups.entries()).sort((left, right) => right[1].amount - left[1].amount);
+      if (!ordered.length) {
+        list.append(emptyState("هیچ خەرجییەک لەم ماوەیەدا نییە"));
+        return;
+      }
+      ordered.forEach(([name, group]) => {
+        list.append(makeReportBreakdownCard(name, [
+          ["ژمارەی خەرجی", formatMoney(group.count)],
+          ["کۆی خەرجی", `${formatMoney(group.amount)} ${currencyName()}`]
+        ]));
+      });
+    }
+
     function renderReports() {
       byId("reports-type").value = moduleState.reportsType;
       byId("reports-date-filter").value = moduleState.reportsDateFilter;
@@ -5179,12 +5271,19 @@
         const fallback = (Number(record.qty ?? record.quantity) || 0) * (Number(record.costPrice) || 0);
         return total + Math.max(0, Number(record.lossAmount ?? fallback) || 0);
       }, 0);
+      const reportExpenses = bounds.valid ? moduleState.expenses.filter((expense) => {
+        const date = String(expense.date || "").slice(0, 10);
+        return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= bounds.start && date <= bounds.end;
+      }) : [];
+      const totalExpenses = reportExpenses.reduce((total, expense) => total + Math.max(0, Number(expense.amount) || 0), 0);
       byId("reports-summary-quantity").textContent = formatMoney(summary.quantity);
       byId("reports-summary-revenue").textContent = `${formatMoney(summary.revenue)} ${currencyName()}`;
       byId("reports-summary-profit").textContent = `${formatMoney(summary.profit)} ${currencyName()}`;
       byId("reports-summary-waste").textContent = `${formatMoney(wasteLoss)} ${currencyName()}`;
-      byId("reports-summary-net-profit").textContent = `${formatMoney(summary.profit - wasteLoss)} ${currencyName()}`;
+      byId("reports-summary-expenses").textContent = `${formatMoney(totalExpenses)} ${currencyName()}`;
+      byId("reports-summary-net-profit").textContent = `${formatMoney(summary.profit - totalExpenses)} ${currencyName()}`;
       renderReportsBreakdown(reportRows);
+      renderReportsExpenseBreakdown(reportExpenses);
     }
 
     byId("reports-type").addEventListener("change", (event) => {
@@ -5645,6 +5744,7 @@
       customer: "ph-user-plus",
       installment: "ph-calendar-check",
       safe: "ph-vault",
+      expense: "ph-wallet",
       debt: "ph-hand-coins",
       purchase: "ph-shopping-bag-open",
       waste: "ph-trash",
@@ -8182,6 +8282,311 @@
         showToast("پارەدان بە دابینکەر تۆمار کرا.");
       }
     });
+
+    function getSafeBalance() {
+      return moduleState.safeBalance;
+    }
+
+    function renderExpenseCategoryOptions() {
+      const selectedCategory = byId("expense-category-select").value;
+      const expenseCategorySelect = byId("expense-category-select");
+      expenseCategorySelect.replaceChildren();
+      moduleState.expenseCategories.forEach((category) => {
+        const option = document.createElement("option");
+        option.value = category.id;
+        option.textContent = category.name;
+        expenseCategorySelect.append(option);
+      });
+      if (moduleState.expenseCategories.some((category) => category.id === selectedCategory)) {
+        expenseCategorySelect.value = selectedCategory;
+      }
+
+      const filter = byId("expense-filter-category");
+      const selectedFilter = filter.value || "all";
+      filter.replaceChildren();
+      const allOption = document.createElement("option");
+      allOption.value = "all";
+      allOption.textContent = "هەموو جۆرەکان";
+      filter.append(allOption);
+      moduleState.expenseCategories.forEach((category) => {
+        const option = document.createElement("option");
+        option.value = category.id;
+        option.textContent = category.name;
+        filter.append(option);
+      });
+      filter.value = moduleState.expenseCategories.some((category) => category.id === selectedFilter) ? selectedFilter : "all";
+    }
+
+    function renderExpenseCategories() {
+      const list = byId("expense-category-list");
+      list.replaceChildren();
+      if (!moduleState.expenseCategories.length) {
+        list.append(emptyState("هیچ جۆرێکی خەرجی نییە"));
+        return;
+      }
+      moduleState.expenseCategories.forEach((category) => {
+        const row = node("article", "expense-category-row");
+        const badge = node("span", "expense-category-icon");
+        badge.style.setProperty("--expense-category-color", category.color);
+        badge.innerHTML = `<i class="ph-duotone ${category.icon}" aria-hidden="true"></i>`;
+        const name = node("strong", "", category.name);
+        const actions = node("div", "expense-category-actions");
+        const edit = node("button", "module-secondary-button", "دەستکاری");
+        edit.type = "button";
+        edit.dataset.expenseCategoryEdit = category.id;
+        const remove = node("button", "module-danger-button", "سڕینەوە");
+        remove.type = "button";
+        remove.dataset.expenseCategoryDelete = category.id;
+        actions.append(edit, remove);
+        row.append(badge, name, actions);
+        list.append(row);
+      });
+    }
+
+    function renderExpenses() {
+      const today = todayISO();
+      const month = today.slice(0, 7);
+      const expenses = moduleState.expenses;
+      byId("expenses-today-total").textContent = formatCurrency(expenses.reduce((sum, expense) =>
+        sum + (expense.date === today ? Number(expense.amount) || 0 : 0), 0));
+      byId("expenses-month-total").textContent = formatCurrency(expenses.reduce((sum, expense) =>
+        sum + (String(expense.date || "").slice(0, 7) === month ? Number(expense.amount) || 0 : 0), 0));
+      byId("expenses-total").textContent = formatCurrency(expenses.reduce((sum, expense) =>
+        sum + (Number(expense.amount) || 0), 0));
+      renderExpenseCategoryOptions();
+
+      const query = byId("expense-search").value.trim().toLocaleLowerCase();
+      const categoryId = byId("expense-filter-category").value;
+      const dateFilter = byId("expense-filter-date").value;
+      const visibleExpenses = expenses.filter((expense) => {
+        const category = moduleState.expenseCategories.find((entry) => entry.id === expense.categoryId);
+        const categoryName = category ? category.name : expense.categoryName || "";
+        const searchMatches = `${expense.title || ""} ${expense.note || ""} ${categoryName}`.toLocaleLowerCase().includes(query);
+        const categoryMatches = categoryId === "all" || expense.categoryId === categoryId;
+        const dateMatches = dateFilter === "all" ||
+          (dateFilter === "today" && expense.date === today) ||
+          (dateFilter === "month" && String(expense.date || "").slice(0, 7) === month);
+        return searchMatches && categoryMatches && dateMatches;
+      }).slice().sort((left, right) =>
+        String(right.date || "").localeCompare(String(left.date || "")) ||
+        String(right.createdAt || "").localeCompare(String(left.createdAt || ""))
+      );
+      const list = byId("expenses-list");
+      list.replaceChildren();
+      if (!visibleExpenses.length) {
+        list.append(emptyState("هیچ خەرجییەک نەدۆزرایەوە"));
+        return;
+      }
+      visibleExpenses.forEach((expense) => {
+        const category = moduleState.expenseCategories.find((entry) => entry.id === expense.categoryId);
+        const categoryName = category ? category.name : expense.categoryName || "خەرجی تر";
+        const card = node("article", "expense-card");
+        const header = node("div", "expense-card-header");
+        const badge = node("span", "expense-category-badge", categoryName);
+        badge.style.setProperty("--expense-category-color", category ? category.color : "#64748B");
+        if (category) badge.insertAdjacentHTML("afterbegin", `<i class="ph-duotone ${category.icon}" aria-hidden="true"></i>`);
+        const date = node("time", "expense-date", formatDate(expense.date));
+        header.append(badge, date);
+        const title = node("h3", "expense-title", expense.title);
+        const status = node("span", `expense-safe-status${expense.deductFromSafe ? " is-deducted" : ""}`,
+          expense.deductFromSafe ? "لە قاسە دراوە" : "دەرەوەی قاسە");
+        const detail = node("div", "expense-card-details");
+        detail.append(status);
+        if (expense.note) detail.append(node("p", "expense-note", expense.note));
+        const footer = node("div", "expense-card-footer");
+        footer.append(node("strong", "expense-amount", formatCurrency(expense.amount)));
+        const remove = node("button", "expense-delete-button");
+        remove.type = "button";
+        remove.dataset.expenseDelete = expense.id;
+        remove.setAttribute("aria-label", `سڕینەوەی خەرجی ${expense.title}`);
+        remove.innerHTML = '<i class="ph-duotone ph-trash" aria-hidden="true"></i>';
+        footer.append(remove);
+        card.append(header, title, detail, footer);
+        list.append(card);
+      });
+    }
+
+    function resetExpenseCategoryForm() {
+      moduleState.editingExpenseCategoryId = null;
+      byId("expense-category-form").reset();
+      byId("expense-category-icon").value = "";
+      byId("expense-category-color").value = "#64748B";
+      byId("expense-category-form-title").textContent = "زیادکردنی جۆری خەرجی";
+      byId("expense-category-save").textContent = "زیادکردن";
+      byId("expense-category-cancel-edit").hidden = true;
+    }
+
+    byId("btn-manage-expense-categories").addEventListener("click", () => {
+      resetExpenseCategoryForm();
+      renderExpenseCategories();
+      openModal("modal-expense-categories");
+    });
+    byId("btn-open-add-expense").addEventListener("click", () => {
+      byId("expense-form").reset();
+      byId("expense-date").value = todayISO();
+      byId("expense-deduct-from-safe").checked = true;
+      renderExpenseCategoryOptions();
+      openModal("modal-add-expense");
+    });
+    byId("expense-category-quick-add").addEventListener("click", () => {
+      resetExpenseCategoryForm();
+      renderExpenseCategories();
+      openModal("modal-expense-categories");
+    });
+    byId("expense-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const title = byId("expense-title").value.trim();
+      const category = moduleState.expenseCategories.find((entry) => entry.id === byId("expense-category-select").value);
+      const amount = numberFrom(byId("expense-amount").value);
+      const date = validISODate(byId("expense-date").value);
+      const deductFromSafe = byId("expense-deduct-from-safe").checked;
+      if (!title || !category || !Number.isInteger(amount) || amount <= 0 || !date) {
+        showToast("ناونیشان، جۆر، بڕ و بەروار بە دروستی پڕبکەرەوە.");
+        return;
+      }
+      if (deductFromSafe && amount > getSafeBalance()) {
+        showToast("باڵانسی قاسە بەشی ئەم خەرجییە ناکات");
+        return;
+      }
+      const now = new Date().toISOString();
+      const expense = {
+        id: makeId("expense"),
+        title,
+        categoryId: category.id,
+        categoryName: category.name,
+        amount,
+        date,
+        deductFromSafe,
+        note: byId("expense-note").value.trim(),
+        createdAt: now
+      };
+      const nextExpenses = [expense, ...moduleState.expenses];
+      const values = { xurma_expenses: JSON.stringify(nextExpenses) };
+      let nextTransactions = moduleState.safeTransactions;
+      let nextBalance = moduleState.safeBalance;
+      if (deductFromSafe) {
+        nextBalance -= amount;
+        nextTransactions = [{
+          id: makeId("safe-transaction"),
+          type: "withdraw",
+          amount,
+          reason: `خەرجی: ${title} (${category.name})`,
+          note: `خەرجی: ${title} (${category.name})`,
+          date,
+          timestamp: now,
+          createdAt: now,
+          expenseId: expense.id
+        }, ...moduleState.safeTransactions];
+        values.xurma_safe_balance = String(nextBalance);
+        values.xurma_safe_transactions = JSON.stringify(nextTransactions);
+      }
+      if (!persistValuesAtomically(values, "خەرجییەکە پاشەکەوت نەکرا.")) return;
+      moduleState.expenses = nextExpenses;
+      if (deductFromSafe) {
+        moduleState.safeBalance = nextBalance;
+        moduleState.safeTransactions = nextTransactions;
+      }
+      closeModal(byId("modal-add-expense"));
+      window.logXurmaActivity("خەرجی نوێ تۆمار کرا", `${title} · ${category.name} · ${formatCurrency(amount)}`, "expense");
+      refreshAllAccountingViews();
+      showToast("خەرجییەکە تۆمار کرا.");
+    });
+    byId("expenses-list").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-expense-delete]");
+      if (!button) return;
+      const expense = moduleState.expenses.find((entry) => entry.id === button.dataset.expenseDelete);
+      if (!expense || !window.confirm(`دڵنیایت لە سڕینەوەی خەرجی «${expense.title}»؟`)) return;
+      const nextExpenses = moduleState.expenses.filter((entry) => entry.id !== expense.id);
+      const values = { xurma_expenses: JSON.stringify(nextExpenses) };
+      let nextBalance = moduleState.safeBalance;
+      let nextTransactions = moduleState.safeTransactions;
+      if (expense.deductFromSafe) {
+        nextBalance += Number(expense.amount) || 0;
+        nextTransactions = moduleState.safeTransactions.filter((transaction) => transaction.expenseId !== expense.id);
+        values.xurma_safe_balance = String(nextBalance);
+        values.xurma_safe_transactions = JSON.stringify(nextTransactions);
+      }
+      if (!persistValuesAtomically(values, "سڕینەوەی خەرجییەکە سەرکەوتوو نەبوو.")) return;
+      moduleState.expenses = nextExpenses;
+      if (expense.deductFromSafe) {
+        moduleState.safeBalance = nextBalance;
+        moduleState.safeTransactions = nextTransactions;
+      }
+      window.logXurmaActivity("خەرجی سڕدرایەوە", `${expense.title} · ${formatCurrency(expense.amount)}`, "expense");
+      refreshAllAccountingViews();
+      showToast("خەرجییەکە سڕدرایەوە و باڵانسی قاسە گەڕێندرایەوە.");
+    });
+    ["expense-search", "expense-filter-category", "expense-filter-date"].forEach((id) => {
+      byId(id).addEventListener(id === "expense-search" ? "input" : "change", renderExpenses);
+    });
+    byId("expense-category-list").addEventListener("click", (event) => {
+      const editButton = event.target.closest("[data-expense-category-edit]");
+      if (editButton) {
+        const category = moduleState.expenseCategories.find((entry) => entry.id === editButton.dataset.expenseCategoryEdit);
+        if (!category) return;
+        moduleState.editingExpenseCategoryId = category.id;
+        byId("expense-category-name").value = category.name;
+        byId("expense-category-icon").value = category.icon;
+        byId("expense-category-color").value = category.color;
+        byId("expense-category-form-title").textContent = "دەستکاریکردنی جۆری خەرجی";
+        byId("expense-category-save").textContent = "پاشەکەوتکردن";
+        byId("expense-category-cancel-edit").hidden = false;
+        byId("expense-category-name").focus();
+        return;
+      }
+      const deleteButton = event.target.closest("[data-expense-category-delete]");
+      if (!deleteButton) return;
+      const category = moduleState.expenseCategories.find((entry) => entry.id === deleteButton.dataset.expenseCategoryDelete);
+      if (!category) return;
+      if (moduleState.expenses.some((expense) => expense.categoryId === category.id)) {
+        showToast("ئەم جۆرە خەرجییە بەکاردێت؛ پێش سڕینەوە خەرجییەکان بگوازەرەوە.");
+        return;
+      }
+      if (!window.confirm(`دڵنیایت لە سڕینەوەی جۆری «${category.name}»؟`)) return;
+      const nextCategories = moduleState.expenseCategories.filter((entry) => entry.id !== category.id);
+      if (!persistValuesAtomically({ xurma_expense_categories: JSON.stringify(nextCategories) }, "جۆری خەرجییەکە نەتوانرا بسڕدرێتەوە.")) return;
+      moduleState.expenseCategories = nextCategories;
+      resetExpenseCategoryForm();
+      renderExpenseCategories();
+      renderExpenseCategoryOptions();
+      window.logXurmaActivity("جۆری خەرجی سڕدرایەوە", category.name, "expense");
+      refreshAllAccountingViews();
+      showToast("جۆری خەرجی سڕدرایەوە.");
+    });
+    byId("expense-category-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const name = byId("expense-category-name").value.trim();
+      const rawIcon = byId("expense-category-icon").value.trim();
+      const icon = rawIcon ? (/^ph-[a-z0-9-]+$/i.test(rawIcon) ? rawIcon : "") : "ph-receipt";
+      const color = byId("expense-category-color").value;
+      if (!name || !icon || !/^#[\da-f]{6}$/i.test(color)) {
+        showToast("ناو، شێوازی ئایکۆن یان ڕەنگ دروست نییە.");
+        return;
+      }
+      const editingId = moduleState.editingExpenseCategoryId;
+      const existing = editingId && moduleState.expenseCategories.find((entry) => entry.id === editingId);
+      const category = existing ? { ...existing, name, icon, color } : { id: makeId("exp-cat"), name, icon, color };
+      const nextCategories = existing
+        ? moduleState.expenseCategories.map((entry) => entry.id === editingId ? category : entry)
+        : [...moduleState.expenseCategories, category];
+      const nextExpenses = existing
+        ? moduleState.expenses.map((expense) => expense.categoryId === editingId ? { ...expense, categoryName: name } : expense)
+        : moduleState.expenses;
+      const values = { xurma_expense_categories: JSON.stringify(nextCategories) };
+      if (existing && nextExpenses !== moduleState.expenses) values.xurma_expenses = JSON.stringify(nextExpenses);
+      if (!persistValuesAtomically(values, "جۆری خەرجییەکە پاشەکەوت نەکرا.")) return;
+      moduleState.expenseCategories = nextCategories;
+      moduleState.expenses = nextExpenses;
+      resetExpenseCategoryForm();
+      renderExpenseCategories();
+      renderExpenseCategoryOptions();
+      if (window.logXurmaActivity) {
+        window.logXurmaActivity(existing ? "جۆری خەرجی نوێکرایەوە" : "جۆری خەرجی دروست کرا", name, "expense");
+      }
+      refreshAllAccountingViews();
+      showToast(existing ? "جۆری خەرجی نوێکرایەوە." : "جۆری خەرجی زیاد کرا.");
+    });
+    byId("expense-category-cancel-edit").addEventListener("click", resetExpenseCategoryForm);
 
     function renderSafe() {
       byId("safe-balance").textContent = `${formatMoney(moduleState.safeBalance)} ${currencySymbol()}`;

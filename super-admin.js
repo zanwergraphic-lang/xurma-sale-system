@@ -8,6 +8,7 @@
     { key: "customers", label: "کڕیارەکان", open: ["customers"], bottom: [], screens: ["customers"] },
     { key: "reports", label: "ڕاپۆرتەکان", open: [], bottom: ["reports"], screens: ["reports"] },
     { key: "safe", label: "قاسە", open: ["safe"], bottom: [], screens: ["safe"] },
+    { key: "expenses", label: "خەرجییەکان", open: ["expenses"], bottom: [], screens: ["expenses"] },
     { key: "debts", label: "قەرزەکان", open: ["debts"], bottom: [], screens: ["debts"] },
     { key: "installments", label: "قیستەکان", open: ["installments"], bottom: [], screens: ["installments"] },
     { key: "purchases", label: "کڕینەکان و دابینکەر", open: ["purchases"], bottom: [], screens: ["purchases"] },
@@ -24,7 +25,7 @@
   const FREE_MODULE_KEYS = [
     "pos", "sales", "inventory", "addProduct", "categories", "customers", "reports", "storeSettings", "tutorials"
   ];
-  const MONTHLY_MODULE_KEYS = [...FREE_MODULE_KEYS, "safe", "debts", "installments", "purchases"];
+  const MONTHLY_MODULE_KEYS = [...FREE_MODULE_KEYS, "safe", "expenses", "debts", "installments", "purchases"];
   const modulesForPlan = (enabledKeys) => {
     const enabled = new Set(enabledKeys);
     return MODULES.reduce((defaults, module) => {
