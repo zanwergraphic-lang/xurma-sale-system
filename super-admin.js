@@ -97,6 +97,7 @@
       btn.id = "drawer-super-admin-btn";
       btn.className = "drawer-admin-button";
       btn.hidden = true;
+      btn.dataset.superAdminOnly = "";
       btn.innerHTML = `
         <span class="drawer-link-icon"><i class="ph-duotone ph-shield-star" aria-hidden="true"></i></span>
         <span>داشبۆردی بەڕێوەبەری گشتی</span>
@@ -104,6 +105,22 @@
       `;
       btn.addEventListener("click", openSuperAdminScreen);
       drawerLinks.prepend(btn);
+    }
+
+    const desktopNav = document.querySelector(".desktop-nav");
+    if (desktopNav && !document.getElementById("desktop-super-admin-btn")) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "desktop-super-admin-btn";
+      btn.className = "desktop-admin-button";
+      btn.dataset.superAdminOnly = "";
+      btn.innerHTML = `
+        <i class="ph-duotone ph-shield-star" aria-hidden="true"></i>
+        <span>داشبۆردی بەڕێوەبەری گشتی</span>
+      `;
+      btn.addEventListener("click", openSuperAdminScreen);
+      const subscriptionLink = desktopNav.querySelector(".desktop-pro-link");
+      desktopNav.insertBefore(btn, subscriptionLink || null);
     }
 
     const screen = document.createElement("section");
@@ -257,7 +274,7 @@
 
   function openSuperAdminScreen() {
     const b = bridge();
-    if (!b || !b.getProfile()?.is_admin) return;
+    if (!b || !b.getProfile()?.is_admin || document.body.dataset.userRole === "staff") return;
     ensureAdminUI();
     b.closeDrawer(false);
     document.querySelectorAll("#app > .screen").forEach((el) => {
@@ -269,6 +286,15 @@
     const screen = document.getElementById("screen-super-admin");
     screen.hidden = false;
     screen.classList.add("is-visible");
+    document.querySelectorAll(".desktop-nav [data-open-screen]").forEach((button) => {
+      button.classList.remove("is-active");
+      button.setAttribute("aria-current", "false");
+    });
+    const desktopAdminButton = document.getElementById("desktop-super-admin-btn");
+    if (desktopAdminButton) {
+      desktopAdminButton.classList.add("is-active");
+      desktopAdminButton.setAttribute("aria-current", "page");
+    }
     fetchAdminUsers(false);
   }
 
@@ -516,9 +542,16 @@
 
   window.xurmaSyncSuperAdminUI = (profile) => {
     ensureAdminUI();
-    const btn = document.getElementById("drawer-super-admin-btn");
-    const isAdmin = Boolean(profile && profile.is_admin === true);
-    if (btn) btn.hidden = !isAdmin;
+    const isAdmin = Boolean(profile && profile.is_admin === true && document.body.dataset.userRole !== "staff");
+    [document.getElementById("drawer-super-admin-btn"), document.getElementById("desktop-super-admin-btn")]
+      .filter(Boolean)
+      .forEach((button) => {
+        button.hidden = !isAdmin;
+        if (!isAdmin) {
+          button.classList.remove("is-active");
+          button.setAttribute("aria-current", "false");
+        }
+      });
     if (!isAdmin) {
       const screen = document.getElementById("screen-super-admin");
       if (screen) screen.hidden = true;

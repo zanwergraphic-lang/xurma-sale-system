@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ckb" dir="rtl" data-theme="light">
+<html lang="ku" dir="rtl" data-theme="light">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -8,8 +8,10 @@
     <title>XURMA SALE - سیستەمی فرۆشتن</title>
     <script>
       let savedTheme = "light";
+      let savedLanguage = "ku";
       try {
         savedTheme = localStorage.getItem("xurma-theme") || "light";
+        savedLanguage = localStorage.getItem("xurma_language") || "ku";
         const savedPreferences = localStorage.getItem("xurma_app_prefs");
         if (savedPreferences) {
           try {
@@ -25,21 +27,31 @@
         console.warn("XURMA SALE could not load saved theme settings:", error);
       }
       const theme = savedTheme === "dark" ? "dark" : "light";
+      const language = ["ku", "en", "ar"].includes(savedLanguage) ? savedLanguage : "ku";
       document.documentElement.dataset.theme = theme;
+      document.documentElement.lang = language;
+      document.documentElement.dir = language === "en" ? "ltr" : "rtl";
       document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#12100e" : "#f8f7f5";
+      try {
+        if (sessionStorage.getItem("xurma_splash_seen") === "1") {
+          document.documentElement.dataset.skipSplash = "true";
+        }
+      } catch (error) {
+        console.warn("XURMA SALE could not read the startup splash preference:", error);
+      }
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/duotone/style.css">
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
-    <link rel="stylesheet" href="style.css?v=7">
+    <link rel="stylesheet" href="style.css?v=13">
     <link rel="stylesheet" href="super-admin.css">
     <script src="https://unpkg.com/lucide@latest" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
-    <script src="app.js?v=5" defer></script>
-    <script src="super-admin.js" defer></script>
+    <script src="app.js?v=11" defer></script>
+    <script src="super-admin.js?v=2" defer></script>
   </head>
   <body>
     <main class="app-frame" id="app">
@@ -50,25 +62,49 @@
         </button>
         <div class="desktop-store-badge">
           <i class="ph-duotone ph-storefront" aria-hidden="true"></i>
-          <span><small>فرۆشگای چالاک</small><strong data-desktop-store-name>XURMA SALE</strong></span>
+          <div class="desktop-store-meta">
+            <small data-i18n="activeStore">فرۆشگای چالاک</small>
+            <div class="desktop-store-switcher" data-desktop-store-switcher></div>
+          </div>
+        </div>
+        <div class="desktop-cloud-status cloud-status-container" hidden>
+          <small class="cloud-plan-summary" hidden></small>
+          <small class="cloud-sync-status" role="status" aria-live="polite" hidden></small>
         </div>
         <nav class="desktop-nav" aria-label="بەشە سەرەکییەکان">
-          <button type="button" data-open-screen="dashboard" aria-current="page"><i class="ph-duotone ph-squares-four" aria-hidden="true"></i><span>سەره کی</span></button>
-          <button type="button" data-open-screen="pos"><i class="ph-duotone ph-scan" aria-hidden="true"></i><span>فرۆشتن (POS)</span></button>
-          <button type="button" data-open-screen="inventory"><i class="ph-duotone ph-cube" aria-hidden="true"></i><span>کۆگا</span></button>
-          <button type="button" data-open-screen="sales"><i class="ph-duotone ph-receipt" aria-hidden="true"></i><span>فرۆشتنەکان</span></button>
-          <button type="button" data-open-screen="reports"><i class="ph-duotone ph-chart-line-up" aria-hidden="true"></i><span>ڕاپۆرتەکان</span></button>
+          <span class="desktop-nav-heading" data-i18n="corePages">پەڕە سەرەکییەکان</span>
+          <button type="button" data-open-screen="dashboard" aria-current="page"><i class="ph-duotone ph-squares-four" aria-hidden="true"></i><span data-i18n="home">سەره کی</span></button>
+          <button type="button" data-open-screen="pos"><i class="ph-duotone ph-scan" aria-hidden="true"></i><span data-i18n="pos">فرۆشتن (POS)</span></button>
+          <button type="button" data-open-screen="inventory"><i class="ph-duotone ph-cube" aria-hidden="true"></i><span data-i18n="inventory">کۆگا</span></button>
+          <button type="button" data-open-screen="sales"><i class="ph-duotone ph-receipt" aria-hidden="true"></i><span data-i18n="sales">فرۆشتنەکان</span></button>
+          <button type="button" data-open-screen="reports"><i class="ph-duotone ph-chart-line-up" aria-hidden="true"></i><span data-i18n="reports">ڕاپۆرتەکان</span></button>
           <span class="desktop-nav-divider" aria-hidden="true"></span>
-          <button type="button" data-open-screen="customers"><i class="ph-duotone ph-users-three" aria-hidden="true"></i><span>کڕیارەکان</span></button>
-          <button type="button" data-open-screen="debts"><i class="ph-duotone ph-hand-coins" aria-hidden="true"></i><span>قەرزەکان</span></button>
-          <button type="button" data-open-screen="installments"><i class="ph-duotone ph-calendar-check" aria-hidden="true"></i><span>قیستەکان</span></button>
-          <button type="button" data-open-screen="expenses"><i class="ph-duotone ph-wallet" aria-hidden="true"></i><span>خەرجییەکان</span></button>
-          <button type="button" data-open-screen="safe"><i class="ph-duotone ph-vault" aria-hidden="true"></i><span>قاسە</span></button>
+          <span class="desktop-nav-heading" data-i18n="planSystem">پلان و سیستەم</span>
+          <button type="button" class="desktop-pro-link" data-open-screen="subscriptions" data-owner-only><i class="ph-duotone ph-crown" aria-hidden="true"></i><span data-i18n="plan">بەشداری پلانێک بکە</span></button>
+          <button type="button" data-drawer-screen="backup"><i class="ph-duotone ph-cloud-arrow-up" aria-hidden="true"></i><span data-i18n="backup">پاراستنی داتاکان لە فەوتان</span></button>
+          <span class="desktop-nav-heading" data-i18n="infoSupport">زانیاری و پاڵپشتی</span>
+          <button type="button" data-drawer-screen="faq"><i class="ph-duotone ph-question" aria-hidden="true"></i><span data-i18n="faq">پرسیارە باوەکان</span></button>
+          <button type="button" data-drawer-screen="feedback"><i class="ph-duotone ph-chat-teardrop-text" aria-hidden="true"></i><span data-i18n="feedback">پێشنیار</span></button>
+          <button type="button" data-share><i class="ph-duotone ph-share-network" aria-hidden="true"></i><span data-i18n="share">ناردن بۆ هاوڕێیان</span></button>
+          <button type="button" data-drawer-screen="terms"><i class="ph-duotone ph-file-text" aria-hidden="true"></i><span data-i18n="terms">مەرج و یاساکانی بەکارهێنان</span></button>
+          <button type="button" data-drawer-screen="aboutApp"><i class="ph-duotone ph-info" aria-hidden="true"></i><span data-i18n="about">دەربارەی بەرنامە</span></button>
+          <button type="button" data-drawer-screen="aboutDev"><i class="ph-duotone ph-code" aria-hidden="true"></i><span data-i18n="developers">دەربارەی گەشەپێدەران</span></button>
+          <button type="button" data-replay-intro><i class="ph-duotone ph-arrow-counter-clockwise" aria-hidden="true"></i><span data-i18n="replay">پیشاندانەوەی پێشەکی ئەپ</span></button>
+          <div class="desktop-language-footer">
+            <span class="desktop-nav-heading" data-i18n="language">زمانی بەرنامە</span>
+            <div class="desktop-language-options" role="group" aria-label="زمانی بەرنامە" data-no-i18n>
+              <button type="button" data-drawer-language="ku" class="is-active" aria-pressed="true">Kurdish</button>
+              <button type="button" data-drawer-language="en" aria-pressed="false">English</button>
+              <button type="button" data-drawer-language="ar" aria-pressed="false">Arabic</button>
+            </div>
+          </div>
         </nav>
         <footer class="desktop-sidebar-footer">
           <span class="desktop-user-avatar"><i class="ph-fill ph-user-circle" aria-hidden="true"></i></span>
-          <span class="desktop-user-copy"><strong data-active-session-name>خاوەن کار</strong><small data-desktop-session-role>خاوەن کار</small></span>
-          <button class="desktop-session-switch" type="button" data-session-switch-open aria-label="گۆڕینی بەکارهێنەر">گۆڕینی بەکارهێنەر</button>
+          <span class="desktop-user-copy"><strong data-active-session-name>خاوەن کار</strong><small data-desktop-session-role hidden>خاوەن کار</small></span>
+          <button class="desktop-session-switch" type="button" data-session-switch-open aria-label="گۆڕینی بەکارهێنەر"><span data-i18n="switchUser">گۆڕینی بەکارهێنەر</span></button>
+          <button class="desktop-auth-button session-logout-control" type="button" data-auth-logout hidden><i class="ph-duotone ph-sign-out" aria-hidden="true"></i><span data-i18n="logout">چوونەدەرەوە</span></button>
+          <button class="desktop-auth-button desktop-login-button session-login-control" type="button" data-auth-screen="login"><i class="ph-duotone ph-sign-in" aria-hidden="true"></i><span data-i18n="login">چوونەژوورەوە</span></button>
         </footer>
       </aside>
       <section class="screen splash-screen is-visible" id="splash-screen" aria-label="پێشوازی">
@@ -94,7 +130,7 @@
           </div>
 
           <div class="language-grid" id="language-options" role="radiogroup" aria-label="زمانی ئەپ">
-            <button class="language-option is-selected" type="button" role="radio" aria-checked="true" data-language="ckb">
+            <button class="language-option is-selected" type="button" role="radio" aria-checked="true" data-language="ku">
               <svg class="flag" viewBox="0 0 42 28" aria-label="ئاڵای کوردستان">
                 <rect width="42" height="9.34" fill="#E53935"/><rect y="9.33" width="42" height="9.34" fill="#fff"/><rect y="18.66" width="42" height="9.34" fill="#168447"/>
                 <circle cx="21" cy="14" r="5.2" fill="#F6C343"/>
@@ -115,31 +151,11 @@
               <span class="language-name">العربية</span><span class="language-native">العراق</span>
               <span class="language-check"><i data-lucide="check"></i></span>
             </button>
-            <button class="language-option" type="button" role="radio" aria-checked="false" data-language="es">
-              <svg class="flag" viewBox="0 0 42 28" aria-label="ئاڵای ئیسپانیا"><rect width="42" height="7" fill="#AA151B"/><rect y="7" width="42" height="14" fill="#F1BF00"/><rect y="21" width="42" height="7" fill="#AA151B"/><path d="M12 11h3v7h-3z" fill="#AA151B"/></svg>
-              <span class="language-name">Español</span><span class="language-native">España</span>
-              <span class="language-check"><i data-lucide="check"></i></span>
-            </button>
-            <button class="language-option" type="button" role="radio" aria-checked="false" data-language="pt">
-              <svg class="flag" viewBox="0 0 42 28" aria-label="ئاڵای پورتوگال"><rect width="17" height="28" fill="#046A38"/><rect x="17" width="25" height="28" fill="#DA291C"/><circle cx="17" cy="14" r="5" fill="#F7D116"/><circle cx="17" cy="14" r="2.8" fill="#fff"/></svg>
-              <span class="language-name">Português</span><span class="language-native">Portugal</span>
-              <span class="language-check"><i data-lucide="check"></i></span>
-            </button>
-            <button class="language-option" type="button" role="radio" aria-checked="false" data-language="fr">
-              <svg class="flag" viewBox="0 0 42 28" aria-label="ئاڵای فەڕەنسا"><rect width="14" height="28" fill="#002395"/><rect x="14" width="14" height="28" fill="#fff"/><rect x="28" width="14" height="28" fill="#ED2939"/></svg>
-              <span class="language-name">Français</span><span class="language-native">France</span>
-              <span class="language-check"><i data-lucide="check"></i></span>
-            </button>
-            <button class="language-option" type="button" role="radio" aria-checked="false" data-language="de">
-              <svg class="flag" viewBox="0 0 42 28" aria-label="ئاڵای ئەڵمانیا"><rect width="42" height="9.34" fill="#111"/><rect y="9.33" width="42" height="9.34" fill="#D00"/><rect y="18.66" width="42" height="9.34" fill="#FFCE00"/></svg>
-              <span class="language-name">Deutsch</span><span class="language-native">Deutschland</span>
-              <span class="language-check"><i data-lucide="check"></i></span>
-            </button>
           </div>
 
           <footer class="setup-footer">
             <button class="primary-button" id="language-continue" type="button">
-              <span>بەردەوامبوون</span><i data-lucide="arrow-left"></i>
+              <span data-i18n="continue">بەردەوامبوون</span><i data-lucide="arrow-left"></i>
             </button>
             <span class="secure-caption"><i data-lucide="shield-check"></i> ئەزموونێکی تایبەت و پارێزراو</span>
           </footer>
@@ -198,19 +214,19 @@
             <img src="logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
           </a>
           <div class="auth-card">
-            <span class="auth-kicker">بەخێربێیتەوە</span>
-            <h1 id="login-title">چوونەژوورەوە</h1>
-            <p class="auth-intro">بۆ بەڕێوەبردنی فرۆشگاکەت بچۆ ژوورەوە.</p>
+            <span class="auth-kicker" data-i18n="loginWelcome">بەخێربێیتەوە</span>
+            <h1 id="login-title" data-i18n="login">چوونەژوورەوە</h1>
+            <p class="auth-intro" data-i18n="loginPrompt">بۆ بەڕێوەبردنی فرۆشگاکەت بچۆ ژوورەوە.</p>
             <form class="auth-form" id="login-form" autocomplete="off">
-              <label for="login-email">ئیمەیڵ</label>
+              <label for="login-email" data-i18n="email">ئیمەیڵ</label>
               <input id="login-email" name="email" type="email" inputmode="email" autocomplete="email" dir="ltr" required>
-              <label for="login-password">وشەی نهێنی</label>
+              <label for="login-password" data-i18n="password">وشەی نهێنی</label>
               <input id="login-password" name="password" type="password" autocomplete="new-password" dir="ltr" required>
-              <button class="auth-primary-button" id="login-submit" type="submit">چوونەژوورەوە</button>
+              <button class="auth-primary-button" id="login-submit" type="submit" data-i18n="login">چوونەژوورەوە</button>
             </form>
-            <button class="auth-switch-button" id="forgot-password-open" type="button">وشەی نهێنیت لەبیر کردووە؟</button>
+            <button class="auth-switch-button" id="forgot-password-open" type="button" data-i18n="forgotPassword">وشەی نهێنیت لەبیر کردووە؟</button>
             <p class="auth-message" id="login-message" role="status" aria-live="polite"></p>
-            <button class="auth-switch-button" type="button" data-auth-screen="signup">هەژمارت نییە؟ هەژمارێکی نوێ دروست بکە</button>
+            <button class="auth-switch-button" type="button" data-auth-screen="signup" data-i18n="noAccount">هەژمارت نییە؟ هەژمارێکی نوێ دروست بکە</button>
           </div>
           <aside class="auth-showcase" aria-label="XURMA SALE">
             <div class="auth-showcase-brand">
@@ -243,26 +259,26 @@
             <img src="logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
           </a>
           <div class="auth-card">
-            <span class="auth-kicker">هەژماری فرۆشگاکەت</span>
-            <h1 id="signup-title">هەژمارێکی نوێ دروست بکە</h1>
-            <p class="auth-intro">زانیارییەکانی خوارەوە پڕبکەرەوە بۆ بەردەوامبوون.</p>
+            <span class="auth-kicker" data-i18n="storeAccount">هەژماری فرۆشگاکەت</span>
+            <h1 id="signup-title" data-i18n="createAccountTitle">هەژمارێکی نوێ دروست بکە</h1>
+            <p class="auth-intro" data-i18n="signupIntro">زانیارییەکانی خوارەوە پڕبکەرەوە بۆ بەردەوامبوون.</p>
             <form class="auth-form" id="signup-form">
-              <label for="signup-shop-name">ناوی دوکان / پڕۆژە</label>
+              <label for="signup-shop-name" data-i18n="shopName">ناوی دوکان / پڕۆژە</label>
               <input id="signup-shop-name" name="shop_name" autocomplete="organization" required>
-              <label for="signup-business-type">جۆری کار / پیشە</label>
-              <input id="signup-business-type" name="business_type" placeholder="نموونە: مارکێت، مۆبایل، پۆشاک، خزمەتگوزاری..." required>
-              <label for="signup-profession-name">ناوی پیشە / کارەکەت</label>
-              <input id="signup-profession-name" name="profession_name" placeholder="نموونە: فرۆشگای خۆراک، چاککردنەوەی مۆبایل، دیزاینەر..." required>
-              <label for="signup-phone">ژمارە مۆبایل</label>
+              <label for="signup-business-type" data-i18n="businessType">جۆری کار / پیشە</label>
+              <input id="signup-business-type" name="business_type" data-i18n-placeholder="businessTypeExample" placeholder="نموونە: مارکێت، مۆبایل، پۆشاک، خزمەتگوزاری..." required>
+              <label for="signup-profession-name" data-i18n="professionName">ناوی پیشە / کارەکەت</label>
+              <input id="signup-profession-name" name="profession_name" data-i18n-placeholder="professionExample" placeholder="نموونە: فرۆشگای خۆراک، چاککردنەوەی مۆبایل، دیزاینەر..." required>
+              <label for="signup-phone" data-i18n="phone">ژمارە مۆبایل</label>
               <input id="signup-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" required>
-              <label for="signup-email">ئیمەیڵ</label>
+              <label for="signup-email" data-i18n="email">ئیمەیڵ</label>
               <input id="signup-email" name="email" type="email" inputmode="email" autocomplete="email" dir="ltr" required>
-              <label for="signup-password">وشەی نهێنی</label>
+              <label for="signup-password" data-i18n="password">وشەی نهێنی</label>
               <input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="6" dir="ltr" required>
-              <button class="auth-primary-button" id="signup-submit" type="submit">دروستکردنی هەژمار</button>
+              <button class="auth-primary-button" id="signup-submit" type="submit" data-i18n="register">دروستکردنی هەژمار</button>
             </form>
             <p class="auth-message" id="signup-message" role="status" aria-live="polite"></p>
-            <button class="auth-switch-button" type="button" data-auth-screen="login">هەژمارت هەیە؟ بچۆ ژوورەوە</button>
+            <button class="auth-switch-button" type="button" data-auth-screen="login" data-i18n="haveAccount">هەژمارت هەیە؟ بچۆ ژوورەوە</button>
           </div>
           <aside class="auth-showcase" aria-label="XURMA SALE">
             <div class="auth-showcase-brand">
@@ -434,7 +450,7 @@
             <button class="drawer-theme-toggle" type="button" data-theme-toggle aria-label="چالاککردنی دۆخی تاریک"><i class="ph-duotone ph-moon-stars" data-theme-icon aria-hidden="true"></i></button>
             <button class="drawer-settings" type="button" data-drawer-store-settings aria-label="ڕێکخستنی فرۆشگا"><i class="ph-duotone ph-gear" aria-hidden="true"></i></button>
           </div>
-          <div class="drawer-cloud-status" id="drawer-cloud-status" hidden>
+          <div class="drawer-cloud-status cloud-status-container" id="drawer-cloud-status" hidden>
             <small class="cloud-plan-summary" id="cloud-plan-summary" hidden></small>
             <small class="cloud-sync-status" id="cloud-sync-status" role="status" aria-live="polite" hidden></small>
           </div>
@@ -452,7 +468,6 @@
               <button type="button" data-drawer-screen="backup"><span class="drawer-link-icon"><i class="ph-duotone ph-cloud-arrow-up"></i></span><span data-i18n="backup">پاراستنی داتاکان لە فەوتان</span><i class="drawer-link-chevron ph-bold ph-caret-left"></i></button>
               <button type="button" data-drawer-screen="appLanguage"><span class="drawer-link-icon"><i class="ph-duotone ph-globe"></i></span><span data-i18n="language">زمانی بەرنامە</span><i class="drawer-link-chevron ph-bold ph-caret-left"></i></button>
               <button type="button" data-drawer-screen="appSettings"><span class="drawer-link-icon"><i class="ph-duotone ph-gear-six"></i></span><span data-i18n="settings">ڕێکخستنەکان</span><i class="drawer-link-chevron ph-bold ph-caret-left"></i></button>
-              <button type="button" data-session-switch-open><span class="drawer-link-icon"><svg class="drawer-user-switch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20v-1a6 6 0 0 1 6-6h2"></path><path d="M16 14h5m-2-2 2 2-2 2"></path><path d="M21 19h-5m2-2-2 2 2 2"></path></svg></span><span>گۆڕینی بەکارهێنەر</span><i class="drawer-link-chevron ph-bold ph-caret-left"></i></button>
               <button type="button" data-drawer-screen="faq"><span class="drawer-link-icon"><i class="ph-duotone ph-question"></i></span><span data-i18n="faq">پرسیارە باوەکان</span><i class="drawer-link-chevron ph-bold ph-caret-left"></i></button>
               <button type="button" data-drawer-screen="feedback"><span class="drawer-link-icon"><i class="ph-duotone ph-chat-teardrop-text"></i></span><span data-i18n="feedback">پێشنیار</span><i class="drawer-link-chevron ph-bold ph-caret-left"></i></button>
               <button type="button" data-share><span class="drawer-link-icon"><i class="ph-duotone ph-share-network"></i></span><span data-i18n="share">ناردن بۆ هاوڕێیان</span><i class="drawer-link-chevron ph-bold ph-caret-left"></i></button>
@@ -460,13 +475,16 @@
               <button type="button" data-drawer-screen="aboutApp"><span class="drawer-link-icon"><i class="ph-duotone ph-info"></i></span><span data-i18n="about">دەربارەی بەرنامە</span><i class="drawer-link-chevron ph-bold ph-caret-left"></i></button>
               <button type="button" data-drawer-screen="aboutDev"><span class="drawer-link-icon"><i class="ph-duotone ph-code"></i></span><span data-i18n="developers">دەربارەی گەشەپێدەران</span><i class="drawer-link-chevron ph-bold ph-caret-left"></i></button>
             </nav>
-            <button class="replay-intro" id="replay-intro" type="button"><i class="ph-duotone ph-arrow-counter-clockwise"></i><span data-i18n="replay">پیشاندانەوەی پێشەکی ئەپ</span><i class="ph-bold ph-caret-left"></i></button>
+            <button class="replay-intro" id="replay-intro" data-replay-intro type="button"><i class="ph-duotone ph-arrow-counter-clockwise"></i><span data-i18n="replay">پیشاندانەوەی پێشەکی ئەپ</span><i class="ph-bold ph-caret-left"></i></button>
           </div>
 
           <footer class="drawer-language">
+            <button class="drawer-footer-action" type="button" data-session-switch-open><i class="ph-duotone ph-users" aria-hidden="true"></i><span data-i18n="switchUser">گۆڕینی بەکارهێنەر</span></button>
+            <button class="drawer-footer-action session-logout-control" type="button" data-auth-logout hidden><i class="ph-duotone ph-sign-out" aria-hidden="true"></i><span data-i18n="logout">چوونەدەرەوە</span></button>
+            <button class="drawer-footer-action drawer-login-button session-login-control" type="button" data-auth-screen="login"><i class="ph-duotone ph-sign-in" aria-hidden="true"></i><span data-i18n="login">چوونەژوورەوە</span></button>
             <span class="drawer-language-label" data-i18n="languageLabel">زمانی بەرنامە</span>
-            <div class="drawer-language-options" role="group" aria-label="زمانی بەرنامە">
-              <button type="button" data-drawer-language="ckb" class="is-active" aria-pressed="true">Kurdish</button>
+            <div class="drawer-language-options" role="group" aria-label="زمانی بەرنامە" data-no-i18n>
+              <button type="button" data-drawer-language="ku" class="is-active" aria-pressed="true">Kurdish</button>
               <button type="button" data-drawer-language="en" aria-pressed="false">English</button>
               <button type="button" data-drawer-language="ar" aria-pressed="false">Arabic</button>
             </div>
@@ -863,7 +881,7 @@
         <div class="module-scroll pos-scroll">
           <div class="pos-content">
             <div class="pos-hardware-strip" id="pos-hardware-strip">
-              <label class="module-search"><i class="ph-duotone ph-barcode" aria-hidden="true"></i><input id="pos-hardware-input" type="text" autocomplete="off" placeholder="تکایە کلیک لێرە بکە و کاڵاکانت بە بارکۆد سکانەر سکان..." aria-label="سکانکردنی بارکۆد"></label>
+              <label class="module-search"><i class="ph-duotone ph-barcode" aria-hidden="true"></i><input id="pos-hardware-input" data-pos-barcode-input type="text" inputmode="none" autocomplete="off" placeholder="تکایە کلیک لێرە بکە و کاڵاکانت بە بارکۆد سکانەر سکان..." aria-label="سکانکردنی بارکۆد"></label>
             </div>
             <div class="pos-camera-preview" id="pos-camera-preview" hidden>
               <div id="pos-qr-reader" class="camera-reader-box"></div>
@@ -887,7 +905,7 @@
           </div>
         </div>
         <div class="pos-cart-bar" id="pos-cart-bar">
-          <button class="pos-cart-count" id="pos-cart-open" type="button"><small>کاڵا زیادکراوەکان</small><strong id="pos-cart-count-label">0 کاڵاکان ⌄</strong></button>
+          <button class="pos-cart-count" id="pos-cart-open" type="button"><small data-i18n="itemsAdded">کاڵا زیادکراوەکان</small><strong id="pos-cart-count-label">0 کاڵاکان ⌄</strong></button>
           <button class="pos-cart-total" id="pos-checkout-open" type="button"><i class="ph-duotone ph-shopping-bag" aria-hidden="true"></i><strong id="pos-cart-total-label">0 د.ع</strong></button>
         </div>
       </section>
@@ -1042,7 +1060,7 @@
             <button type="button" data-pos-desktop-payment="credit"><i class="ph-bold ph-hand-coins" aria-hidden="true"></i> فرۆشتنی قەرز</button>
           </div>
           <div class="pos-checkout-lines" id="pos-checkout-lines"></div>
-          <div class="pos-checkout-fields"><div class="form-field"><label for="pos-discount">داشکاندن IQD</label><input id="pos-discount" type="number" min="0" step="1" value="0"></div><div class="pos-checkout-totals" id="pos-checkout-totals"></div></div>
+          <div class="pos-checkout-fields"><div class="form-field"><label for="pos-discount"><span data-i18n="discount">داشکاندن</span> IQD</label><input id="pos-discount" type="number" min="0" step="1" value="0"></div><div class="pos-checkout-totals" id="pos-checkout-totals"></div></div>
           <div class="pos-payment-toggle" id="pos-payment-toggle" role="group" aria-label="شێوازی پارەدان"><button type="button" data-pos-payment="cash" class="is-active">نەقد</button><button type="button" data-pos-payment="credit">قەرز</button></div>
           <p class="pos-credit-hint" id="pos-credit-hint" hidden>بۆ فرۆشتنی قەرز، کڕیارێک هەڵبژێرە.</p>
           <button class="module-primary-button pos-complete-sale" id="pos-complete-sale" type="submit"><i class="ph-bold ph-check-circle" aria-hidden="true"></i> تەواوکردنی فرۆشتن و پرینت</button>

@@ -1,4 +1,95 @@
 (() => {
+  const IRAQ_TIME_ZONE = "Asia/Baghdad";
+  function parseIraqDateInput(dateInput) {
+    if (dateInput instanceof Date) return new Date(dateInput.getTime());
+    if (typeof dateInput === "string") {
+      const value = dateInput.trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return new Date(`${value}T12:00:00Z`);
+      }
+      if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(value)) {
+        const normalized = value.replace(" ", "T");
+        return /(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(normalized)
+          ? new Date(normalized)
+          : new Date(`${normalized}Z`);
+      }
+    }
+    return new Date(dateInput);
+  }
+
+  function parseUtcTimestamp(dateInput) {
+    if (typeof dateInput === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dateInput.trim())) {
+      return new Date(`${dateInput.trim()}T00:00:00Z`);
+    }
+    return parseIraqDateInput(dateInput);
+  }
+
+  function getIraqNow() {
+    return new Date();
+  }
+
+  function getIraqDateString(dateInput = new Date()) {
+    const date = parseIraqDateInput(dateInput);
+    if (Number.isNaN(date.getTime())) return "";
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: IRAQ_TIME_ZONE,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(date);
+    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    return `${values.year}-${values.month}-${values.day}`;
+  }
+
+  function formatIraqDateTime(dateInput) {
+    const date = parseIraqDateInput(dateInput);
+    if (Number.isNaN(date.getTime())) return "—";
+    return new Intl.DateTimeFormat(getIntlLocale(), {
+      timeZone: IRAQ_TIME_ZONE,
+      dateStyle: "medium",
+      timeStyle: "short",
+      hour12: true
+    }).format(date);
+  }
+
+  function formatIraqDate(dateInput) {
+    const date = parseIraqDateInput(dateInput);
+    if (Number.isNaN(date.getTime())) return "—";
+    return new Intl.DateTimeFormat(getIntlLocale(), {
+      timeZone: IRAQ_TIME_ZONE,
+      dateStyle: "medium"
+    }).format(date);
+  }
+
+  function formatIraqTime(dateInput) {
+    const date = parseIraqDateInput(dateInput);
+    if (Number.isNaN(date.getTime())) return "—";
+    return new Intl.DateTimeFormat(getIntlLocale(), {
+      timeZone: IRAQ_TIME_ZONE,
+      timeStyle: "short",
+      hour12: true
+    }).format(date);
+  }
+
+  function formatIraqDateOrDateTime(dateInput) {
+    const value = typeof dateInput === "string" ? dateInput.trim() : "";
+    return /^\d{4}-\d{2}-\d{2}[T ]/.test(value)
+      ? formatIraqDateTime(value)
+      : formatIraqDate(dateInput);
+  }
+
+  function getIraqCalendarDate(value) {
+    const text = String(value || "");
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+    return getIraqDateString(value);
+  }
+
+  window.getIraqNow = getIraqNow;
+  window.getIraqDateString = getIraqDateString;
+  window.formatIraqDateTime = formatIraqDateTime;
+  window.formatIraqDate = formatIraqDate;
+  window.formatIraqTime = formatIraqTime;
+
   const STORAGE_KEY = "xurma-sale-onboarding-complete";
   const SUPABASE_URL = "https://qgrdsjisxfmgphcgwrld.supabase.co";
   const SUPABASE_KEY = "sb_publishable_8iCpQrSoQu_TpzB_N_H5FQ_RfvAecS5";
@@ -12,6 +103,7 @@
   let subscriptionBlocked = false;
   let authInitializationPending = false;
   let splashTransitionPending = false;
+  let startupSplashSkipped = false;
   let passwordRecoveryActive = false;
   let pendingRecoveryEmail = "";
   let activeSession = { role: "owner", name: "خاوەن کار" };
@@ -40,93 +132,904 @@
     "deliveryCities", "storeSettings", "activities", "tutorials", "inventory", "pos",
     "sales", "reports", "backup", "appLanguage", "appSettings"
   ]);
-  const subscriptionPlanNames = {
-    trial: "٧ ڕۆژ تاقیکردنەوە",
-    free: "پلانی سەرەتایی",
-    monthly: "پلانی مانگانە",
-    semiannual: "پلانی ٦ مانگی",
-    annual: "پلانی ساڵانە"
-  };
+  const desktopShellScreens = new Set([
+    ...authenticatedScreens, "subscriptions", "onlineStore", "faq", "feedback", "terms", "aboutApp", "aboutDev"
+  ]);
   const I18N = {
-    ckb: {
-      home: "سەرەکی", inventory: "کۆگا", sales: "فرۆشتنەکان", reports: "ڕاپۆرتەکان",
+    ku: {
+      home: "سەرەکی", pos: "فرۆشتن (POS)", inventory: "کۆگا", sales: "فرۆشتنەکان", reports: "ڕاپۆرتەکان",
       backup: "پاراستنی داتاکان لە فەوتان", language: "زمانی بەرنامە", settings: "ڕێکخستنەکان",
       faq: "پرسیارە باوەکان", feedback: "پێشنیار", share: "ناردن بۆ هاوڕێیان",
       terms: "مەرج و یاساکانی بەکارهێنان", about: "دەربارەی بەرنامە", developers: "دەربارەی گەشەپێدەران",
       plan: "بەشداری پلانێک بکە", planCopy: "تایبەتمەندی زیاتر بە دەست بهێنە",
       replay: "پیشاندانەوەی پێشەکی ئەپ", languageLabel: "زمانی بەرنامە",
-      daily: "بەڕێوەبردنی ڕۆژانە", notifications: "ئاگادارییەکان", store: "فرۆشگای ئۆنلاین دروست بکە"
+      daily: "بەڕێوەبردنی ڕۆژانە", notifications: "ئاگادارییەکان", store: "فرۆشگای ئۆنلاین دروست بکە",
+      corePages: "پەڕە سەرەکییەکان", planSystem: "پلان و سیستەم", infoSupport: "زانیاری و پاڵپشتی",
+      activeStore: "فرۆشگای چالاک", owner: "خاوەن کار", staff: "کارمەند", switchUser: "گۆڕینی بەکارهێنەر",
+      logout: "چوونەدەرەوە", login: "چوونەژوورەوە", posReview: "پێداچوونەوە بە فرۆشتن",
+      cashSale: "فرۆشتنی نەقد", debtSale: "فرۆشتنی قەرز", chooseLanguage: "زمان هەڵبژێرە",
+      languageIntro: "زمانی دڵخوازت هەڵبژێرە بۆ بەکارهێنانی XURMA SALE.",
+      continue: "بەردەوامبوون", skip: "بازدانەوە", email: "ئیمەیڵ", password: "وشەی نهێنی",
+      loginWelcome: "بەخێربێیتەوە", loginPrompt: "بۆ بەڕێوەبردنی فرۆشگاکەت بچۆ ژوورەوە.",
+      forgotPassword: "وشەی نهێنیت لەبیر کردووە؟", noAccount: "هەژمارت نییە؟ هەژمارێکی نوێ دروست بکە",
+      signupPrompt: "هەژمارێک دروست بکە بۆ بەڕێوەبردنی فرۆشگاکەت.", signupIntro: "زانیارییەکانی خوارەوە پڕبکەرەوە بۆ بەردەوامبوون.",
+      haveAccount: "هەژمارت هەیە؟ بچۆ ژوورەوە", storeAccount: "هەژماری فرۆشگاکەت",
+      createAccountTitle: "هەژمارێکی نوێ دروست بکە", shopName: "ناوی دوکان / پڕۆژە", businessType: "جۆری کار / پیشە",
+      professionName: "ناوی پیشە / کارەکەت", phone: "ژمارە مۆبایل",
+      businessTypeExample: "نموونە: مارکێت، مۆبایل، پۆشاک، خزمەتگوزاری...",
+      professionExample: "نموونە: فرۆشگای خۆراک، چاککردنەوەی مۆبایل، دیزاینەر...",
+      kurdish: "کوردی", centralKurdish: "کوردیی ناوەندی", unitedKingdom: "شانشینی یەکگرتوو",
+      arabic: "العربية", iraq: "عێراق",
+      register: "دروستکردنی هەژمار", close: "داخستن", okay: "باشە",
+      customers: "کڕیارەکان", installments: "قیستەکان", debts: "قەرزەکان", expenses: "خەرجییەکان",
+      safe: "قاسە", categories: "هاوپۆلەکان", purchases: "کڕینەکان", employees: "کارمەندەکان",
+      quickServices: "خزمەتگوزارییە خێراکان", inventoryWatch: "چاودێری کۆگا", moreFrom: "زیاتر لە XURMA",
+      toolsSettings: "ئامراز و ڕێکخستنەکان", storeSettings: "ڕێکخستنی فرۆشگا",
+      activities: "چالاکییەکان", tutorials: "فێرکارییەکان", addProduct: "زیادکردنی کاڵا",
+      category: "هاوپۆل", lowStock: "کاڵا کەمبووەکان", expiredProducts: "کاڵا بەسەرچووەکان",
+      wastedProducts: "کاڵا بەفیڕۆچووەکان", deliveryCities: "شارەکانی گەیاندن",
+      new: "نوێ", storeEverywhere: "فرۆشگاکەت، لە هەموو شوێنێک",
+      createStore: "دروستکردنی فرۆشگا", growBusiness: "بزنسەکەت گەورەترە و پێویستت بە سیستەمە؟",
+      proAvailable: "بەڕێوەبەری زیرەک XURMA PRO بە گونجاوترین نرخ بەردەستە",
+      moreInformation: "بینینی زانیاری زیاتر", debtFeature: "قەرزەکان", detailedReport: "ڕاپۆرتی ورد",
+      onlineOffline: "ئۆنلاین و ئۆفلاین", purchasesSuppliers: "کڕین و دابینکەر و مەندوب",
+      cashRevenue: "کۆی فرۆشی نەقدی", cashProfit: "کۆی قازانجی فرۆشی نەقدی",
+      financeSummary: "پوختەی دارایی فرۆشگاکەت", invoices: "پسوولەکان",
+      last30Days: "کۆتا 30 ڕۆژ", currencyDinar: "دینار",
+      expenseActionCopy: "تۆمارکردن و جۆرەکانی خەرجی",
+      sectionOne: "٠١", sectionTwo: "٠٢", sectionThree: "٠٣",
+      allTime: "هەموو کات", today: "ئەمڕۆ", thisWeek: "ئەم هەفتەیە", thisMonth: "ئەم مانگە",
+      lastMonth: "مانگی ڕابردوو", thisYear: "ئەم ساڵە", customRange: "ماوەیەکی دیاریکراو",
+      reportType: "جۆری ڕاپۆرت", date: "بەروار", fromDate: "لە بەرواری", toDate: "تا بەرواری",
+      allPayments: "هەمووی", cash: "نەقد", credit: "قەرز", installmentPayments: "قیستەکان",
+      reportCategories: "ڕاپۆرتی هاوپۆلەکان", reportProducts: "ڕاپۆرتی کاڵاکان",
+      reportCustomers: "ڕاپۆرتی کڕیارەکان", annualReport: "ڕاپۆرتی ساڵانە",
+      reportInstallments: "ڕاپۆرتی قیستەکان", taxReport: "ڕاپۆرتی باج",
+      soldProductCount: "ژمارەی کاڵای فرۆشراو", soldProductValue: "نرخی فرۆشراوەکان",
+      grossProfit: "قازانجی گشتی پێش خەرجی", wasteLoss: "زیانی کاڵای بەفیڕۆچوو",
+      totalExpenses: "کۆی خەرجییەکان", netProfit: "قازانجی خاوێن دوای خەرجی",
+      expenseByCategory: "خەرجییەکان بە جۆر", categoryReport: "ڕاپۆرتی هاوپۆلەکان",
+      print: "چاپکردن", search: "گەڕان", searchProducts: "گەڕان لە کاڵاکان",
+      searchSales: "گەڕان لە فرۆشتنەکان", searchCustomer: "دۆزینەوەی کڕیار",
+      searchDebtor: "دۆزینەوەی قەرزدار", searchInstallment: "دۆزینەوەی قیست",
+      searchExpenses: "گەڕان لە خەرجییەکان", searchByBarcode: "گەڕان بە بارکۆد",
+      barcodeScan: "سکانکردنی بارکۆد", closeCamera: "داخستنی کامێرا",
+      selectCustomer: "هەڵبژاردنی کڕیار", customerName: "ناوی کڕیار",
+      findCustomers: "گەڕان بۆ کڕیارەکان", removeCustomer: "لابردنی کڕیار",
+      loadMore: "زیاتر پیشان بدە", addMore: "+ زیادکردن",
+      dateSales: "بەرواری فرۆشتن", expenseType: "جۆر",
+      expenseToday: "کۆی خەرجی ئەمڕۆ", expenseMonth: "کۆی خەرجی ئەم مانگە",
+      expensesOverall: "کۆی گشتی خەرجییەکان", safeBalance: "کۆی پارەی قاسە",
+      depositMoney: "+ پارە دانان", withdrawMoney: "− پارە ڕاکێشان",
+      transactionHistory: "مێژووی مامەڵەکان", repayment: "پارە دانان",
+      debtors: "قەرزدارەکان", debtHistory: "مێژووی قەرزەکان",
+      installmentDue: "کاتی قیست", customerDetails: "وردەکاری کڕیار",
+      customerInfo: "زانیاریەکان", delivery: "گەیاندن", noProductsFound: "هیچ کاڵایەک نەدۆزرایەوە",
+      noTransactions: "هیچ مامەڵەیەکی قاسە نییە", languageKurdish: "کوردی",
+      resetPasswordTitle: "دانانی وشەی نهێنی نوێ",
+      authShowcaseTitle: "سیستەمی زیرەکی بەڕێوەبردنی فرۆش و کۆگا",
+      darkMode: "دۆخی تاریک", biometric: "بایۆمەتری", autoBackup: "باکئەپی ئۆتۆماتیکی ڕۆژانە",
+      feedbackSubject: "سەردێڕی پێشنیار", feedbackMessage: "پێشنیارەکەت",
+      send: "ناردن", chooseLanguagePrompt: "زمان هەڵبژێرە",
+      barcodeLookup: "گەڕان بە بارکۆد", barcodeLabels: "چاپکردنی لیبڵی بارکۆد",
+      editProduct: "دەستکاریکردنی کاڵا", receiptSale: "پسووڵەی فرۆشتن",
+      invoiceDetails: "وردەکاری پسووڵە", addNewCustomer: "زیادکردنی کڕیارێکی نوێ",
+      quickProduct: "زیادکردنی کاڵای خێرا", addProductTitle: "زیادکردنی کاڵا",
+      customerReport: "ڕاپۆرتی کڕیار", installmentType: "جۆری قیست",
+      filterSort: "پاڵاوتن و ڕیزکردن", filterDebts: "پاڵاوتن و ڕیزکردنی قەرزەکان",
+      debtCustomer: "قەرزی کڕیار", addCustomerDebt: "زیادکردنی قەرزی کڕیار",
+      collectInstallment: "وەرگرتنی قیست", installmentReceipt: "وەسڵی وەرگرتنی قیست",
+      previousDaySummary: "پوختەی حیساباتی ڕۆژی ڕابردوو",
+      verifyCode: "پشتڕاستکردنەوەی کۆد", resetPassword: "گەڕاندنەوەی وشەی نهێنی",
+      expenseRegister: "تۆمارکردنی خەرجی", manageExpenseTypes: "بەڕێوەبردنی جۆرەکانی خەرجی",
+      expenseCategoryAdd: "+ جۆری خەرجی", expenseAdd: "+ تۆمارکردنی خەرجی",
+      purchaseRegister: "تۆمارکردنی کڕین", supplierPayment: "پارەدان بە دابینکەر",
+      addSupplier: "زیادکردنی دابینکەر", addStoreAccount: "زیادکردنی هەژمارێکی نوێ",
+      restock: "زیادکردنی کۆگا", chooseTransaction: "جۆری مامەڵە هەڵبژێرە",
+      importCsv: "زیادکردنی کاڵا لە فایلی CSV", planRequired: "بۆ کردنەوەی ئەم بەشە بەشداری پلانێک بکە",
+      masterDeletePassword: "پاسوۆردی سڕینەوە", deleteAccountPermanently: "سڕینەوەی هەژمار بە یەکجاری",
+      storeBackupHeadline: "پاراستنی داتاکان لە گۆگڵ درایڤ",
+      backupHeadline: "باکئەپ و گەڕاندنەوەی داتاکان",
+      backupConnect: "پەیوەستکردن", localBackupDownload: "دابەزاندنی فایلی باکئەپ (Export Backup)",
+      localBackupChoose: "هەڵبژاردنی فایل لەسەر ئامێر",
+      feedbackTitle: "سەردێڕی پێشنیار", feedbackWrite: "تکایە پێشنیارەکەت بنووسە",
+      aboutContact: "پەیوەندیمان بکە لە ڕێگەی", socialMedia: "ئێمە لە سۆشیاڵ میدیا",
+      legalHeading: "مەرج و یاساکانی XURMA SALE", privacyHeading: "پاراستنی تایبەتمەندی",
+      backupResponsibility: "بەرپرسیاری باکئەپ", licenseUsage: "مۆڵەت و بەکارهێنان",
+      updates: "نوێکارییەکان", aboutVersion: "وەشان",
+      edit: "دەستکاری", delete: "سڕینەوە", update: "نوێکردنەوە",
+      returned: "گەڕێندراوەتەوە", transactionSummary: "پوختەی مامەڵەکان",
+      printStatement: "چاپکردنی کەشف حساب", receiveDebt: "وەرگرتنی قەرز",
+      addDebt: "زیادکردنی قەرز", deleteTransaction: "سڕینەوەی مامەڵە",
+      paySupplier: "پارەدان بە دابینکەر",
+      appTitle: "XURMA SALE - سیستەمی فرۆشتن",
+      authShowcaseCopy: "هەموو ئامرازەکانی فرۆشگاکەت لە یەک شوێنی خێرا و ئاساندا.",
+      fastSales: "خێرایی لە فرۆشتن", offlineOperation: "کارکردن بێ ئینتەرنێت",
+      profitStaffControl: "کۆنترۆڵی قازانج و کارمەندان",
+      smartManagementTagline: "بەڕێوەبردنی زیرەک، هەموو ڕۆژێک",
+      systemAdmin: "بەڕێوەبەری سیستەم", trialPlan: "٧ ڕۆژ تاقیکردنەوە",
+      freePlan: "پلانی سەرەتایی", monthlyPlan: "پلانی مانگانە",
+      semiannualPlan: "پلانی ٦ مانگی", annualPlan: "پلانی ساڵانە",
+      daysRemaining: "ڕۆژ ماوە", startDate: "دەستپێک", endDate: "کۆتایی",
+      changePlan: "گۆڕینی پلان، پلانی ئێستا", planActivated: "لەم ئامێرەدا چالاک کرا",
+      planChanged: "پلان گۆڕدرا بۆ",
+      lastBackup: "دوایین باکئەپ", backupNotYet: "هێشتا باکئەپ نەکراوە",
+      syncSaving: "هاوکات دەکرێت...", syncSaved: "هاوکات کرا",
+      syncOffline: "ئۆفلاین - پاشەکەوتکرا لە ئامێرەکە", syncError: "هاوکاتکردن سەرکەوتوو نەبوو",
+      retailSale: "فرۆشی تاک", wholesaleSale: "فرۆشی کۆمەڵ",
+      itemCount: "کاڵاکان", itemsAdded: "کاڵا زیادکراوەکان", stock: "کۆگا",
+      discount: "داشکاندن", tax: "باج", subtotal: "کۆی کاڵاکان",
+      grandTotal: "کۆی گشتی", quantity: "دانە", decreaseQuantity: "کەمکردنەوەی دانە",
+      price: "نرخ", unit: "دانە", remaining: "ماوە",
+      increaseQuantity: "زیادکردنی دانە", removeItem: "لابردنی کاڵا",
+      cartEmpty: "سەبەتەکە بەتاڵە", chooseCustomerForCredit: "بۆ فرۆشتنی قەرز، کڕیارێک هەڵبژێرە.",
+      completeAndPrint: "تەواوکردنی فرۆشتن و پرینت", backToCart: "گەڕانەوە بۆ سەبەتە",
+      profit: "قازانج", deposit: "پارە دانان", withdraw: "پارە ڕاکێشان",
+      invoiceNumber: "ژمارە", employee: "کارمەند", product: "کاڵا",
+      lineTotal: "کۆی نرخ", totalProducts: "کۆی کاڵاکان",
+      payment: "پارەدان", unknownCustomer: "کڕیاری نەناسراو",
+      inventorySearch: "گەڕان لە کاڵاکان", searchSalesPlaceholder: "دەتوانیت بە بارکۆدی کاڵای فرۆشراو بگەڕێیت...",
+      barcodeInputHint: "تکایە کلیک لێرە بکە و کاڵاکانت بە بارکۆد سکانەر سکان...",
+      noBarcodeProduct: "کاڵایەک بەو بارکۆدە نەدۆزرایەوە.",
+      receiptNumber: "ژمارەی وەسڵ", paymentDate: "بەرواری پارەدان",
+      itemContract: "ناوی کاڵا / گرێبەست", installmentTotal: "کۆی گشتی نرخی قیست",
+      receivedOnReceipt: "بڕی پارەی وەرگیراو لەم وەسڵەدا",
+      paidSoFar: "کۆی گشتی پارەدراو تا ئێستا", remainingInstallment: "بڕی قیستی ماوە لەسەر کڕیار",
+      nextInstallment: "بەرواری قیستی داهاتوو", completed: "تەواو بووە",
+      active: "چالاک", note: "تێبینی", noPaymentRecorded: "هیچ پارەدانێک تۆمار نەکراوە",
+      installmentStatement: "کەشفی قیست", customerPhone: "ژمارەی مۆبایل",
+      status: "دۆخ", totalInstallment: "کۆی گشتی قیست",
+      receivedTotal: "کۆی پارەی وەرگیراو", installmentBalance: "بڕی قیستی ماوە",
+      paymentReceipts: "وەسڵەکانی پارەدان", remainingAfterPayment: "ماوە دوای پارەدان",
+      legalTerms: "مەرجەکانی بەکارهێنان", privacyPolicy: "سیاسەتی تایبەتمەندی",
+      refundPolicy: "سیاسەتی گەڕاندنەوە",
+      languageChanged: "زمان گۆڕدرا بۆ", languageUnsupported: "زمانی هەڵبژێردراو پشتگیری ناکرێت.",
+      languageSaveError: "زمان پاشەکەوت نەکرا. دووبارە هەوڵ بدە."
     },
     en: {
-      home: "Home", inventory: "Inventory", sales: "Sales", reports: "Reports",
+      home: "Home", pos: "Point of Sale", inventory: "Inventory", sales: "Sales", reports: "Reports",
       backup: "Backup & Restore", language: "App Language", settings: "Settings",
       faq: "Frequently Asked Questions", feedback: "Feedback", share: "Share with Friends",
       terms: "Terms of Use", about: "About the App", developers: "About the Developers",
       plan: "Choose a Plan", planCopy: "Unlock more features",
       replay: "Replay App Introduction", languageLabel: "App Language",
-      daily: "Daily Management", notifications: "Alerts", store: "Create an Online Store"
+      daily: "Daily Management", notifications: "Alerts", store: "Create an Online Store",
+      corePages: "Main Pages", planSystem: "Plans & System", infoSupport: "Information & Support",
+      activeStore: "Active Store", owner: "Owner", staff: "Staff", switchUser: "Switch User",
+      logout: "Log Out", login: "Log In", posReview: "Review Sale",
+      cashSale: "Cash Sale", debtSale: "Debt Sale", chooseLanguage: "Choose a Language",
+      languageIntro: "Choose your preferred language to use XURMA SALE.",
+      continue: "Continue", skip: "Skip", email: "Email", password: "Password",
+      loginWelcome: "Welcome back", loginPrompt: "Log in to manage your store.",
+      forgotPassword: "Forgot your password?", noAccount: "Don't have an account? Create one",
+      signupPrompt: "Create an account to manage your store.", signupIntro: "Complete the information below to continue.",
+      haveAccount: "Already have an account? Log in", storeAccount: "Your Store Account",
+      createAccountTitle: "Create a New Account", shopName: "Store / Project Name", businessType: "Business Type",
+      professionName: "Business / Profession Name", phone: "Phone Number",
+      businessTypeExample: "Example: market, mobile, clothing, services...",
+      professionExample: "Example: grocery store, mobile repair, designer...",
+      kurdish: "Kurdish", centralKurdish: "Central Kurdish", unitedKingdom: "United Kingdom",
+      arabic: "Arabic", iraq: "Iraq",
+      register: "Create Account", close: "Close", okay: "OK",
+      customers: "Customers", installments: "Installments", debts: "Debts", expenses: "Expenses",
+      safe: "Cash Drawer", categories: "Categories", purchases: "Purchases", employees: "Staff",
+      quickServices: "Quick Services", inventoryWatch: "Inventory Monitoring", moreFrom: "More from XURMA",
+      toolsSettings: "Tools & Settings", storeSettings: "Store Settings",
+      activities: "Activity Log", tutorials: "Tutorials", addProduct: "Add Product",
+      category: "Category", lowStock: "Low Stock", expiredProducts: "Expired Products",
+      wastedProducts: "Wasted Products", deliveryCities: "Delivery Cities",
+      new: "New", storeEverywhere: "Your store, everywhere",
+      createStore: "Create Store", growBusiness: "Growing your business? You need a system.",
+      proAvailable: "XURMA PRO smart management is available at an affordable price.",
+      moreInformation: "Learn More", debtFeature: "Debts", detailedReport: "Detailed Reports",
+      onlineOffline: "Online & Offline", purchasesSuppliers: "Purchases, Suppliers & Agents",
+      cashRevenue: "Total Cash Sales", cashProfit: "Total Cash Sales Profit",
+      financeSummary: "Your Store Financial Summary", invoices: "Invoices",
+      last30Days: "Last 30 Days", currencyDinar: "IQD",
+      expenseActionCopy: "Record and Manage Expense Categories",
+      sectionOne: "01", sectionTwo: "02", sectionThree: "03",
+      allTime: "All Time", today: "Today", thisWeek: "This Week", thisMonth: "This Month",
+      lastMonth: "Last Month", thisYear: "This Year", customRange: "Custom Range",
+      reportType: "Report Type", date: "Date", fromDate: "From Date", toDate: "To Date",
+      allPayments: "All", cash: "Cash", credit: "Credit", installmentPayments: "Installments",
+      reportCategories: "Category Report", reportProducts: "Product Report",
+      reportCustomers: "Customer Report", annualReport: "Annual Report",
+      reportInstallments: "Installment Report", taxReport: "Tax Report",
+      soldProductCount: "Products Sold", soldProductValue: "Sales Revenue",
+      grossProfit: "Gross Profit Before Expenses", wasteLoss: "Loss from Wasted Products",
+      totalExpenses: "Total Expenses", netProfit: "Net Profit After Expenses",
+      expenseByCategory: "Expenses by Category", categoryReport: "Category Report",
+      print: "Print", search: "Search", searchProducts: "Search Products",
+      searchSales: "Search Sales", searchCustomer: "Find a Customer",
+      searchDebtor: "Find a Debtor", searchInstallment: "Find an Installment",
+      searchExpenses: "Search Expenses", searchByBarcode: "Search by Barcode",
+      barcodeScan: "Scan Barcode", closeCamera: "Close Camera",
+      selectCustomer: "Select Customer", customerName: "Customer Name",
+      findCustomers: "Search Customers", removeCustomer: "Remove Customer",
+      loadMore: "Show More", addMore: "+ Add",
+      dateSales: "Sales Date", expenseType: "Category",
+      expenseToday: "Today's Expenses", expenseMonth: "This Month's Expenses",
+      expensesOverall: "Total Expenses", safeBalance: "Cash Drawer Balance",
+      depositMoney: "+ Deposit", withdrawMoney: "− Withdraw",
+      transactionHistory: "Transaction History", repayment: "Deposit",
+      debtors: "Debtors", debtHistory: "Debt History",
+      installmentDue: "Due Installments", customerDetails: "Customer Details",
+      customerInfo: "Information", delivery: "Delivery", noProductsFound: "No products found",
+      noTransactions: "No cash drawer transactions", languageKurdish: "Kurdish",
+      resetPasswordTitle: "Set a New Password",
+      authShowcaseTitle: "Smart Sales & Inventory Management System",
+      darkMode: "Dark Mode", biometric: "Biometrics", autoBackup: "Daily Automatic Backup",
+      feedbackSubject: "Suggestion Title", feedbackMessage: "Your Suggestion",
+      send: "Send", chooseLanguagePrompt: "Choose a Language",
+      barcodeLookup: "Search by Barcode", barcodeLabels: "Print Barcode Labels",
+      editProduct: "Edit Product", receiptSale: "Sales Receipt",
+      invoiceDetails: "Invoice Details", addNewCustomer: "Add a New Customer",
+      quickProduct: "Add Quick Product", addProductTitle: "Add Product",
+      customerReport: "Customer Report", installmentType: "Installment Type",
+      filterSort: "Filter & Sort", filterDebts: "Filter and Sort Debts",
+      debtCustomer: "Customer Debt", addCustomerDebt: "Add Customer Debt",
+      collectInstallment: "Collect Installment", installmentReceipt: "Installment Receipt",
+      previousDaySummary: "Previous Day Summary",
+      verifyCode: "Verify Code", resetPassword: "Reset Password",
+      expenseRegister: "Record Expense", manageExpenseTypes: "Manage Expense Categories",
+      expenseCategoryAdd: "+ Expense Category", expenseAdd: "+ Record Expense",
+      purchaseRegister: "Record Purchase", supplierPayment: "Pay Supplier",
+      addSupplier: "Add Supplier", addStoreAccount: "Add a New Account",
+      restock: "Restock Inventory", chooseTransaction: "Choose Transaction Type",
+      importCsv: "Import Products from CSV", planRequired: "Choose a plan to open this section",
+      masterDeletePassword: "Master Delete Password", deleteAccountPermanently: "Permanently Delete Account",
+      storeBackupHeadline: "Protect Data with Google Drive",
+      backupHeadline: "Back Up and Restore Data",
+      backupConnect: "Connect", localBackupDownload: "Download Backup File (Export Backup)",
+      localBackupChoose: "Choose database file locally",
+      feedbackTitle: "Suggestion Title", feedbackWrite: "Please write your suggestion",
+      aboutContact: "Contact Us", socialMedia: "Find Us on Social Media",
+      legalHeading: "XURMA SALE Terms of Use", privacyHeading: "Privacy Protection",
+      backupResponsibility: "Backup Responsibility", licenseUsage: "License and Usage",
+      updates: "Updates", aboutVersion: "Version",
+      edit: "Edit", delete: "Delete", update: "Update",
+      returned: "Returned", transactionSummary: "Transaction Summary",
+      printStatement: "Print Statement", receiveDebt: "Collect Debt",
+      addDebt: "Add Debt", deleteTransaction: "Delete Transaction",
+      paySupplier: "Pay Supplier",
+      appTitle: "XURMA SALE - Sales System",
+      authShowcaseCopy: "All your store tools in one fast, easy-to-use workspace.",
+      fastSales: "Fast Checkout", offlineOperation: "Works Offline",
+      profitStaffControl: "Profit & Staff Controls",
+      smartManagementTagline: "Smart Management, Every Day",
+      systemAdmin: "System Administrator", trialPlan: "7-Day Trial",
+      freePlan: "Free Plan", monthlyPlan: "Monthly Plan",
+      semiannualPlan: "6-Month Plan", annualPlan: "Annual Plan",
+      daysRemaining: "days remaining", startDate: "Start", endDate: "End",
+      changePlan: "Change plan, current plan", planActivated: "activated on this device",
+      planChanged: "Plan changed to",
+      lastBackup: "Last Backup", backupNotYet: "No backup yet",
+      syncSaving: "Syncing...", syncSaved: "Synced",
+      syncOffline: "Offline - saved on this device", syncError: "Sync failed",
+      retailSale: "Retail Sale", wholesaleSale: "Wholesale Sale",
+      itemCount: "Items", itemsAdded: "Items in Cart", stock: "Stock",
+      discount: "Discount", tax: "Tax", subtotal: "Subtotal",
+      grandTotal: "Total", quantity: "Quantity", decreaseQuantity: "Decrease quantity",
+      price: "Price", unit: "items", remaining: "Remaining",
+      increaseQuantity: "Increase quantity", removeItem: "Remove item",
+      cartEmpty: "Your cart is empty", chooseCustomerForCredit: "Select a customer for a credit sale.",
+      completeAndPrint: "Complete Sale & Print", backToCart: "Back to Cart",
+      profit: "Profit", deposit: "Deposit", withdraw: "Withdraw",
+      invoiceNumber: "Number", employee: "Staff", product: "Product",
+      lineTotal: "Line Total", totalProducts: "Products Total",
+      payment: "Payment", unknownCustomer: "Unspecified Customer",
+      inventorySearch: "Search Products", searchSalesPlaceholder: "Search sales by the barcode of a sold product...",
+      barcodeInputHint: "Click here, then scan products with your barcode scanner...",
+      noBarcodeProduct: "No product found for that barcode.",
+      receiptNumber: "Receipt Number", paymentDate: "Payment Date",
+      itemContract: "Product / Contract", installmentTotal: "Total Installment Price",
+      receivedOnReceipt: "Amount Received on This Receipt",
+      paidSoFar: "Total Paid to Date", remainingInstallment: "Remaining Installment Balance",
+      nextInstallment: "Next Installment Date", completed: "Completed",
+      active: "Active", note: "Note", noPaymentRecorded: "No payments recorded",
+      installmentStatement: "Installment Statement", customerPhone: "Phone Number",
+      status: "Status", totalInstallment: "Total Installments",
+      receivedTotal: "Total Received", installmentBalance: "Remaining Balance",
+      paymentReceipts: "Payment Receipts", remainingAfterPayment: "Balance After Payment",
+      legalTerms: "Terms of Use", privacyPolicy: "Privacy Policy",
+      refundPolicy: "Refund Policy",
+      languageChanged: "Language changed to", languageUnsupported: "That language is not supported.",
+      languageSaveError: "Could not save the language. Please try again."
     },
     ar: {
-      home: "الرئيسية", inventory: "المخزون", sales: "المبيعات", reports: "التقارير",
+      home: "الرئيسية", pos: "نقطة البيع", inventory: "المخزون", sales: "المبيعات", reports: "التقارير",
       backup: "النسخ الاحتياطي والاستعادة", language: "لغة التطبيق", settings: "الإعدادات",
       faq: "الأسئلة الشائعة", feedback: "اقتراح", share: "شارك مع الأصدقاء",
       terms: "شروط الاستخدام", about: "حول التطبيق", developers: "حول المطورين",
       plan: "اختر خطة", planCopy: "احصل على المزيد من الميزات",
       replay: "إعادة مقدمة التطبيق", languageLabel: "لغة التطبيق",
-      daily: "الإدارة اليومية", notifications: "التنبيهات", store: "أنشئ متجرك الإلكتروني"
-    },
-    es: {
-      home: "Inicio", inventory: "Inventario", sales: "Ventas", reports: "Informes",
-      backup: "Copia y restauración", language: "Idioma de la aplicación", settings: "Ajustes",
-      faq: "Preguntas frecuentes", feedback: "Comentarios", share: "Compartir con amigos",
-      terms: "Términos de uso", about: "Acerca de la aplicación", developers: "Acerca de los desarrolladores",
-      plan: "Elegir un plan", planCopy: "Desbloquea más funciones",
-      replay: "Repetir introducción", languageLabel: "Idioma de la aplicación",
-      daily: "Gestión diaria", notifications: "Alertas", store: "Crear tienda en línea"
-    },
-    pt: {
-      home: "Início", inventory: "Estoque", sales: "Vendas", reports: "Relatórios",
-      backup: "Backup e restauração", language: "Idioma do aplicativo", settings: "Configurações",
-      faq: "Perguntas frequentes", feedback: "Sugestões", share: "Compartilhar com amigos",
-      terms: "Termos de uso", about: "Sobre o aplicativo", developers: "Sobre os desenvolvedores",
-      plan: "Escolher plano", planCopy: "Desbloqueie mais recursos",
-      replay: "Rever introdução", languageLabel: "Idioma do aplicativo",
-      daily: "Gestão diária", notifications: "Alertas", store: "Criar loja online"
-    },
-    fr: {
-      home: "Accueil", inventory: "Stock", sales: "Ventes", reports: "Rapports",
-      backup: "Sauvegarde et restauration", language: "Langue de l’application", settings: "Paramètres",
-      faq: "Questions fréquentes", feedback: "Suggestion", share: "Partager avec des amis",
-      terms: "Conditions d’utilisation", about: "À propos de l’application", developers: "À propos des développeurs",
-      plan: "Choisir un forfait", planCopy: "Débloquez plus de fonctionnalités",
-      replay: "Revoir l’introduction", languageLabel: "Langue de l’application",
-      daily: "Gestion quotidienne", notifications: "Alertes", store: "Créer une boutique en ligne"
-    },
-    de: {
-      home: "Startseite", inventory: "Lager", sales: "Verkäufe", reports: "Berichte",
-      backup: "Sicherung und Wiederherstellung", language: "App-Sprache", settings: "Einstellungen",
-      faq: "Häufige Fragen", feedback: "Feedback", share: "Mit Freunden teilen",
-      terms: "Nutzungsbedingungen", about: "Über die App", developers: "Über die Entwickler",
-      plan: "Tarif auswählen", planCopy: "Weitere Funktionen freischalten",
-      replay: "Einführung erneut ansehen", languageLabel: "App-Sprache",
-      daily: "Tägliche Verwaltung", notifications: "Benachrichtigungen", store: "Onlineshop erstellen"
+      daily: "الإدارة اليومية", notifications: "التنبيهات", store: "أنشئ متجرك الإلكتروني",
+      corePages: "الصفحات الرئيسية", planSystem: "الخطط والنظام", infoSupport: "المعلومات والدعم",
+      activeStore: "المتجر النشط", owner: "المالك", staff: "الموظف", switchUser: "تبديل المستخدم",
+      logout: "تسجيل الخروج", login: "تسجيل الدخول", posReview: "مراجعة البيع",
+      cashSale: "بيع نقدي", debtSale: "بيع آجل", chooseLanguage: "اختر اللغة",
+      languageIntro: "اختر لغتك المفضلة لاستخدام XURMA SALE.",
+      continue: "متابعة", skip: "تخطي", email: "البريد الإلكتروني", password: "كلمة المرور",
+      loginWelcome: "مرحباً بعودتك", loginPrompt: "سجّل الدخول لإدارة متجرك.",
+      forgotPassword: "هل نسيت كلمة المرور؟", noAccount: "ليس لديك حساب؟ أنشئ حساباً",
+      signupPrompt: "أنشئ حساباً لإدارة متجرك.", signupIntro: "أكمل المعلومات أدناه للمتابعة.",
+      haveAccount: "لديك حساب؟ سجّل الدخول", storeAccount: "حساب متجرك",
+      createAccountTitle: "إنشاء حساب جديد", shopName: "اسم المتجر / المشروع", businessType: "نوع النشاط",
+      professionName: "اسم المهنة / العمل", phone: "رقم الهاتف",
+      businessTypeExample: "مثال: متجر، هواتف، ملابس، خدمات...",
+      professionExample: "مثال: متجر مواد غذائية، صيانة هواتف، تصميم...",
+      kurdish: "الكردية", centralKurdish: "الكردية المركزية", unitedKingdom: "المملكة المتحدة",
+      arabic: "العربية", iraq: "العراق",
+      register: "إنشاء حساب", close: "إغلاق", okay: "حسناً",
+      customers: "العملاء", installments: "الأقساط", debts: "الديون", expenses: "المصروفات",
+      safe: "الصندوق", categories: "الفئات", purchases: "المشتريات", employees: "الموظفون",
+      quickServices: "الخدمات السريعة", inventoryWatch: "مراقبة المخزون", moreFrom: "المزيد من XURMA",
+      toolsSettings: "الأدوات والإعدادات", storeSettings: "إعدادات المتجر",
+      activities: "سجل النشاط", tutorials: "الدروس التعليمية", addProduct: "إضافة منتج",
+      category: "الفئة", lowStock: "مخزون منخفض", expiredProducts: "منتجات منتهية الصلاحية",
+      wastedProducts: "منتجات تالفة", deliveryCities: "مدن التوصيل",
+      new: "جديد", storeEverywhere: "متجرك في كل مكان",
+      createStore: "إنشاء متجر", growBusiness: "هل ينمو عملك؟ أنت بحاجة إلى نظام.",
+      proAvailable: "إدارة XURMA PRO الذكية متاحة بسعر مناسب.",
+      moreInformation: "معرفة المزيد", debtFeature: "الديون", detailedReport: "تقارير مفصلة",
+      onlineOffline: "متصل وغير متصل", purchasesSuppliers: "المشتريات والموردون والوكلاء",
+      cashRevenue: "إجمالي المبيعات النقدية", cashProfit: "إجمالي ربح المبيعات النقدية",
+      financeSummary: "الملخص المالي لمتجرك", invoices: "الفواتير",
+      last30Days: "آخر 30 يوماً", currencyDinar: "دينار",
+      expenseActionCopy: "تسجيل المصروفات وإدارة فئاتها",
+      sectionOne: "٠١", sectionTwo: "٠٢", sectionThree: "٠٣",
+      allTime: "كل الوقت", today: "اليوم", thisWeek: "هذا الأسبوع", thisMonth: "هذا الشهر",
+      lastMonth: "الشهر الماضي", thisYear: "هذا العام", customRange: "فترة مخصصة",
+      reportType: "نوع التقرير", date: "التاريخ", fromDate: "من تاريخ", toDate: "إلى تاريخ",
+      allPayments: "الكل", cash: "نقداً", credit: "آجل", installmentPayments: "الأقساط",
+      reportCategories: "تقرير الفئات", reportProducts: "تقرير المنتجات",
+      reportCustomers: "تقرير العملاء", annualReport: "التقرير السنوي",
+      reportInstallments: "تقرير الأقساط", taxReport: "تقرير الضرائب",
+      soldProductCount: "عدد المنتجات المباعة", soldProductValue: "قيمة المبيعات",
+      grossProfit: "إجمالي الربح قبل المصروفات", wasteLoss: "خسارة المنتجات التالفة",
+      totalExpenses: "إجمالي المصروفات", netProfit: "صافي الربح بعد المصروفات",
+      expenseByCategory: "المصروفات حسب الفئة", categoryReport: "تقرير الفئات",
+      print: "طباعة", search: "بحث", searchProducts: "البحث عن المنتجات",
+      searchSales: "البحث في المبيعات", searchCustomer: "البحث عن عميل",
+      searchDebtor: "البحث عن مدين", searchInstallment: "البحث عن قسط",
+      searchExpenses: "البحث في المصروفات", searchByBarcode: "البحث بالباركود",
+      barcodeScan: "مسح الباركود", closeCamera: "إغلاق الكاميرا",
+      selectCustomer: "اختيار عميل", customerName: "اسم العميل",
+      findCustomers: "البحث عن العملاء", removeCustomer: "إزالة العميل",
+      loadMore: "عرض المزيد", addMore: "+ إضافة",
+      dateSales: "تاريخ البيع", expenseType: "الفئة",
+      expenseToday: "مصروفات اليوم", expenseMonth: "مصروفات هذا الشهر",
+      expensesOverall: "إجمالي المصروفات", safeBalance: "رصيد الصندوق",
+      depositMoney: "+ إيداع", withdrawMoney: "− سحب",
+      transactionHistory: "سجل المعاملات", repayment: "إيداع",
+      debtors: "المدينون", debtHistory: "سجل الديون",
+      installmentDue: "الأقساط المستحقة", customerDetails: "تفاصيل العميل",
+      customerInfo: "المعلومات", delivery: "التوصيل", noProductsFound: "لم يتم العثور على منتجات",
+      noTransactions: "لا توجد معاملات في الصندوق", languageKurdish: "الكردية",
+      resetPasswordTitle: "إنشاء كلمة مرور جديدة",
+      authShowcaseTitle: "نظام ذكي لإدارة المبيعات والمخزون",
+      darkMode: "الوضع الداكن", biometric: "القياسات الحيوية", autoBackup: "نسخ احتياطي يومي تلقائي",
+      feedbackSubject: "عنوان الاقتراح", feedbackMessage: "اقتراحك",
+      send: "إرسال", chooseLanguagePrompt: "اختر اللغة",
+      barcodeLookup: "البحث بالباركود", barcodeLabels: "طباعة ملصقات الباركود",
+      editProduct: "تعديل المنتج", receiptSale: "إيصال البيع",
+      invoiceDetails: "تفاصيل الفاتورة", addNewCustomer: "إضافة عميل جديد",
+      quickProduct: "إضافة منتج سريع", addProductTitle: "إضافة منتج",
+      customerReport: "تقرير العملاء", installmentType: "نوع القسط",
+      filterSort: "تصفية وترتيب", filterDebts: "تصفية وترتيب الديون",
+      debtCustomer: "دين العميل", addCustomerDebt: "إضافة دين للعميل",
+      collectInstallment: "استلام القسط", installmentReceipt: "إيصال القسط",
+      previousDaySummary: "ملخص حساب اليوم السابق",
+      verifyCode: "التحقق من الرمز", resetPassword: "استعادة كلمة المرور",
+      expenseRegister: "تسجيل مصروف", manageExpenseTypes: "إدارة فئات المصروفات",
+      expenseCategoryAdd: "+ فئة مصروف", expenseAdd: "+ تسجيل مصروف",
+      purchaseRegister: "تسجيل عملية شراء", supplierPayment: "الدفع للمورد",
+      addSupplier: "إضافة مورد", addStoreAccount: "إضافة حساب جديد",
+      restock: "إضافة مخزون", chooseTransaction: "اختر نوع المعاملة",
+      importCsv: "استيراد المنتجات من CSV", planRequired: "اشترك في خطة لفتح هذا القسم",
+      masterDeletePassword: "كلمة مرور الحذف الرئيسية", deleteAccountPermanently: "حذف الحساب نهائياً",
+      storeBackupHeadline: "حماية البيانات عبر Google Drive",
+      backupHeadline: "نسخ البيانات احتياطياً واستعادتها",
+      backupConnect: "اتصال", localBackupDownload: "تنزيل ملف النسخة الاحتياطية",
+      localBackupChoose: "اختر ملف قاعدة البيانات من الجهاز",
+      feedbackTitle: "عنوان الاقتراح", feedbackWrite: "يرجى كتابة اقتراحك",
+      aboutContact: "اتصل بنا", socialMedia: "تابعنا على وسائل التواصل",
+      legalHeading: "شروط استخدام XURMA SALE", privacyHeading: "حماية الخصوصية",
+      backupResponsibility: "مسؤولية النسخ الاحتياطي", licenseUsage: "الترخيص والاستخدام",
+      updates: "التحديثات", aboutVersion: "الإصدار",
+      edit: "تعديل", delete: "حذف", update: "تحديث",
+      returned: "تم الإرجاع", transactionSummary: "ملخص المعاملات",
+      printStatement: "طباعة كشف الحساب", receiveDebt: "تحصيل الدين",
+      addDebt: "إضافة دين", deleteTransaction: "حذف المعاملة",
+      paySupplier: "الدفع للمورد",
+      appTitle: "XURMA SALE - نظام المبيعات",
+      authShowcaseCopy: "كل أدوات متجرك في مساحة عمل سريعة وسهلة الاستخدام.",
+      fastSales: "بيع سريع", offlineOperation: "يعمل دون اتصال بالإنترنت",
+      profitStaffControl: "التحكم في الأرباح والموظفين",
+      smartManagementTagline: "إدارة ذكية كل يوم",
+      systemAdmin: "مدير النظام", trialPlan: "تجربة لمدة 7 أيام",
+      freePlan: "الخطة المجانية", monthlyPlan: "الخطة الشهرية",
+      semiannualPlan: "خطة 6 أشهر", annualPlan: "الخطة السنوية",
+      daysRemaining: "يوماً متبقياً", startDate: "البداية", endDate: "النهاية",
+      changePlan: "تغيير الخطة، الخطة الحالية", planActivated: "تم تفعيلها على هذا الجهاز",
+      planChanged: "تم تغيير الخطة إلى",
+      lastBackup: "آخر نسخة احتياطية", backupNotYet: "لم يتم إنشاء نسخة احتياطية بعد",
+      syncSaving: "جارٍ المزامنة...", syncSaved: "تمت المزامنة",
+      syncOffline: "غير متصل - محفوظ على هذا الجهاز", syncError: "فشلت المزامنة",
+      retailSale: "بيع بالتجزئة", wholesaleSale: "بيع بالجملة",
+      itemCount: "منتجات", itemsAdded: "المنتجات في السلة", stock: "المخزون",
+      discount: "الخصم", tax: "الضريبة", subtotal: "المجموع الفرعي",
+      grandTotal: "الإجمالي", quantity: "الكمية", decreaseQuantity: "تقليل الكمية",
+      price: "السعر", unit: "منتجات", remaining: "المتبقي",
+      increaseQuantity: "زيادة الكمية", removeItem: "إزالة المنتج",
+      cartEmpty: "السلة فارغة", chooseCustomerForCredit: "اختر عميلاً للبيع بالدين.",
+      completeAndPrint: "إتمام البيع والطباعة", backToCart: "العودة إلى السلة",
+      profit: "الربح", deposit: "إيداع", withdraw: "سحب",
+      invoiceNumber: "الرقم", employee: "الموظف", product: "المنتج",
+      lineTotal: "الإجمالي", totalProducts: "إجمالي المنتجات",
+      payment: "الدفع", unknownCustomer: "عميل غير محدد",
+      inventorySearch: "البحث عن المنتجات", searchSalesPlaceholder: "ابحث في المبيعات برمز المنتج المباع...",
+      barcodeInputHint: "انقر هنا ثم امسح المنتجات باستخدام قارئ الباركود...",
+      noBarcodeProduct: "لم يتم العثور على منتج بهذا الباركود.",
+      receiptNumber: "رقم الإيصال", paymentDate: "تاريخ الدفع",
+      itemContract: "المنتج / العقد", installmentTotal: "إجمالي سعر الأقساط",
+      receivedOnReceipt: "المبلغ المستلم في هذا الإيصال",
+      paidSoFar: "إجمالي المدفوع حتى الآن", remainingInstallment: "رصيد الأقساط المتبقي",
+      nextInstallment: "موعد القسط التالي", completed: "مكتمل",
+      active: "نشط", note: "ملاحظة", noPaymentRecorded: "لم يتم تسجيل أي دفعات",
+      installmentStatement: "كشف الأقساط", customerPhone: "رقم الهاتف",
+      status: "الحالة", totalInstallment: "إجمالي الأقساط",
+      receivedTotal: "إجمالي المستلم", installmentBalance: "الرصيد المتبقي",
+      paymentReceipts: "إيصالات الدفع", remainingAfterPayment: "المتبقي بعد الدفع",
+      legalTerms: "شروط الاستخدام", privacyPolicy: "سياسة الخصوصية",
+      refundPolicy: "سياسة الاسترداد",
+      languageChanged: "تم تغيير اللغة إلى", languageUnsupported: "هذه اللغة غير مدعومة.",
+      languageSaveError: "تعذر حفظ اللغة. حاول مرة أخرى."
     }
   };
+  const translationKeyByText = new Map();
+  const supplementalTextTranslations = [
+    ["پێویستت بە ئینتەرنێت نییە", "No Internet Required", "لا حاجة إلى الإنترنت"],
+    ["بەرنامەکە ئۆفلاینە و پێویستی بە ئینتەرنێت نییە بۆ بەکارهێنان", "The app works offline and does not require an internet connection.", "يعمل التطبيق دون اتصال ولا يحتاج إلى الإنترنت للاستخدام."],
+    ["زیاتر لە هەژمارێک و دراوێک", "Multiple Accounts and Currencies", "أكثر من حساب وعملة"],
+    ["لە بەرنامەکەدا دەتوانیت زیاتر لە هەژمارێک و دراوێکت بەکاربهێنیت و ڕاپۆرتی فرۆشتن و قازانجی کاڵاکانت ببینیت", "Use multiple accounts and currencies, and review sales and product profit reports.", "يمكنك استخدام أكثر من حساب وعملة، ومراجعة تقارير المبيعات وأرباح المنتجات."],
+    ["فرۆشگای ئۆنلاین", "Online Store", "متجر إلكتروني"],
+    ["دەتوانیت فرۆشگاکەت بکەیت بە لینکێک و بڵاوی بکەیتەوە لە سۆشیال میدیاکانتدا وەک ئەوەی وێبسایتێکی تایبەت بە خۆت هەبێت بۆ فرۆشتنی کاڵاکانت", "Turn your store into a shareable link for social media, like having your own website to sell products.", "حوّل متجرك إلى رابط لمشاركته على وسائل التواصل، كأن لديك موقعك الخاص لبيع منتجاتك."],
+    ["ئاگادارکردنەوەی قیستەکان", "Installment Reminders", "تذكيرات الأقساط"],
+    ["دەتوانیت کاڵا بە قیست بفرۆشیت و مانگانە لە کاتی پارەدانی قیستەکاندا بەرنامەکە ئاگادارت دەکاتەوە", "Sell products in installments and receive monthly reminders when payments are due.", "يمكنك بيع المنتجات بالتقسيط وتلقي تذكيرات شهرية عند استحقاق الدفعات."],
+    ["داتاکانت پارێزراون", "Your Data Is Protected", "بياناتك محمية"],
+    ["داتاکانت لەسەر ئامێرەکەت و لە هەوری XURMA SALE هەڵدەگیرێن بۆ ئەوەی لە ئامێری جیاوازەکان دەستت پێیان بگات؛ هەمیشە باکئەپێکی زیاتر هەڵبگرە.", "Your data is stored on your device and in the XURMA SALE cloud so you can access it across devices. Keep an additional backup.", "تُحفظ بياناتك على جهازك وفي سحابة XURMA SALE لتتمكن من الوصول إليها من أجهزة مختلفة. احتفظ بنسخة احتياطية إضافية."],
+    ["داتاکانت لەسەر ئامێرەکەت و لە هەوری XURMA SALE هەڵدەگیرێن بۆ ئەوەی لە ئامێرە جیاوازەکان دەستت پێیان بگات؛ هەمیشە باکئەپێکی زیاتر هەڵگرە.", "Your data is stored on your device and in the XURMA SALE cloud so you can access it across devices. Keep an additional backup.", "تُحفظ بياناتك على جهازك وفي سحابة XURMA SALE لتتمكن من الوصول إليها من أجهزة مختلفة. احتفظ بنسخة احتياطية إضافية."],
+    ["دەستپێکردن", "Get Started", "ابدأ الآن"],
+    ["دواتر", "Next", "التالي"],
+    ["بازدانەوە", "Skip", "تخطي"],
+    ["ئەزموونێکی تایبەت و پارێزراو", "A private and secure experience", "تجربة خاصة وآمنة"],
+    ["ڕێکخستنی سەرەتایی", "Initial Setup", "الإعداد الأولي"],
+    ["وەڵامی نزیکترین بۆ خۆت هەڵبژێرە", "Choose the answer that best describes you", "اختر الإجابة الأقرب إليك"],
+    ["ناردن", "Submit", "إرسال"],
+    ["هۆکاری سەرەکیت بۆ بەکارهێنانی ئەپی فرۆشگاکەم XURMA SALE چییە؟", "What is your main reason for using XURMA SALE?", "ما السبب الرئيسي لاستخدامك XURMA SALE؟"],
+    ["بۆ زانینی ڕێژەی فرۆش و قازانجم", "To track my sales and profit", "لمتابعة مبيعاتي وأرباحي"],
+    ["بۆ دروستکردنی وەسڵ بە خێرایی بۆ کڕیارەکانم", "To quickly create receipts for my customers", "لإنشاء إيصالات لعملائي بسرعة"],
+    ["بۆ دروستکردنی فرۆشگایەکی ئۆنلاینی هاوشێوەی وێبسایتێک", "To create an online store like a website", "لإنشاء متجر إلكتروني يشبه موقعاً على الإنترنت"],
+    ["بۆ تۆمارکردنی قیستەکانم", "To record my installments", "لتسجيل الأقساط"],
+    ["هۆکارێکی تر", "Another reason", "سبب آخر"],
+    ["بە نزیکەیی چەند کاڵات هەیە و دەتەوێت لە ئەپەکەدا داخڵی بکەیت؟", "About how many products do you want to add to the app?", "كم منتجاً تقريباً تريد إضافته إلى التطبيق؟"],
+    ["کەمتر لە 100 کاڵا", "Fewer than 100 products", "أقل من 100 منتج"],
+    ["100-500 کاڵا", "100–500 products", "100–500 منتج"],
+    ["500-1000 کاڵا", "500–1,000 products", "500–1,000 منتج"],
+    ["1000-2000 کاڵا", "1,000–2,000 products", "1,000–2,000 منتج"],
+    ["زیاتر لە 2000 کاڵا", "More than 2,000 products", "أكثر من 2,000 منتج"],
+    ["تا ئێستا چۆن فرۆش و قازانج و کۆگاکەت بەڕێوە بردووە؟", "How have you managed sales, profit, and inventory so far?", "كيف أدرت المبيعات والأرباح والمخزون حتى الآن؟"],
+    ["بە بەکارهێنانی بەرنامەی مۆبایلی تر", "Using another mobile app", "باستخدام تطبيق هاتف آخر"],
+    ["سیستەمی کاشێری و بەڕێوەبردنم هەبووە", "I used a cashier and management system", "استخدمت نظاماً لإدارة المبيعات والصندوق"],
+    ["دەفتەرم بەکارهێناوە", "I used a notebook", "استخدمت دفتراً"],
+    ["تا ئێستا فرۆش و قازانجم تۆمار نەکردووە", "I have not recorded sales or profit yet", "لم أسجل المبيعات أو الأرباح بعد"],
+    ["بە ڕێگایەکی تر", "Another way", "بطريقة أخرى"],
+    ["چۆن دەربارەی ئەپی XURMA SALE بیست و داتبەزاند؟", "How did you hear about and download XURMA SALE?", "كيف سمعت عن تطبيق XURMA SALE وقمت بتنزيله؟"],
+    ["لە ڕێگەی ڤیدیۆیەکی تیکتۆکەوە", "Through a TikTok video", "من خلال مقطع على تيك توك"],
+    ["لە لایەن هاوڕێیەک یان هاوپیشەیەکەمەوە بۆیان پێشنیار کردم", "A friend or colleague recommended it to me", "نصحني به صديق أو زميل"],
+    ["لە ڕێگەی سۆشیال میدیاکانی ترەوە وەک (فەیسبووک، ئینستاگرام، یوتوب هتد..)", "Through other social media, such as Facebook, Instagram, or YouTube", "من خلال وسائل تواصل أخرى مثل فيسبوك أو إنستغرام أو يوتيوب"],
+    ["بەکارهێنەری یەکێک لە بەرنامەکانی ترمانم و لەوێوە بینیم", "I used another app and discovered it there", "استخدمت تطبيقاً آخر واكتشفت التطبيق من خلاله"],
+    ["ئێمە فیدباکەکانتان بە گرنگ وەردەگرین و بەکاریدەهێنین بۆ باشترکردنی ئەپەکەمان. داتاکانتان لای ئێمە سەلامەتن و تەنها بۆ دابینکردنی ئەزموونێکی باشتر بۆتان بەکاردەهێنرێت.", "We value your feedback and use it to improve the app. Your data is kept secure and used only to provide a better experience.", "نقدّر ملاحظاتك ونستخدمها لتحسين التطبيق. بياناتك آمنة لدينا ولا تُستخدم إلا لتوفير تجربة أفضل."],
+    ["پاراستنی هەژمار", "Account Security", "أمان الحساب"],
+    ["وشەی نهێنییەکی نوێ و بەهێز دابنێ پێش چوونە ناو هەژمارەکەت.", "Set a new, strong password before signing in to your account.", "أنشئ كلمة مرور جديدة وقوية قبل تسجيل الدخول إلى حسابك."],
+    ["وشەی نهێنی نوێ", "New Password", "كلمة مرور جديدة"],
+    ["دووبارەکردنەوەی وشەی نهێنی", "Confirm Password", "تأكيد كلمة المرور"],
+    ["پاشەکەوتکردنی وشەی نهێنی", "Save Password", "حفظ كلمة المرور"],
+    ["پاشگەزبوونەوە و گەڕانەوە بۆ چوونەژوورەوە", "Cancel and return to Log In", "إلغاء والعودة إلى تسجيل الدخول"],
+    ["داتاکانت لە فەوتان بپارێزە لە ڕێگەی خەزن کردنی لە گۆگڵ درایڤی خۆتدا", "Protect your data by backing it up to your Google Drive.", "احمِ بياناتك بنسخها احتياطياً إلى Google Drive الخاص بك."],
+    ["کۆپییەکی JSON لە داتاکانی ئەپەکەت دابەزێنە، یان فایلێکی باکئەپ هەڵبژێرە بۆ گەڕاندنەوە.", "Download a JSON copy of your app data or choose a backup file to restore.", "نزّل نسخة JSON من بيانات التطبيق أو اختر ملفاً احتياطياً لاستعادته."],
+    ["پاشەکەوتکردنی هەڵبژاردەی پاراستنی بایۆمەتری", "Save biometric security preference", "حفظ تفضيل الحماية البيومترية"],
+    ["هەڵبژاردەکەت لەسەر ئەم ئامێرە پاشەکەوت دەبێت", "Your preference is saved on this device.", "يُحفظ تفضيلك على هذا الجهاز."],
+    ["شاردنەوەی وێنەی ئەو کاڵایانەی سایزی وێنەکەیان زۆرە لە پەڕەی ئایتمەکان بۆ پێرفۆرمانسێکی باشتر", "Hide large product images on item pages for better performance.", "أخفِ صور المنتجات الكبيرة في صفحات العناصر لتحسين الأداء."],
+    ["ڕاپۆرتی پەڕەی سەرەکی", "Dashboard Report", "تقرير لوحة التحكم"],
+    ["جۆری ڕاپۆرتی پەڕەی سەرەکی", "Dashboard Report Type", "نوع تقرير لوحة التحكم"],
+    ["هەژماری هەور", "Cloud Account", "الحساب السحابي"],
+    ["چۆن بتوانم داتاکانم بپارێزم لە فەوتان", "How can I protect my data from loss?", "كيف أحمي بياناتي من الفقدان؟"],
+    ["لە بەشی پاراستنی داتا، فایلی باکئەپ دابەزێنە و لە شوێنێکی پارێزراودا هەڵیبگرە. دەتوانیت هەر کاتێک بە هەمان فایل داتاکانت بگەڕێنیتەوە.", "Download a backup file from Data Protection and keep it somewhere safe. You can restore your data later using that file.", "نزّل ملفاً احتياطياً من قسم حماية البيانات واحتفظ به في مكان آمن. يمكنك استعادة بياناتك لاحقاً باستخدام الملف نفسه."],
+    ["ئایا دەتوانم زیاتر لە دراوێک یان هەژمارێک بەکاربهێنم؟", "Can I use more than one currency or account?", "هل يمكنني استخدام أكثر من عملة أو حساب؟"],
+    ["بەڵێ، دەتوانیت لە لیستی هەژمارەکان هەژماری فرۆشگای نوێ زیاد بکەیت. هەر هەژمارێک داتای جیاوازی خۆی هەیە.", "Yes. Add another store account from the account list. Each account keeps its own data.", "نعم. أضف حساب متجر آخر من قائمة الحسابات. لكل حساب بياناته الخاصة."],
+    ["قازانجی فرۆشتنی کاڵاکانم چۆن هەژمار دەکرێت؟", "How is product profit calculated?", "كيف يتم احتساب ربح المنتجات؟"],
+    ["قازانج بە جیاوازی نرخی فرۆشتن و تێچووی کاڵای فرۆشراو، لەگەڵ داشکاندن و باجی تۆمارکراو، هەژمار دەکرێت.", "Profit is calculated from the difference between the selling price and product cost, including recorded discounts and tax.", "يُحسب الربح من الفرق بين سعر البيع وتكلفة المنتج، مع احتساب الخصومات والضرائب المسجلة."],
+    ["ئایا ئێوە دەتوانن ببینن من چی و چەندە دەفرۆشم و قازانجم چەندە؟", "Can you see what I sell, how much I sell, or my profit?", "هل يمكنكم معرفة ما أبيع وكميته وأرباحي؟"],
+    ["نەخێر. داتاکانت لە بیرگەی وێبگەڕی ئامێرەکەتدا هەڵدەگیرێن و بۆ ئێمە نانێردرێن.", "No. Your data is stored in your device's browser storage and is not sent to us.", "لا. تُحفظ بياناتك في مساحة تخزين المتصفح على جهازك ولا تُرسل إلينا."],
+    ["دەتوانم لە مۆبایلێکدا زیاتر لە فرۆشگایەکم هەبێت؟", "Can I manage more than one store on one phone?", "هل يمكنني إدارة أكثر من متجر على هاتف واحد؟"],
+    ["بەڵێ، لە هەژماری سەرەوە هەژماری نوێ زیاد بکە و بۆ هەر فرۆشگایەک داتای جیاواز بەکاربهێنە.", "Yes. Add another account from the account switcher; each store has separate data.", "نعم. أضف حساباً من قائمة تبديل الحسابات، فلكل متجر بيانات منفصلة."],
+    ["ئایا ئەگەر باک ئەپ بکەم سەرجەم داتاکانی سەرجەم ئەکاونتەکان بە جارێک باک ئەپ دەبن؟", "Does a backup include data from all accounts?", "هل تتضمن النسخة الاحتياطية بيانات جميع الحسابات؟"],
+    ["بەڵێ، باکئەپی تەواو زانیارییە خەزنکراوەکانی ئەم ئامێرە، لەوانە هەژمارەکان، دەگرێتەوە.", "Yes. A full backup includes the data stored on this device, including its accounts.", "نعم. تتضمن النسخة الكاملة البيانات المحفوظة على هذا الجهاز، بما فيها الحسابات."],
+    ["لە چی کاتێکدا پێویستم بە ئینتەرنێت هەیە؟", "When do I need an internet connection?", "متى أحتاج إلى اتصال بالإنترنت؟"],
+    ["بۆ کارکردنی بنەڕەتی و تۆمارکردنی فرۆشتن پێویستت بە ئینتەرنێت نییە. بۆ پەیوەندی و هەندێک خزمەتگوزاری دەرەکی پێویست دەبێت.", "You can use core features and record sales offline. Internet is needed for account access and some external services.", "يمكنك استخدام الوظائف الأساسية وتسجيل المبيعات دون إنترنت. يلزم الاتصال للدخول إلى الحساب وبعض الخدمات الخارجية."],
+    ["ئایا دەتوانم بەرنامەکەم بە چەند مۆبایلێکەم بەکاربهێنم لە هەمان کاتدا؟", "Can I use the app on several phones at the same time?", "هل يمكنني استخدام التطبيق على عدة هواتف في الوقت نفسه؟"],
+    ["داتاکان لەسەر هەر ئامێرێک بە جیاوازی هەڵدەگیرێن. بۆ گواستنەوە، باکئەپ لە ئامێری سەرچاوە بگرە و لە ئامێری تر بیگەڕێنەوە.", "Data is stored separately on each device. To transfer it, create a backup on the original device and restore it on the other one.", "تُحفظ البيانات بشكل منفصل على كل جهاز. لنقلها، أنشئ نسخة احتياطية على الجهاز الأصلي واستعدها على الجهاز الآخر."],
+    ["ئایا چالاکیە ئەنجام دراوەکان بەردەوام لە بەرنامەکەدا دەمێنن؟", "Are completed activities kept in the app?", "هل تبقى الأنشطة المكتملة في التطبيق؟"],
+    ["بەڵێ، چالاکییە تۆمارکراوەکان لە ئامێرەکەتدا دەمێنن تا کاتی پاککردنەوەی داتای وێبگەڕ یان گۆڕینی هەژمار.", "Yes. Recorded activities remain on your device until browser data is cleared or the account is changed.", "نعم. تبقى الأنشطة المسجلة على جهازك حتى مسح بيانات المتصفح أو تغيير الحساب."],
+    ["من کارەکەم گەورەترە و پێویستم بەوەیە ئۆنلاین بێت و کڕین و هەموو وردەکاریەکی تیا بێت ، چی بکەم؟", "My business needs online features, purchasing, and more. What should I do?", "يحتاج عملي إلى ميزات عبر الإنترنت والمشتريات والمزيد. ماذا أفعل؟"],
+    ["بۆ داواکارییە تایبەتەکان پەیوەندی بە XURMA DIGITAL بکە لە ژمارەی پەیوەندیی ناو بەشی دەربارەی گەشەپێدەران.", "For custom requirements, contact XURMA DIGITAL using the number in About the Developers.", "للطلبات الخاصة، تواصل مع XURMA DIGITAL عبر الرقم الموجود في قسم حول المطورين."],
+    ["بە بەکارهێنانی XURMA SALE، تۆ بەرپرسیاری بەڕێوەبردن و پاراستنی زانیارییەکانی فرۆشگاکەت دەبیت. داتاکان لە بیرگەی ئامێرەکەتدا هەڵدەگیرێن و بۆ پاراستنیان بەکاپییەکی بەردەوام دابەزێنە و لە شوێنێکی پارێزراودا بیپارێزە.", "By using XURMA SALE, you are responsible for managing and protecting your store information. Data is stored on your device; download regular backups and keep them somewhere safe.", "باستخدام XURMA SALE، أنت مسؤول عن إدارة معلومات متجرك وحمايتها. تُحفظ البيانات على جهازك؛ نزّل نسخاً احتياطية بانتظام واحتفظ بها في مكان آمن."],
+    ["زانیارییەکانی کاڵا، کڕیار، فرۆشتن و حسابەکان بۆ کارکردنی خێرا لە بیرگەی وێبگەڕەکەتدا هەڵدەگیرێن و کاتێک بە ئینتەرنێتەوە پەیوەستیت بۆ هەژماری هەوری تایبەت بە بەکارهێنەرەکەت هاوکات دەکرێن. کاتێک ئۆفلاین بیت، گۆڕانکارییەکان لەسەر ئامێرەکەت دەمێننەوە تا پەیوەندی بگەڕێتەوە. پاککردنەوەی داتای وێبگەڕ دەتوانێت کۆپی ناوخۆییەکە بسڕێتەوە؛ لەبەر ئەوە باکئەپێکی زیاتر هەڵبگرە.", "Product, customer, sales, and account data is stored in your browser for fast access and synced to your private cloud account when online. Offline changes remain on your device until connectivity returns. Clearing browser data may erase the local copy, so keep an additional backup.", "تُحفظ بيانات المنتجات والعملاء والمبيعات والحسابات في المتصفح للوصول السريع، وتتم مزامنتها مع حسابك السحابي الخاص عند الاتصال. تبقى التغييرات دون اتصال على جهازك حتى عودة الاتصال. قد يؤدي مسح بيانات المتصفح إلى حذف النسخة المحلية؛ لذلك احتفظ بنسخة احتياطية إضافية."],
+    ["بەرنامەکە ئامرازی دابەزاندن و گەڕاندنەوەی فایلەکانی باکئەپ پێشکەش دەکات. پێش گەڕاندنەوە، دڵنیابە فایلەکە هی خۆتە و ناوەڕۆکەکەی دروستە؛ گەڕاندنەوە دەتوانێت داتای ئێستات بگۆڕێت.", "The app provides tools to download and restore backup files. Before restoring, make sure the file is yours and valid; restoration may replace current data.", "يوفر التطبيق أدوات لتنزيل ملفات النسخ الاحتياطية واستعادتها. قبل الاستعادة، تأكد من ملكية الملف وصحته؛ فقد تستبدل الاستعادة بياناتك الحالية."],
+    ["ناو، نیشانە و دیزاینی XURMA SALE مافی بەکارهێنانیان بۆ ژینگەی XURMA SALE POS پارێزراوە. بەکارهێنەر نابێت بەرنامەکە بۆ تێکدانی داتا، هێرش، یان شکاندنی مافی کەسانی تر بەکاربهێنێت.", "The XURMA SALE name, marks, and design are protected. Do not use the app to damage data, attack systems, or violate others' rights.", "اسم XURMA SALE وعلاماته وتصميمه محمية. يُمنع استخدام التطبيق لإتلاف البيانات أو مهاجمة الأنظمة أو انتهاك حقوق الآخرين."],
+    ["ئامراز و تایبەتمەندییەکان دەتوانن لە وەشانەکانی داهاتوودا نوێ بکرێنەوە. بەکارهێنانی بەرنامەکە بەردەوامە لەگەڵ پابەندبوون بە ئەم مەرجانە.", "Tools and features may change in future versions. Continued use of the app is subject to these terms.", "قد تتغير الأدوات والميزات في الإصدارات القادمة. ويخضع استمرار استخدام التطبيق لهذه الشروط."],
+    ["وەشان 2.4.0", "Version 2.4.0", "الإصدار 2.4.0"],
+    ["XURMA SALE سیستەمێکی فرۆشتنی ئۆفلاینە بۆ بەڕێوەبردنی کۆگا و فرۆشتن، چاودێریکردنی قازانج، قیست و قەرز، ئاگادارکردنەوەی کاڵا و پاراستنی داتا بە باکئەپێکی ناوخۆیی.", "XURMA SALE is an offline sales system for managing inventory and sales, tracking profit, installments, and debts, receiving product alerts, and protecting data with local backups.", "XURMA SALE نظام مبيعات يعمل دون اتصال لإدارة المخزون والمبيعات وتتبع الأرباح والأقساط والديون والتنبيهات وحماية البيانات بنسخ احتياطية محلية."],
+    ["ستۆدیۆیەکی تایبەتمەندین لە دروستکردنی ئەپی مۆبایل، وێبسایت، سیستەمی داتابەیس، چارەسەری POS و دیزاینی UI/UX. ئامانجمان دروستکردنی چارەسەری دیجیتاڵی بەسوود و بەکارهێنانی ئاسانە.", "We specialize in mobile apps, websites, database systems, POS solutions, and UI/UX design. Our goal is to build useful, easy-to-use digital solutions.", "نحن متخصصون في تطبيقات الهاتف والمواقع وأنظمة قواعد البيانات وحلول نقاط البيع وتصميم واجهات وتجربة المستخدم. هدفنا بناء حلول رقمية مفيدة وسهلة الاستخدام."],
+    ["فێرکاری بەشداریکردن", "Subscription Tutorial", "شرح الاشتراك"],
+    ["زیاتر لە هەژمار و دراوێک بەکاربهێنە و فرۆشگای ئۆنلاینت دروست بکە", "Use multiple accounts and currencies and create your online store.", "استخدم عدة حسابات وعملات وأنشئ متجرك الإلكتروني."],
+    ["بەشداری لە پلانەکان بکە و سوودمەند بە لە سەرجەم تایبەتمەندییەکان", "Subscribe to a plan and get access to all features.", "اشترك في خطة واستفد من جميع الميزات."],
+    ["دەستپێک: —", "Starts: —", "البداية: —"],
+    ["کۆتایی: —", "Ends: —", "النهاية: —"],
+    ["بۆ نوێکردنەوەی بەشداری یان یارمەتی، پەیوەندیمان پێوە بکە.", "Contact us to renew your subscription or get help.", "تواصل معنا لتجديد اشتراكك أو للحصول على المساعدة."],
+    ["١ مانگ", "1 month", "شهر واحد"],
+    ["بەشە سەرەتاییەکان لەگەڵ قاسە، قەرز، قیست، کڕین و دابینکەر", "Core features plus cash drawer, debts, installments, purchasing, and suppliers.", "الميزات الأساسية إضافة إلى الصندوق والديون والأقساط والمشتريات والموردين."],
+    ["پلانی شەش مانگی", "Six-Month Plan", "خطة ستة أشهر"],
+    ["٦ مانگ", "6 months", "6 أشهر"],
+    ["هەموو تایبەتمەندییەکان، ئاگادارییەکان، فرۆشگای ئۆنلاین، گەیاندن، چالاکی و هەژماری زیاتر", "All features, alerts, online store, delivery, activity history, and additional accounts.", "جميع الميزات والتنبيهات والمتجر الإلكتروني والتوصيل وسجل النشاط والحسابات الإضافية."],
+    ["١٢ مانگ", "12 months", "12 شهراً"],
+    ["بەراوردی تایبەتمەندییەکان", "Feature Comparison", "مقارنة الميزات"],
+    ["تایبەتمەندی", "Feature", "الميزة"],
+    ["سەرەتایی", "Basic", "أساسي"],
+    ["مانگانە", "Monthly", "شهري"],
+    ["٦ مانگی / ساڵانە", "6-Month / Annual", "6 أشهر / سنوي"],
+    ["فرۆشتن (POS) و فرۆشتنەکان", "Point of Sale and Sales", "نقطة البيع والمبيعات"],
+    ["کۆگا، زیادکردنی کاڵا و هاوپۆل", "Inventory, products, and categories", "المخزون والمنتجات والفئات"],
+    ["کڕیارەکان و ڕاپۆرتەکان", "Customers and reports", "العملاء والتقارير"],
+    ["قاسە، قەرزەکان و قیستەکان", "Cash drawer, debts, and installments", "الصندوق والديون والأقساط"],
+    ["کڕینەکان و دابینکەر", "Purchases and suppliers", "المشتريات والموردون"],
+    ["ئاگادارییەکان (کەمبوو، بەسەرچوو، بەفیڕۆچوو)", "Alerts (low stock, expired, and wasted products)", "التنبيهات (نقص المخزون والمنتهي والتالف)"],
+    ["فرۆشگای ئۆنلاین و شارەکانی گەیاندن", "Online store and delivery cities", "المتجر الإلكتروني ومدن التوصيل"],
+    ["چالاکییەکان و هەژماری زیاتر", "Activity history and extra accounts", "سجل النشاط والحسابات الإضافية"],
+    ["چۆن هەژمار و دراوی زیاتر بەکاربهێنم؟", "How can I use more accounts and currencies?", "كيف أستخدم حسابات وعملات إضافية؟"],
+    ["لە پلانە شەش مانگی و ساڵانەکاندا دەتوانیت هەژماری فرۆشگای جیاواز زیاد بکەیت و دراوی هەر هەژمارێک دیاری بکەیت.", "With six-month and annual plans, you can add separate store accounts and choose a currency for each one.", "في الخطتين نصف السنوية والسنوية، يمكنك إضافة حسابات متاجر منفصلة واختيار عملة لكل حساب."],
+    ["قازانجی فرۆشتن چۆن هەژمار دەکرێت؟", "How is sales profit calculated?", "كيف يتم احتساب أرباح المبيعات؟"],
+    ["قازانج بە پێی نرخی فرۆشتن، تێچووی کاڵا، داشکاندن و باجی تۆمارکراو هەژمار دەکرێت.", "Profit is calculated using the selling price, product cost, and recorded discounts and tax.", "يُحسب الربح وفق سعر البيع وتكلفة المنتج والخصومات والضرائب المسجلة."],
+    ["داتاکانی من لە کوێ هەڵدەگیرێن؟", "Where is my data stored?", "أين تُحفظ بياناتي؟"],
+    ["داتاکانت لەسەر ئامێرەکەت دەمێننەوە. باکئەپەکەت بە شێوەیەکی بەردەوام دابەزێنە و لە شوێنێکی پارێزراودا هەڵیبگرە.", "Your data stays on your device. Download backups regularly and keep them somewhere safe.", "تبقى بياناتك على جهازك. نزّل نسخاً احتياطية بانتظام واحتفظ بها في مكان آمن."],
+    ["بۆ بەشداریکردن لە پلانەکان پەیوەندیمان پێوە بکە", "Contact us to subscribe to a plan.", "تواصل معنا للاشتراك في إحدى الخطط."],
+    ["پێشبینینی فرۆشگای ئۆنلاین", "Online Store Preview", "معاينة المتجر الإلكتروني"],
+    ["فرۆشگاکەت", "Your Store", "متجرك"],
+    ["لۆگۆی کۆمپانیا", "Company Logo", "شعار الشركة"],
+    ["بەڕێوەبردنی کارمەندان و قوفڵی سڕینەوە", "Staff Management and Delete Lock", "إدارة الموظفين وقفل الحذف"],
+    ["بۆ پاراستنی سڕینەوەی تۆمارەکان، پاسوۆردێکی تایبەت دابنێ. وشەی نهێنی بە شێوەی کۆدکراو هەڵدەگیرێت.", "Set a separate password to protect record deletion. The password is stored in encrypted form.", "عيّن كلمة مرور منفصلة لحماية حذف السجلات. تُحفظ كلمة المرور بصيغة مشفرة."],
+    ["پاسوۆردی نوێ", "New Password", "كلمة مرور جديدة"],
+    ["پاشەکەوتکردن", "Save", "حفظ"],
+    ["لابردنی پاسوۆرد", "Remove Password", "إزالة كلمة المرور"],
+    ["ناوی کارمەند", "Staff Name", "اسم الموظف"],
+    ["یەکەم هەنگاو", "First Step", "الخطوة الأولى"],
+    ["هەنگاوی ١ لە ٤", "Step 1 of 4", "الخطوة 1 من 4"],
+    ["وشەی نهێنی / PIN", "Password / PIN", "كلمة المرور / PIN"],
+    ["بۆ نوێکردنەوەی هەژمار، ئەم خانەیە بەتاڵ بهێڵەوە ئەگەر وشەی نهێنی ناگۆڕیت.", "Leave this field empty if you are not changing the password.", "اترك هذا الحقل فارغاً إذا لم تكن تريد تغيير كلمة المرور."],
+    ["مۆڵەتەکانی کارمەند", "Staff Permissions", "صلاحيات الموظف"],
+    ["زیادکردنی کارمەند", "Add Staff Member", "إضافة موظف"],
+    ["پاشگەزبوونەوە", "Cancel", "إلغاء"],
+    ["هێشتا هیچ کارمەندێک زیاد نەکراوە", "No staff members have been added yet", "لم تتم إضافة أي موظف بعد"],
+    ["ناوی کۆمپانیا", "Company Name", "اسم الشركة"],
+    ["ناونیشان", "Address", "العنوان"],
+    ["ژ.مۆبایل", "Phone", "رقم الهاتف"],
+    ["ژ.مۆبایلی 2", "Phone 2", "رقم الهاتف 2"],
+    ["کورتەی کۆمپانیاکەت", "A short description of your company", "نبذة قصيرة عن شركتك"],
+    ["چەند ڕۆژ پێش بەسەرچوون ئاگادارت بکاتەوە", "Notify me this many days before expiry", "أعلمني قبل انتهاء الصلاحية بهذا العدد من الأيام"],
+    ["چەند کاڵات بمێنێت ئاگادارت بکاتەوە لە کەمبون", "Alert me when stock reaches this quantity", "نبّهني عندما يصل المخزون إلى هذه الكمية"],
+    ["لینکی پەیجی فەیسبووکت بۆ فرۆشگا", "Your store's Facebook page link", "رابط صفحة متجرك على فيسبوك"],
+    ["لینکی پەیجی ئینستاگرامت بۆ فرۆشگا", "Your store's Instagram page link", "رابط صفحة متجرك على إنستغرام"],
+    ["لینکی پەیجی تیکتۆکت بۆ فرۆشگا", "Your store's TikTok page link", "رابط صفحة متجرك على تيك توك"],
+    ["لینکی وێبسایتەکەت بۆ فرۆشگا", "Your store's website link", "رابط موقع متجرك"],
+    ["پیشاندانی ژمارەی کاڵاکان لە فرۆشگا ئۆنلاینەکەت", "Show product quantities in your online store", "عرض كميات المنتجات في متجرك الإلكتروني"],
+    ["پیشاندانی نرخی فرۆشی تاک لە فرۆشگای ئۆنلاین", "Show retail prices in the online store", "عرض أسعار التجزئة في المتجر الإلكتروني"],
+    ["ڕێژەی باج (%)", "Tax Rate (%)", "نسبة الضريبة (%)"],
+    ["ڕێژەی باج بنووسە وەک ڕێژەی سەدی (نموونە: 15 واتا 15%)", "Enter tax as a percentage (for example, 15 means 15%).", "أدخل الضريبة كنسبة مئوية (مثال: 15 تعني 15%)."],
+    ["دراوی پیشاندان", "Display Currency", "عملة العرض"],
+    ["دیناری عێراقی (IQD)", "Iraqi Dinar (IQD)", "الدينار العراقي (IQD)"],
+    ["دۆلاری ئەمریکی (USD)", "US Dollar (USD)", "الدولار الأمريكي (USD)"],
+    ["نرخی گۆڕینی ١ دۆلار بە دینار", "Exchange rate for 1 USD in dinars", "سعر صرف الدولار الواحد بالدينار"],
+    ["بڕە پارە هەڵگیراوەکان ناگۆڕدرێن؛ تەنها بڕی پیشاندراو بە نرخی گۆڕین دەگۆڕێت.", "Stored amounts will not change; only displayed values use the exchange rate.", "لن تتغير المبالغ المحفوظة؛ يتغير المعروض فقط وفق سعر الصرف."],
+    ["بارکۆد", "Barcode", "الباركود"],
+    ["ژمارەی لیبڵ", "Number of Labels", "عدد الملصقات"],
+    ["ناوی کاڵا", "Product Name", "اسم المنتج"],
+    ["دانەی کۆگا", "Stock Quantity", "كمية المخزون"],
+    ["تێچوو", "Cost", "التكلفة"],
+    ["نرخی فرۆشتن", "Selling Price", "سعر البيع"],
+    ["ناو *", "Name *", "الاسم *"],
+    ["ژ.مۆبایل *", "Phone *", "رقم الهاتف *"],
+    ["زیادکردن", "Add", "إضافة"],
+    ["زیادکردن بۆ سەبەتە", "Add to Cart", "إضافة إلى السلة"],
+    ["پێشکەوتوو", "Advanced", "متقدم"],
+    ["خۆراک", "Groceries", "مواد غذائية"],
+    ["خواردنەوە", "Beverages", "مشروبات"],
+    ["جوانکاری", "Beauty", "العناية والجمال"],
+    ["ئەلیکترۆنی", "Electronics", "إلكترونيات"],
+    ["پۆشاک", "Clothing", "ملابس"],
+    ["گشتی", "General", "عام"],
+    ["قازانج: ٠ د.ع", "Profit: IQD 0", "الربح: 0 د.ع"],
+    ["▾ وردەکاری زیاتر", "▾ More Details", "▾ تفاصيل أكثر"],
+    ["نرخی جوملە", "Wholesale Price", "سعر الجملة"],
+    ["یەکە", "Unit", "الوحدة"],
+    ["کارتۆن", "Carton", "كرتون"],
+    ["کیلۆ", "Kilogram", "كيلوغرام"],
+    ["مەتر", "Meter", "متر"],
+    ["کەمترین ئاگادارکردنەوەی کۆگا", "Low Stock Alert Threshold", "حد تنبيه انخفاض المخزون"],
+    ["بەرواری بەسەرچوون", "Expiry Date", "تاريخ انتهاء الصلاحية"],
+    ["دابینکەرەکان", "Suppliers", "الموردون"],
+    ["زیادکردنی کاڵای بەفیڕۆچووەی نوێ", "Add Wasted Product", "إضافة منتج تالف"],
+    ["کاڵا *", "Product *", "المنتج *"],
+    ["گەڕان بۆ کاڵاکان", "Search Products", "البحث عن المنتجات"],
+    ["دانەی کاڵا *", "Product Quantity *", "كمية المنتج *"],
+    ["هۆکار", "Reason", "السبب"],
+    ["زیادکردنی شار", "Add City", "إضافة مدينة"],
+    ["ناوی شار", "City Name", "اسم المدينة"],
+    ["نرخی گەیاندن", "Delivery Fee", "رسوم التوصيل"],
+    ["زیادکردنی هاوپۆلێکی نوێ", "Add New Category", "إضافة فئة جديدة"],
+    ["ناو", "Name", "الاسم"],
+    ["دەستکاریکردنی هاوپۆل", "Edit Category", "تعديل الفئة"],
+    ["هاوپۆلە لاوەکییەکان", "Subcategories", "الفئات الفرعية"],
+    ["دابینکەر", "Supplier", "المورد"],
+    ["کاڵای هەبوو (ئارەزوومەندانە)", "Existing Product (Optional)", "منتج موجود (اختياري)"],
+    ["کاڵایەکی هەڵنەبژێردراو", "No product selected", "لم يتم اختيار منتج"],
+    ["ناوی کاڵا / بابەت *", "Product / Item Name *", "اسم المنتج / العنصر *"],
+    ["بڕی دانە *", "Quantity *", "الكمية *"],
+    ["نرخی کڕینی یەکە *", "Unit Purchase Price *", "سعر شراء الوحدة *"],
+    ["شێوازی پارەدان", "Payment Method", "طريقة الدفع"],
+    ["بەروار *", "Date *", "التاريخ *"],
+    ["بڕی پارەدان *", "Payment Amount *", "مبلغ الدفع *"],
+    ["ناونیشانی خەرجی *", "Expense Title *", "عنوان المصروف *"],
+    ["جۆری خەرجی *", "Expense Category *", "فئة المصروف *"],
+    ["+ جۆری نوێ", "+ New Category", "+ فئة جديدة"],
+    ["بڕی پارە *", "Amount *", "المبلغ *"],
+    ["کەمکردنەوە لە باڵانسی قاسە", "Deduct from Cash Drawer Balance", "الخصم من رصيد الصندوق"],
+    ["زیادکردنی جۆری خەرجی", "Add Expense Category", "إضافة فئة مصروف"],
+    ["ناوی جۆر *", "Category Name *", "اسم الفئة *"],
+    ["ئایکۆن (ئارەزوومەندانە)", "Icon (Optional)", "الأيقونة (اختياري)"],
+    ["ڕەنگ", "Color", "اللون"],
+    ["ناوی دابینکەر *", "Supplier Name *", "اسم المورد *"],
+    ["ژمارە مۆبایل *", "Phone Number *", "رقم الهاتف *"],
+    ["ناونیشان / کۆمپانیا", "Address / Company", "العنوان / الشركة"],
+    ["ناوی هەژمار / فرۆشگا *", "Account / Store Name *", "اسم الحساب / المتجر *"],
+    ["دراو *", "Currency *", "العملة *"],
+    ["IQD - دیناری عێراقی", "IQD - Iraqi Dinar", "IQD - الدينار العراقي"],
+    ["USD - دۆلاری ئەمریکی", "USD - US Dollar", "USD - الدولار الأمريكي"],
+    ["دروستکردن", "Create", "إنشاء"],
+    ["چەند دانە زیاد بکرێت؟ *", "How many units should be added? *", "كم وحدة تريد إضافتها؟ *"],
+    ["تۆمارکردن وەک کڕینی نەقدی", "Record as a Cash Purchase", "تسجيلها كمشتريات نقدية"],
+    ["بڕ *", "Quantity *", "الكمية *"],
+    ["ڕیزبەندی کۆڵۆمی دروست بریتییە لە (بارکۆد، ناو، پۆل، نرخی کڕین، نرخی فرۆشتن، دانەی کاڵا لە کۆگا) پێویستە ئەمە پەیڕەو بکەیت.", "Use this exact column order: barcode, name, category, purchase price, selling price, and stock quantity.", "استخدم ترتيب الأعمدة التالي: الباركود، الاسم، الفئة، سعر الشراء، سعر البيع، وكمية المخزون."],
+    ["هیچ فایلێک هەڵنەبژێردراوە", "No file selected", "لم يتم اختيار ملف"],
+    ["زیادکردنی کاڵاکان", "Add Products", "إضافة المنتجات"],
+    ["بینینی پلانەکان", "View Plans", "عرض الخطط"],
+    ["بەڵێ، بەردەوام بە", "Yes, Continue", "نعم، متابعة"],
+    ["ناوی هاوپۆل", "Category Name", "اسم الفئة"],
+    ["زیادکردنی کڕیار", "Add Customer", "إضافة عميل"],
+    ["قەرزی سەرەتایی", "Opening Debt", "الدين الافتتاحي"],
+    ["جۆری مامەڵە", "Transaction Type", "نوع المعاملة"],
+    ["وەرگرتنی پارە", "Receive Payment", "استلام دفعة"],
+    ["بڕی پارە", "Amount", "المبلغ"],
+    ["تۆمارکردن", "Record", "تسجيل"],
+    ["زیادکردنی قیست", "Add Installment", "إضافة قسط"],
+    ["کڕیار *", "Customer *", "العميل *"],
+    ["ناوی کاڵا *", "Product Name *", "اسم المنتج *"],
+    ["کۆی گشتی *", "Total *", "الإجمالي *"],
+    ["پێشەکی (Down Payment)", "Down Payment", "الدفعة المقدمة"],
+    ["بڕی قیستی مانگانە *", "Monthly Installment *", "قيمة القسط الشهري *"],
+    ["بەرواری قیستی داهاتوو *", "Next Installment Date *", "تاريخ القسط التالي *"],
+    ["ڕیزکردن", "Sort", "ترتيب"],
+    ["نوێترین", "Newest", "الأحدث"],
+    ["کۆنترین", "Oldest", "الأقدم"],
+    ["دۆخی قیستەکان", "Installment Status", "حالة الأقساط"],
+    ["تەواونەبووەکان", "Unpaid", "غير مدفوع"],
+    ["تەواوبووەکان", "Paid", "مدفوع"],
+    ["پاکردنەوە", "Clear", "مسح"],
+    ["جێبەجێکردن", "Apply", "تطبيق"],
+    ["هیچ کارمەندێکی چالاک نییە", "No active staff members", "لا يوجد موظفون نشطون"],
+    ["چوونەژوورەوە وەک کارمەند", "Log In as Staff", "تسجيل الدخول كموظف"],
+    ["گەڕانەوە بۆ خاوەن کار", "Return to Owner", "العودة إلى المالك"],
+    ["وشەی نهێنی هەژماری Supabase بنووسە بۆ پشتڕاستکردنەوە.", "Enter your Supabase account password to confirm.", "أدخل كلمة مرور حساب Supabase للتأكيد."],
+    ["وشەی نهێنی خاوەن کار", "Owner Password", "كلمة مرور المالك"],
+    ["پشتڕاستکردنەوە و گەڕانەوە", "Confirm and Return", "تأكيد والعودة"],
+    ["بۆ بەردەوامبوون، پاسوۆردی سڕینەوە بنووسە.", "Enter the delete password to continue.", "أدخل كلمة مرور الحذف للمتابعة."],
+    ["بڕی پارەی وەرگیراو (IQD) *", "Amount Received (IQD) *", "المبلغ المستلم (IQD) *"],
+    ["بەرواری وەرگرتن", "Date Received", "تاريخ الاستلام"],
+    ["پاشەکەوتکردن و وەرگرتنی پارە", "Save and Receive Payment", "حفظ واستلام الدفعة"],
+    ["زۆرترین قەرز", "Highest Debt", "أعلى دين"],
+    ["ئیمەڵەکەت بنووسە تا کۆدی پشتڕاستکردنەوە بۆ بنێرین.", "Enter your email and we will send you a verification code.", "أدخل بريدك الإلكتروني لنرسل إليك رمز التحقق."],
+    ["ئیمەڵ *", "Email *", "البريد الإلكتروني *"],
+    ["ناردنی کۆد", "Send Code", "إرسال الرمز"],
+    ["کۆدی پشتڕاستکردنەوە بۆ ئیمەڵەکەت نێردراوە. کۆدەکە بنووسە بۆ بەردەوامبوون.", "A verification code was sent to your email. Enter it to continue.", "أُرسل رمز التحقق إلى بريدك الإلكتروني. أدخله للمتابعة."],
+    ["کۆدی پشتڕاستکردنەوە", "Verification Code", "رمز التحقق"],
+    ["پشتڕاستکردنی کۆد", "Verify Code", "التحقق من الرمز"],
+    ["ناردنەوەی کۆد", "Resend Code", "إعادة إرسال الرمز"],
+    ["گەڕانەوە بۆ چوونەژوورەوە", "Return to Log In", "العودة إلى تسجيل الدخول"],
+    ["فرۆشتن", "Sales", "المبيعات"],
+    ["کڕیار", "Customer", "العميل"],
+    ["خەرجی", "Expense", "مصروف"],
+    ["قیست", "Installment", "قسط"],
+    ["XURMA SALE (چالاک)", "XURMA SALE (Active)", "XURMA SALE (نشط)"],
+    ["+ زیادکردنی هەژماری نوێ", "+ Add a New Account", "+ إضافة حساب جديد"]
+  ];
+  const supplementalTextByLanguage = { ku: new Map(), en: new Map(), ar: new Map() };
+  supplementalTextTranslations.forEach(([kurdish, english, arabic]) => {
+    supplementalTextByLanguage.ku.set(kurdish, kurdish);
+    supplementalTextByLanguage.en.set(kurdish, english);
+    supplementalTextByLanguage.ar.set(kurdish, arabic);
+    supplementalTextByLanguage.ku.set(english, kurdish);
+    supplementalTextByLanguage.en.set(english, english);
+    supplementalTextByLanguage.ar.set(english, arabic);
+    supplementalTextByLanguage.ku.set(arabic, kurdish);
+    supplementalTextByLanguage.en.set(arabic, english);
+    supplementalTextByLanguage.ar.set(arabic, arabic);
+  });
+  const planTranslationKeys = {
+    trial: "trialPlan",
+    free: "freePlan",
+    monthly: "monthlyPlan",
+    semiannual: "semiannualPlan",
+    annual: "annualPlan"
+  };
+  const syncStatusTranslationKeys = {
+    saving: "syncSaving",
+    saved: "syncSaved",
+    offline: "syncOffline",
+    error: "syncError"
+  };
+  Object.values(I18N).forEach((dictionary) => {
+    Object.entries(dictionary).forEach(([key, value]) => translationKeyByText.set(value, key));
+  });
+  function getTextTranslation(text, language) {
+    const supplemental = supplementalTextByLanguage[language].get(text);
+    if (supplemental !== undefined) return supplemental;
+    const key = translationKeyByText.get(text);
+    return key ? I18N[language][key] ?? I18N.ku[key] : undefined;
+  }
+
+  function normalizeLanguage(language) {
+    const normalized = language === "ckb" ? "ku" : language;
+    return Object.prototype.hasOwnProperty.call(I18N, normalized) ? normalized : null;
+  }
+
+  function translate(key) {
+    const language = normalizeLanguage(document.documentElement.lang) || "ku";
+    return I18N[language][key] ?? I18N.ku[key] ?? key;
+  }
+
+  function localizedPlanName(planKey) {
+    return translate(planTranslationKeys[planKey] || "freePlan");
+  }
+
+  function getIntlLocale() {
+    const language = normalizeLanguage(document.documentElement.lang) || "ku";
+    return language === "ku" ? "ckb-IQ" : language === "ar" ? "ar-IQ" : "en-US";
+  }
+
+  function localizeTextNodes(language) {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let textNode;
+    while ((textNode = walker.nextNode())) {
+      if (textNode.parentElement && textNode.parentElement.closest("[data-no-i18n]")) continue;
+      const original = textNode.nodeValue;
+      const trimmed = original.trim();
+      const translated = getTextTranslation(trimmed, language);
+      if (translated === undefined) continue;
+      const start = original.indexOf(trimmed);
+      textNode.nodeValue = `${original.slice(0, start)}${translated}${original.slice(start + trimmed.length)}`;
+    }
+  }
 
   function applyLanguage(language) {
-    const supported = Object.prototype.hasOwnProperty.call(I18N, language) ? language : "ckb";
+    const supported = normalizeLanguage(language) || "ku";
     const translations = I18N[supported];
     document.documentElement.lang = supported;
-    document.documentElement.dir = supported === "ckb" || supported === "ar" ? "rtl" : "ltr";
+    document.documentElement.dir = supported === "en" ? "ltr" : "rtl";
+    document.title = translations.appTitle;
+    document.body.classList.toggle("dir-ltr", supported === "en");
+    document.body.classList.toggle("dir-rtl", supported !== "en");
     document.querySelectorAll("[data-i18n]").forEach((element) => {
       const value = translations[element.dataset.i18n];
-      if (value) element.textContent = value;
+      if (value !== undefined) element.textContent = value;
     });
     document.querySelectorAll("[data-i18n-placeholder]").forEach((element) => {
       const value = translations[element.dataset.i18nPlaceholder];
-      if (value) element.setAttribute("placeholder", value);
+      if (value !== undefined) element.setAttribute("placeholder", value);
     });
+    document.querySelectorAll("[data-i18n-title]").forEach((element) => {
+      const value = translations[element.dataset.i18nTitle];
+      if (value !== undefined) element.setAttribute("title", value);
+    });
+    document.querySelectorAll("[data-i18n-aria-label]").forEach((element) => {
+      const value = translations[element.dataset.i18nAriaLabel];
+      if (value !== undefined) element.setAttribute("aria-label", value);
+    });
+    document.querySelectorAll("[placeholder], [title], [aria-label]").forEach((element) => {
+      ["placeholder", "title", "aria-label"].forEach((attribute) => {
+        if (!element.hasAttribute(attribute)) return;
+        const value = getTextTranslation(element.getAttribute(attribute).trim(), supported);
+        if (value) element.setAttribute(attribute, value);
+      });
+    });
+    document.querySelectorAll("[data-active-session-name]").forEach((element) => {
+      if (activeSession.role === "owner" && activeSession.name === "خاوەن کار") {
+        element.textContent = translations.owner;
+      }
+    });
+    document.querySelectorAll("[data-desktop-session-role]").forEach((element) => {
+      const role = activeSession.role === "staff" ? "staff" : "owner";
+      element.textContent = translations[role];
+      const defaultOwnerName = activeSession.role === "owner" && activeSession.name === "خاوەن کار";
+      element.hidden = defaultOwnerName || element.textContent.trim() === activeSession.name.trim();
+    });
+    document.querySelectorAll(".cloud-plan-summary[data-plan-key], #settings-plan-summary[data-plan-key]").forEach((element) => {
+      const planLabel = element.dataset.planAdmin === "true"
+        ? translations.systemAdmin
+        : localizedPlanName(element.dataset.planKey);
+      const remainingDays = element.dataset.remainingDays;
+      element.textContent = remainingDays === ""
+        ? planLabel
+        : `${planLabel} · ${remainingDays} ${translations.daysRemaining}`;
+    });
+    document.querySelectorAll(".cloud-sync-status[data-sync-state]").forEach((element) => {
+      const key = syncStatusTranslationKeys[element.dataset.syncState];
+      if (key) element.textContent = translations[key];
+    });
+    localizeTextNodes(supported);
   }
+
+  function getStoredLanguage() {
+    try {
+      const stored = localStorage.getItem("xurma_language");
+      const normalized = normalizeLanguage(stored) || "ku";
+      if (stored === "ckb") localStorage.setItem("xurma_language", normalized);
+      return normalized;
+    } catch (error) {
+      console.error("XURMA SALE language initialization error:", error);
+      return "ku";
+    }
+  }
+
+  function setAppLanguage(language, options = {}) {
+    const supported = normalizeLanguage(language);
+    if (!supported) {
+      showToast(translate("languageUnsupported"));
+      return false;
+    }
+    try {
+      localStorage.setItem("xurma_language", supported);
+    } catch (error) {
+      console.error("XURMA SALE language preference error:", error);
+      showToast(translate("languageSaveError"));
+      return false;
+    }
+    applyLanguage(supported);
+    syncLanguageControls(supported);
+    if (typeof window.xurmaRerenderLocalizedView === "function") {
+      window.xurmaRerenderLocalizedView();
+      applyLanguage(supported);
+    }
+    if (options.notify) {
+      const languageNames = { ku: "Kurdish", en: "English", ar: "العربية" };
+      showToast(`${translate("languageChanged")} ${languageNames[supported]}.`);
+    }
+    return true;
+  }
+
+  window.setAppLanguage = setAppLanguage;
+  const initialLanguage = getStoredLanguage();
+  applyLanguage(initialLanguage);
 
   const screens = {
     splash: document.querySelector("#splash-screen"),
@@ -335,6 +1238,16 @@
   const bottomNav = document.querySelector(".bottom-nav");
   const visibilityToggle = document.querySelector("#visibility-toggle");
   let currentTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  function syncAuthNavigation() {
+    const isAuthenticated = activeSupabaseSession;
+    document.querySelectorAll(".session-logout-control").forEach((button) => {
+      button.hidden = !isAuthenticated;
+    });
+    document.querySelectorAll(".session-login-control").forEach((button) => {
+      button.hidden = isAuthenticated;
+    });
+  }
+  syncAuthNavigation();
   syncThemeLogos(currentTheme);
   appRoot.append(bottomNav, drawerBackdrop, drawer, drawerModalBackdrop);
   const drawerModalContent = {
@@ -401,48 +1314,91 @@
 
   function syncLanguageControls(language) {
     document.querySelectorAll("[data-drawer-language]").forEach((button) => {
-      const active = button.dataset.drawerLanguage === language;
+      const active = normalizeLanguage(button.dataset.drawerLanguage) === language;
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-pressed", String(active));
     });
     document.querySelectorAll("[data-language-card]").forEach((button) => {
-      const active = button.dataset.languageCard === language;
+      const active = normalizeLanguage(button.dataset.languageCard) === language;
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-pressed", String(active));
     });
     document.querySelectorAll(".language-option").forEach((option) => {
-      const active = option.dataset.language === language;
+      const active = normalizeLanguage(option.dataset.language) === language;
       option.classList.toggle("is-selected", active);
       option.setAttribute("aria-checked", String(active));
     });
   }
 
   function saveLanguagePreference(language, notify = true) {
-    const supported = new Set(["ckb", "en", "ar", "es", "pt", "fr", "de"]);
-    if (!supported.has(language)) {
-      showToast("زمانی هەڵبژێردراو پشتگیری ناکرێت.");
-      return false;
-    }
-    try {
-      localStorage.setItem("xurma_language", language);
-      syncLanguageControls(language);
-      applyLanguage(language);
-      if (notify) {
-        const languageNames = { ckb: "Kurdish", en: "English", ar: "Arabic", es: "Spanish", pt: "Português", fr: "Français", de: "Deutsch" };
-        showToast(`زمان گۆڕدرا بۆ ${languageNames[language]}.`);
-      }
-      return true;
-    } catch (error) {
-      console.error("XURMA SALE language preference error:", error);
-      showToast("زمان پاشەکەوت نەکرا. دووبارە هەوڵ بدە.");
-      return false;
-    }
+    return setAppLanguage(language, { notify });
+  }
+
+  syncLanguageControls(initialLanguage);
+
+  function syncDesktopShell(name) {
+    const showDesktopAuthShell = window.matchMedia("(min-width: 1024px)").matches &&
+      ["login", "signup", "verifyOtp", "resetPassword"].includes(name);
+    appRoot.dataset.desktopShell = desktopShellScreens.has(name)
+      ? "true"
+      : showDesktopAuthShell ? "auth" : "false";
   }
 
   function icons(root = document) {
     if (window.lucide) {
       window.lucide.createIcons({ root });
     }
+  }
+
+  function getSavedActiveView() {
+    let savedView = null;
+    try {
+      savedView = sessionStorage.getItem("xurma_active_view");
+    } catch (error) {
+      console.error("XURMA SALE active view could not be read:", error);
+      return null;
+    }
+    if (!savedView || !desktopShellScreens.has(savedView) || !canActiveSessionOpenScreen(savedView)) {
+      return null;
+    }
+    return savedView;
+  }
+
+  function clearSavedActiveView() {
+    try {
+      sessionStorage.removeItem("xurma_active_view");
+    } catch (error) {
+      console.error("XURMA SALE active view could not be cleared:", error);
+    }
+  }
+
+  function clearStartupSplashSeen() {
+    try {
+      sessionStorage.removeItem("xurma_splash_seen");
+    } catch (error) {
+      console.error("XURMA SALE splash state could not be cleared:", error);
+    }
+  }
+
+  function restoreActiveViewOrDashboard() {
+    const savedView = getSavedActiveView() || "dashboard";
+    if (typeof window.xurmaRestoreView === "function") {
+      window.xurmaRestoreView(savedView);
+    } else {
+      showScreen(savedView);
+    }
+  }
+
+  function focusPosBarcodeInput() {
+    if (!window.matchMedia("(min-width: 1024px)").matches) return;
+    window.requestAnimationFrame(() => {
+      const input = document.querySelector("[data-pos-barcode-input]");
+      const modalIsOpen = Boolean(
+        document.querySelector(".module-modal-backdrop:not([hidden]), dialog[open], #drawer-modal-backdrop:not([hidden])")
+      );
+      if (screens.pos.hidden || modalIsOpen || !input) return;
+      input.focus({ preventScroll: true });
+    });
   }
 
   function showScreen(name) {
@@ -458,11 +1414,18 @@
     if (name === "login") {
       document.querySelector("#login-password").value = "";
     }
-    appRoot.dataset.desktopShell = authenticatedScreens.has(name) ? "true" : "false";
+    syncDesktopShell(name);
     const activeScreen = screens[name];
     if (!activeScreen) {
       console.error(`XURMA SALE cannot show unknown screen "${name}".`);
       return;
+    }
+    if (!nonStoreScreens.has(name) && name !== "splash") {
+      try {
+        sessionStorage.setItem("xurma_active_view", name);
+      } catch (error) {
+        console.error("XURMA SALE active view could not be saved:", error);
+      }
     }
     if (name !== "pos" && !screens.pos.hidden) {
       void stopCameraScanner();
@@ -486,27 +1449,41 @@
       tab.classList.toggle("is-active", active);
       tab.setAttribute("aria-current", active ? "page" : "false");
     });
+    const desktopNavigationScreen = name === "onlineStore" ? "online-store" : name;
     document.querySelectorAll(".desktop-nav [data-open-screen]").forEach((tab) => {
-      const active = tab.dataset.openScreen === name;
+      const active = tab.dataset.openScreen === desktopNavigationScreen;
       tab.classList.toggle("is-active", active);
       tab.setAttribute("aria-current", active ? "page" : "false");
     });
+    document.querySelectorAll(".desktop-nav [data-drawer-screen]").forEach((tab) => {
+      const active = tab.dataset.drawerScreen === name;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-current", active ? "page" : "false");
+    });
+    document.querySelectorAll(".desktop-nav [data-drawer-store-settings]").forEach((tab) => {
+      const active = name === "storeSettings";
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-current", active ? "page" : "false");
+    });
+    const desktopAdminButton = document.querySelector("#desktop-super-admin-btn");
+    if (desktopAdminButton) {
+      desktopAdminButton.classList.remove("is-active");
+      desktopAdminButton.setAttribute("aria-current", "false");
+    }
     if (name === "dashboard" && typeof window.xurmaRenderDashboardReport === "function") {
       window.xurmaRenderDashboardReport();
     }
     icons(activeScreen);
-    if (name === "pos" && window.matchMedia("(min-width: 1024px)").matches) {
-      window.requestAnimationFrame(() => {
-        if (!screens.pos.hidden) {
-          const search = document.querySelector("#pos-product-search");
-          if (search) search.focus({ preventScroll: true });
-        }
-      });
-    }
+    if (name === "pos") focusPosBarcodeInput();
     if (name === "dashboard") {
       if (typeof window.xurmaCheckDailyEodSummary === "function") { window.xurmaCheckDailyEodSummary(); }
     }
+    applyLanguage(document.documentElement.lang);
   }
+  window.addEventListener("resize", () => {
+    const activeScreen = Object.entries(screens).find(([, screen]) => !screen.hidden);
+    if (activeScreen) syncDesktopShell(activeScreen[0]);
+  });
 
   function enterAfterSplash() {
     window.clearTimeout(splashTimer);
@@ -514,9 +1491,9 @@
       showScreen(pendingRecoveryEmail ? "verifyOtp" : "resetPassword");
       return;
     }
-    if (screens.splash.hidden) return;
+    if (screens.splash.hidden && !startupSplashSkipped) return;
     if (currentAuthUser || cloudAccountReady || activeSupabaseSession) {
-      showScreen("dashboard");
+      restoreActiveViewOrDashboard();
       return;
     }
     if (authInitializationPending) {
@@ -529,6 +1506,21 @@
   function startSplash() {
     window.clearTimeout(splashTimer);
     splashTransitionPending = false;
+    let splashSeen = false;
+    try {
+      splashSeen = sessionStorage.getItem("xurma_splash_seen") === "1";
+      if (!splashSeen) sessionStorage.setItem("xurma_splash_seen", "1");
+    } catch (error) {
+      console.error("XURMA SALE splash state could not be read or saved:", error);
+    }
+    if (splashSeen) {
+      startupSplashSkipped = true;
+      screens.splash.hidden = true;
+      screens.splash.classList.remove("is-visible");
+      document.documentElement.removeAttribute("data-skip-splash");
+      enterAfterSplash();
+      return;
+    }
     showScreen("splash");
     splashTimer = window.setTimeout(() => {
       enterAfterSplash();
@@ -843,7 +1835,10 @@
     requestAnimationFrame(() => {
       drawerBackdrop.classList.add("is-open");
       drawer.classList.add("is-open");
-      accountSwitcher.focus();
+      const drawerFocusTarget = drawer.contains(accountSwitcher)
+        ? accountSwitcher
+        : drawer.querySelector("[data-theme-toggle]");
+      if (drawerFocusTarget) drawerFocusTarget.focus();
     });
   }
 
@@ -893,7 +1888,7 @@
 
   document.querySelectorAll(".language-option").forEach((option) => {
     option.addEventListener("click", () => {
-      saveLanguagePreference(option.dataset.language || "ckb");
+      saveLanguagePreference(option.dataset.language || "ku");
     });
   });
 
@@ -973,13 +1968,15 @@
   document.querySelectorAll("[data-drawer-screen]").forEach((button) => {
     button.addEventListener("click", () => openDrawerScreen(button.dataset.drawerScreen));
   });
-  document.querySelector("[data-drawer-store-settings]").addEventListener("click", () => {
-    closeDrawer(false);
-    if (typeof window.openXurmaStoreSettings === "function") {
-      window.openXurmaStoreSettings();
-    } else if (typeof window.openXurmaAppScreen === "function") {
-      window.openXurmaAppScreen("store-settings");
-    }
+  document.querySelectorAll("[data-drawer-store-settings]").forEach((button) => {
+    button.addEventListener("click", () => {
+      closeDrawer(false);
+      if (typeof window.openXurmaStoreSettings === "function") {
+        window.openXurmaStoreSettings();
+      } else if (typeof window.openXurmaAppScreen === "function") {
+        window.openXurmaAppScreen("store-settings");
+      }
+    });
   });
   document.querySelectorAll("[data-drawer-back]").forEach((button) => {
     button.addEventListener("click", () => showScreen(drawerReturnScreen));
@@ -1005,35 +2002,37 @@
       saveLanguagePreference(button.dataset.drawerLanguage);
     });
   });
-  document.querySelector("[data-share]").addEventListener("click", async () => {
-    const url = window.location.href;
-    const message = "XURMA SALE — سیستەمی زیرەکی فرۆشتن و بەڕێوەبردنی فرۆشگا.";
-    closeDrawer(false);
-    try {
-      if (typeof navigator.share === "function") {
-        await navigator.share({ title: "XURMA SALE", text: message, url });
-        return;
-      }
-      if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
-        throw new Error("Clipboard API is not available.");
-      }
-      await navigator.clipboard.writeText(url);
-      showToast("لینکی XURMA SALE کۆپی کرا");
-    } catch (error) {
-      if (error && error.name === "AbortError") {
-        return;
-      }
+  document.querySelectorAll("[data-share]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const url = window.location.href;
+      const message = "XURMA SALE — سیستەمی زیرەکی فرۆشتن و بەڕێوەبردنی فرۆشگا.";
+      closeDrawer(false);
       try {
+        if (typeof navigator.share === "function") {
+          await navigator.share({ title: "XURMA SALE", text: message, url });
+          return;
+        }
         if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
           throw new Error("Clipboard API is not available.");
         }
         await navigator.clipboard.writeText(url);
         showToast("لینکی XURMA SALE کۆپی کرا");
-      } catch (copyError) {
-        console.error("XURMA SALE share error:", copyError);
-        showToast("نەتوانرا لینکەکە هاوبەش بکرێت یان کۆپی بکرێت.");
+      } catch (error) {
+        if (error && error.name === "AbortError") {
+          return;
+        }
+        try {
+          if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+            throw new Error("Clipboard API is not available.");
+          }
+          await navigator.clipboard.writeText(url);
+          showToast("لینکی XURMA SALE کۆپی کرا");
+        } catch (copyError) {
+          console.error("XURMA SALE share error:", copyError);
+          showToast("نەتوانرا لینکەکە هاوبەش بکرێت یان کۆپی بکرێت.");
+        }
       }
-    }
+    });
   });
   document.querySelector("#drawer-modal-close").addEventListener("click", closeDrawerModal);
   document.querySelector("#drawer-modal-done").addEventListener("click", closeDrawerModal);
@@ -1042,12 +2041,14 @@
       closeDrawerModal();
     }
   });
-  document.querySelector("#replay-intro").addEventListener("click", () => {
-    closeDrawer(false);
-    slideIndex = 0;
-    selectedAnswers = Array(surveySteps.length).fill(null);
-    renderSlide();
-    showScreen("onboarding");
+  document.querySelectorAll("[data-replay-intro]").forEach((button) => {
+    button.addEventListener("click", () => {
+      closeDrawer(false);
+      slideIndex = 0;
+      selectedAnswers = Array(surveySteps.length).fill(null);
+      renderSlide();
+      showScreen("onboarding");
+    });
   });
 
   document.addEventListener("keydown", (event) => {
@@ -1056,13 +2057,14 @@
       return;
     }
 
+    if (event.key === "Escape" && !accountDropdown.hidden) {
+      accountDropdown.hidden = true;
+      accountSwitcher.setAttribute("aria-expanded", "false");
+      accountSwitcher.focus();
+      return;
+    }
+
     if (event.key === "Escape" && drawer.classList.contains("is-open")) {
-      if (!accountDropdown.hidden) {
-        accountDropdown.hidden = true;
-        accountSwitcher.setAttribute("aria-expanded", "false");
-        accountSwitcher.focus();
-        return;
-      }
       closeDrawer();
     }
 
@@ -1213,8 +2215,8 @@
         permissions: Object.fromEntries(["pos", "customers", "expenses", "debts", "installments"].map((key) =>
           [key, Boolean(staff.permissions && staff.permissions[key])]
         )),
-        createdAt: typeof staff.createdAt === "string" ? staff.createdAt : new Date().toISOString(),
-        updatedAt: typeof staff.updatedAt === "string" ? staff.updatedAt : staff.createdAt || new Date().toISOString()
+        createdAt: typeof staff.createdAt === "string" ? staff.createdAt : getIraqNow().toISOString(),
+        updatedAt: typeof staff.updatedAt === "string" ? staff.updatedAt : staff.createdAt || getIraqNow().toISOString()
       }));
     }
     let posHardwareInputDebounceTimer = null;
@@ -1235,18 +2237,18 @@
     let authLoadUserId = "";
     let authLoadGeneration = 0;
 
-    const todayISO = () => {
-      const today = new Date();
-      const offset = today.getTimezoneOffset();
-      return new Date(today.getTime() - offset * 60000).toISOString().slice(0, 10);
-    };
+    const todayISO = () => getIraqDateString();
     const addDaysISO = (value, days) => {
-      const date = new Date(`${value}T12:00:00`);
-      date.setDate(date.getDate() + days);
-      return date.toISOString().slice(0, 10);
+      const [year, month, day] = value.split("-").map(Number);
+      const date = new Date(Date.UTC(year, month - 1, day + days));
+      return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
+    };
+    const startOfWeekISO = (value) => {
+      const date = new Date(`${value}T00:00:00Z`);
+      return addDaysISO(value, -((date.getUTCDay() + 6) % 7));
     };
     const clone = (value) => JSON.parse(JSON.stringify(value));
-    const dateNow = new Date().toISOString();
+    const dateNow = getIraqNow().toISOString();
     const sampleCustomers = [
       { id: "customer-1", code: 1, name: "ڕێباز عەلی", phone: "0750 123 4567", address: "هەولێر، شاری نوێ", email: "r.ebaz@example.com", openingDebt: 25000, balanceAdjustment: 0, notes: "کڕیاری بەردەوام", createdAt: dateNow },
       { id: "customer-2", code: 2, name: "کاروان محەمەد", phone: "0770 234 5678", address: "هەولێر، عەنکاوە", email: "", openingDebt: 0, balanceAdjustment: 0, notes: "", createdAt: dateNow },
@@ -1755,13 +2757,6 @@
     }
 
     const byId = (id) => document.getElementById(id);
-    const desktopStoreName = document.querySelector("[data-desktop-store-name]");
-    function syncDesktopStoreName() {
-      if (desktopStoreName) {
-        desktopStoreName.textContent = moduleState.storeSettings.companyName || "XURMA SALE";
-      }
-    }
-    syncDesktopStoreName();
     const posScreen = byId("screen-pos");
     const posCheckoutForm = byId("pos-checkout-form");
     const posCheckoutBackdrop = byId("sheet-pos-checkout");
@@ -1769,10 +2764,27 @@
     const posHeader = posScreen.querySelector(".pos-header");
     const posWhatsappButton = byId("pos-whatsapp");
     const desktopSidebarFooter = document.querySelector(".desktop-sidebar-footer");
+    const accountSwitcherWrap = accountSwitcher.closest(".account-switcher-wrap");
+    const drawerAccount = accountSwitcher.closest(".drawer-account");
+    const drawerThemeToggle = drawerAccount.querySelector("[data-theme-toggle]");
+    const desktopStoreSwitcher = document.querySelector("[data-desktop-store-switcher]");
+    const desktopStoreBadge = document.querySelector(".desktop-store-badge");
     const posContent = posScreen.querySelector(".pos-content");
     const posToolbar = byId("pos-product-search").closest(".pos-toolbar");
+    desktopStoreBadge.addEventListener("click", (event) => {
+      if (!window.matchMedia("(min-width: 1024px)").matches || accountSwitcherWrap.contains(event.target)) return;
+      accountSwitcher.click();
+    });
+    function syncDesktopStoreSwitcher() {
+      if (window.matchMedia("(min-width: 1024px)").matches) {
+        desktopStoreSwitcher.append(accountSwitcherWrap);
+      } else {
+        drawerAccount.insertBefore(accountSwitcherWrap, drawerThemeToggle);
+      }
+    }
     function syncDesktopPosLayout() {
       const desktop = window.matchMedia("(min-width: 1024px)").matches;
+      syncDesktopStoreSwitcher();
       if (desktop) {
         if (!posCheckoutBackdrop.hidden) {
           closeModal(posCheckoutBackdrop);
@@ -1837,10 +2849,16 @@
       const canAccessCustomers = !isStaff || Boolean(activeSession.permissions.customers);
       document.body.dataset.userRole = activeSession.role;
       document.querySelectorAll("[data-active-session-name]").forEach((label) => {
-        label.textContent = activeSession.name;
+        label.textContent = activeSession.role === "owner" && activeSession.name === "خاوەن کار"
+          ? translate("owner")
+          : activeSession.name;
       });
       document.querySelectorAll("[data-desktop-session-role]").forEach((label) => {
-        label.textContent = isStaff ? "کارمەند" : "خاوەن کار";
+        label.textContent = translate(isStaff ? "staff" : "owner");
+        const sessionName = activeSession.role === "owner" && activeSession.name === "خاوەن کار"
+          ? translate("owner")
+          : activeSession.name;
+        label.hidden = label.textContent.trim() === sessionName.trim();
       });
       document.querySelectorAll("[data-open-screen]").forEach((button) => {
         const permission = staffPermissionByScreen[button.dataset.openScreen];
@@ -1863,6 +2881,9 @@
       });
       document.querySelectorAll("[data-owner-only]").forEach((element) => {
         element.hidden = isStaff;
+      });
+      document.querySelectorAll("[data-super-admin-only]").forEach((element) => {
+        element.hidden = isStaff || currentAuthProfile?.is_admin !== true;
       });
       const customerReportTab = document.querySelector('[data-customer-tab="reports"]');
       if (customerReportTab) customerReportTab.hidden = isStaff;
@@ -2036,7 +3057,7 @@
     }
 
     function formatMoney(value) {
-      return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(Math.round(Number(value) || 0));
+      return new Intl.NumberFormat(getIntlLocale(), { maximumFractionDigits: 0 }).format(Math.round(Number(value) || 0));
     }
 
     function formatDisplayMoney(value) {
@@ -2051,7 +3072,7 @@
       }
       const converted = moduleState.currency === "IQD" ? amount / rate : amount * rate;
       return moduleState.currency === "IQD" && displayCurrency === "USD"
-        ? new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(converted)
+        ? new Intl.NumberFormat(getIntlLocale(), { maximumFractionDigits: 2 }).format(converted)
         : formatMoney(converted);
     }
 
@@ -2060,7 +3081,7 @@
     }
 
     function currencyName() {
-      return (moduleState.storeSettings.displayCurrency || moduleState.currency) === "USD" ? "$" : "دینار";
+      return (moduleState.storeSettings.displayCurrency || moduleState.currency) === "USD" ? "$" : translate("currencyDinar");
     }
 
     function formatCurrency(value) {
@@ -2068,8 +3089,6 @@
     }
 
     const planRank = { free: 0, monthly: 1, semiannual: 2, annual: 3 };
-    const planLabels = { free: "سەرەتایی", monthly: "پلانی مانگانە", semiannual: "پلانی شەش مانگی", annual: "پلانی ساڵانە" };
-
     function hasPlan(minimumPlan) {
       return (planRank[moduleState.plan] || 0) >= planRank[minimumPlan];
     }
@@ -2079,7 +3098,7 @@
         return true;
       }
       openModuleScreen("subscriptions");
-      showToast(`بۆ بەکارهێنانی ${featureName} پلانێکی ${planLabels[minimumPlan]} پێویستە.`);
+      showToast(`بۆ بەکارهێنانی ${featureName} پلانێکی ${localizedPlanName(minimumPlan)} پێویستە.`);
       return false;
     }
 
@@ -2098,15 +3117,7 @@
     }
 
     function formatDate(value) {
-      if (!value) {
-        return "—";
-      }
-      const date = new Date(`${value.slice(0, 10)}T12:00:00`);
-      if (Number.isNaN(date.getTime())) {
-        return "—";
-      }
-      const month = new Intl.DateTimeFormat("en-US", { month: "short" }).format(date);
-      return `${month}, ${date.getDate()}, ${date.getFullYear()}`;
+      return value ? formatIraqDate(value) : "—";
     }
 
     function makeId(prefix) {
@@ -2329,7 +3340,7 @@
       const database = await openPendingImagesDb();
       return new Promise((resolve, reject) => {
         const transaction = database.transaction("pending_images", "readwrite");
-        transaction.objectStore("pending_images").put({ id, blob, createdAt: new Date().toISOString() });
+        transaction.objectStore("pending_images").put({ id, blob, createdAt: getIraqNow().toISOString() });
         transaction.addEventListener("complete", () => resolve(true), { once: true });
         transaction.addEventListener("error", () => reject(transaction.error || new Error("Offline image could not be stored.")), { once: true });
         transaction.addEventListener("abort", () => reject(transaction.error || new Error("Offline image storage was aborted.")), { once: true });
@@ -2434,7 +3445,6 @@
       if (activeName) {
         activeName.textContent = activeProfile ? activeProfile.name : "هەژماری سەرەکی";
       }
-      syncDesktopStoreName();
       accountDropdown.replaceChildren();
       storeProfiles.forEach((profile) => {
         const row = node("div", "account-profile-row");
@@ -2692,20 +3702,17 @@
     }
 
     function setCloudSyncStatus(state, detail = "") {
-      const badge = byId("cloud-sync-status");
-      if (!badge) return;
-      badge.hidden = !currentAuthUser;
-      const statusContainer = byId("drawer-cloud-status");
-      if (statusContainer) statusContainer.hidden = !currentAuthUser;
-      const labels = {
-        saving: "هاوکات دەکرێت...",
-        saved: "هاوکات کرا",
-        offline: "ئۆفلاین - پاشەکەوتکرا لە ئامێرەکە",
-        error: "هاوکاتکردن سەرکەوتوو نەبوو"
-      };
-      badge.textContent = labels[state] || "";
-      badge.title = detail || labels[state] || "";
-      badge.dataset.syncState = state;
+      const key = syncStatusTranslationKeys[state];
+      const label = key ? translate(key) : "";
+      document.querySelectorAll(".cloud-sync-status").forEach((badge) => {
+        badge.hidden = !currentAuthUser;
+        badge.textContent = label;
+        badge.title = detail || label;
+        badge.dataset.syncState = state;
+      });
+      document.querySelectorAll(".cloud-status-container").forEach((container) => {
+        container.hidden = !currentAuthUser;
+      });
     }
 
     function markCloudSyncPending() {
@@ -2713,7 +3720,7 @@
       try {
         const pending = JSON.stringify({
           user_id: currentAuthUser.id,
-          updated_at: new Date().toISOString()
+          updated_at: getIraqNow().toISOString()
         });
         localStorage.setItem("xurma_sync_pending", pending);
         mirrorStorageValues({ xurma_sync_pending: pending });
@@ -2746,7 +3753,7 @@
     function collectCloudStorePayload() {
       return {
         user_id: currentAuthUser.id,
-        updated_at: new Date().toISOString(),
+        updated_at: getIraqNow().toISOString(),
         products: moduleState.products,
         sales: moduleState.invoices,
         customers: moduleState.customers,
@@ -2815,8 +3822,9 @@
       const timestamp = record && typeof record === "object"
         ? record.updatedAt || record.updated_at || record.modifiedAt || record.timestamp || record.createdAt || record.date
         : "";
-      const time = Date.parse(timestamp || "");
-      return Number.isFinite(time) ? time : Date.parse(fallback || "") || 0;
+      const time = parseUtcTimestamp(timestamp || "").getTime();
+      const fallbackTime = parseUtcTimestamp(fallback || "").getTime();
+      return Number.isFinite(time) ? time : fallbackTime || 0;
     }
 
     function mergeCloudCollection(baselineRows, localRows, remoteRows, localTimestamp, remoteTimestamp) {
@@ -2886,7 +3894,7 @@
       if (localMasterVerifierChanged && !remoteMasterVerifierChanged) {
         mergedExtras.deleteMasterPassword = localExtras.deleteMasterPassword;
       } else if (localMasterVerifierChanged && remoteMasterVerifierChanged &&
-          (Date.parse(localTimestamp || "") || 0) > (Date.parse(remoteTimestamp || "") || 0)) {
+          (parseUtcTimestamp(localTimestamp || "").getTime() || 0) > (parseUtcTimestamp(remoteTimestamp || "").getTime() || 0)) {
         mergedExtras.deleteMasterPassword = localExtras.deleteMasterPassword;
       }
 
@@ -2911,8 +3919,8 @@
         mergedExtras.safeBalance = remoteBalance + untrackedLocalChange + localTransactionsNotRemote;
       }
       const mergedSettings = { ...remoteSettings };
-      const localSettingsTime = Date.parse(localSettings.updatedAt || localTimestamp) || 0;
-      const remoteSettingsTime = Date.parse(remoteSettings.updatedAt || remoteTimestamp) || 0;
+      const localSettingsTime = parseUtcTimestamp(localSettings.updatedAt || localTimestamp).getTime() || 0;
+      const remoteSettingsTime = parseUtcTimestamp(remoteSettings.updatedAt || remoteTimestamp).getTime() || 0;
       if (!baseline && localSettingsTime > remoteSettingsTime) {
         Object.assign(mergedSettings, localSettings);
       }
@@ -2926,7 +3934,7 @@
       });
       mergedSettings.xurmaSale = mergedExtras;
       merged.settings = mergedSettings;
-      merged.updated_at = new Date().toISOString();
+      merged.updated_at = getIraqNow().toISOString();
       return merged;
     }
 
@@ -2964,7 +3972,7 @@
         if (fetchError) throw fetchError;
         let payload = collectCloudStorePayload();
         if (remoteRow) {
-          let localTimestamp = new Date().toISOString();
+          let localTimestamp = getIraqNow().toISOString();
           try {
             const pending = JSON.parse(localStorage.getItem("xurma_sync_pending") || "null");
             if (pending && pending.user_id === userId && pending.updated_at) {
@@ -2973,8 +3981,8 @@
           } catch (error) {
             console.error("XURMA SALE pending sync timestamp could not be read:", error);
           }
-          const baselineTimestamp = Date.parse(baseline && baseline.updated_at || "") || 0;
-          const remoteTimestamp = Date.parse(remoteRow.updated_at || "") || 0;
+          const baselineTimestamp = parseUtcTimestamp(baseline && baseline.updated_at || "").getTime() || 0;
+          const remoteTimestamp = parseUtcTimestamp(remoteRow.updated_at || "").getTime() || 0;
           if (!baseline || remoteTimestamp > baselineTimestamp) {
             payload = mergeCloudStoreRows(payload, remoteRow, baseline, localTimestamp);
             applyCloudStoreRow(payload);
@@ -3110,7 +4118,6 @@
         moduleState.safeBalance = Number(values.xurma_safe_balance);
         moduleState.currency = currency;
         moduleState.storeSettings = settings;
-        syncDesktopStoreName();
         const refreshedProfiles = storeProfiles.map((profile) => profile.id === activeStoreProfileId
           ? { ...profile, data: { ...profile.data, ...values } }
           : profile);
@@ -3240,7 +4247,7 @@
     function refreshSubscriptionAccess(profile) {
       const planKey = getSubscriptionPlanKey(profile);
       const isAdmin = profile.is_admin === true;
-      const expiresAt = profile.expires_at ? Date.parse(profile.expires_at) : NaN;
+      const expiresAt = profile.expires_at ? parseUtcTimestamp(profile.expires_at).getTime() : NaN;
       const remainingDays = Number.isFinite(expiresAt)
         ? Math.max(0, Math.ceil((expiresAt - Date.now()) / 86400000))
         : null;
@@ -3257,11 +4264,22 @@
           refreshSubscriptionAccess(currentAuthProfile);
         }, Math.min(expiresAt - Date.now() + 10, 2147483647));
       }
-      const planLabel = isAdmin ? "بەڕێوەبەری سیستەم" : (subscriptionPlanNames[planKey] || String(profile.plan_type || "پلانی سەرەتایی"));
-      const summary = remainingDays === null ? planLabel : `${planLabel} · ${remainingDays} ڕۆژ ماوە`;
-      byId("cloud-plan-summary").textContent = summary;
-      byId("cloud-plan-summary").hidden = false;
-      byId("drawer-cloud-status").hidden = false;
+      const planLabel = isAdmin ? translate("systemAdmin") : localizedPlanName(planKey);
+      const summary = remainingDays === null ? planLabel : `${planLabel} · ${remainingDays} ${translate("daysRemaining")}`;
+      document.querySelectorAll(".cloud-plan-summary").forEach((summaryElement) => {
+        summaryElement.textContent = summary;
+        summaryElement.hidden = false;
+        summaryElement.dataset.planKey = planKey;
+        summaryElement.dataset.planAdmin = String(isAdmin);
+        summaryElement.dataset.remainingDays = remainingDays === null ? "" : String(remainingDays);
+      });
+      const settingsPlanSummary = byId("settings-plan-summary");
+      settingsPlanSummary.dataset.planKey = planKey;
+      settingsPlanSummary.dataset.planAdmin = String(isAdmin);
+      settingsPlanSummary.dataset.remainingDays = remainingDays === null ? "" : String(remainingDays);
+      document.querySelectorAll(".cloud-status-container").forEach((container) => {
+        container.hidden = false;
+      });
       byId("settings-account-email").textContent = currentAuthUser ? currentAuthUser.email || "هەژماری هەور" : "هەژماری هەور";
       byId("settings-plan-summary").textContent = summary;
       const notice = byId("subscription-account-notice");
@@ -3280,6 +4298,8 @@
       const current = Object.entries(screens).find(([, screen]) => !screen.hidden);
       if (!current) return;
       const renderers = {
+        onboarding: renderSlide,
+        survey: renderSurveyStep,
         dashboard: renderDashboardReport,
         addProduct: renderCategories,
         customers: renderCustomers,
@@ -3487,7 +4507,6 @@
               throw new Error("Shop profile details could not be saved locally.");
             }
             moduleState.storeSettings = storeSettings;
-            syncDesktopStoreName();
             if (activeProfileExists) {
               storeProfiles = nextProfiles;
               renderStoreProfiles();
@@ -3517,7 +4536,7 @@
           if (generation !== authLoadGeneration || currentAuthUser?.id !== user.id) return;
           setAuthMessage("login", "");
           setAuthMessage("signup", "");
-          if (screens.splash.hidden) showScreen("dashboard");
+          if (screens.splash.hidden) restoreActiveViewOrDashboard();
         } catch (error) {
           if (generation === authLoadGeneration && currentAuthUser?.id === user.id) {
             cloudAccountReady = false;
@@ -3548,6 +4567,7 @@
       byId("drawer-pro-toggle").hidden = true;
       cloudAccountReady = false;
       activeSupabaseSession = false;
+      syncAuthNavigation();
       clearLocalStoreData();
       subscriptionBlocked = false;
       window.clearTimeout(subscriptionExpiryTimer);
@@ -3557,9 +4577,9 @@
         supabaseClient.removeChannel(cloudRealtimeChannel).catch(() => {});
       }
       cloudRealtimeChannel = null;
-      byId("cloud-plan-summary").hidden = true;
-      byId("cloud-sync-status").hidden = true;
-      byId("drawer-cloud-status").hidden = true;
+      document.querySelectorAll(".cloud-plan-summary, .cloud-sync-status, .cloud-status-container").forEach((element) => {
+        element.hidden = true;
+      });
       byId("subscription-account-notice").hidden = true;
       byId("login-password").value = "";
       byId("signup-password").value = "";
@@ -3572,6 +4592,15 @@
       const messageElement = byId(`${screenName}-message`);
       if (messageElement) messageElement.textContent = message;
     }
+
+    document.querySelectorAll("[data-auth-screen]").forEach((button) => {
+      button.addEventListener("click", () => {
+        closeDrawer(false);
+        setAuthMessage("login", "");
+        setAuthMessage("signup", "");
+        showScreen(button.dataset.authScreen === "signup" ? "signup" : "login");
+      });
+    });
 
     function activatePasswordRecovery(screenName = "resetPassword") {
       if (!passwordRecoveryActive) {
@@ -3586,11 +4615,13 @@
 
     async function initializeCloudAuthentication() {
       authInitializationPending = true;
+      syncAuthNavigation();
       const recoveryHash = window.location.hash;
       if (recoveryHash.includes("type=recovery") || recoveryHash.includes("access_token=")) {
         activatePasswordRecovery("resetPassword");
       }
       if (!supabaseClient) {
+        syncAuthNavigation();
         setAuthMessage(passwordRecoveryActive ? "reset-password" : "login", "پەیوەندی بە هەوری Supabase بەردەست نییە.");
         return;
       }
@@ -3605,6 +4636,7 @@
         if (passwordRecoveryActive) return;
         if (session?.user) {
           activeSupabaseSession = true;
+          syncAuthNavigation();
           window.setTimeout(() => {
             if (authLoadUserId === session.user.id ||
                 (cloudAccountReady && currentAuthUser?.id === session.user.id)) {
@@ -3614,6 +4646,7 @@
           }, 0);
         } else if (event === "SIGNED_OUT") {
           activeSupabaseSession = false;
+          syncAuthNavigation();
           resetAuthenticatedState();
           showScreen("login");
         }
@@ -3621,18 +4654,11 @@
       const { data, error } = await supabaseClient.auth.getSession();
       if (error) throw error;
       activeSupabaseSession = Boolean(data.session?.user);
+      syncAuthNavigation();
       if (data.session?.user && !passwordRecoveryActive) {
         await loadAuthenticatedUser(data.session.user);
       }
     }
-
-    document.querySelectorAll("[data-auth-screen]").forEach((button) => {
-      button.addEventListener("click", () => {
-        setAuthMessage("login", "");
-        setAuthMessage("signup", "");
-        showScreen(button.dataset.authScreen === "signup" ? "signup" : "login");
-      });
-    });
 
     byId("login-form").addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -3647,6 +4673,7 @@
         const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
         if (error) throw error;
         activeSupabaseSession = Boolean(data.session?.user);
+        syncAuthNavigation();
         if (data.user) await loadAuthenticatedUser(data.user);
       } catch (error) {
         setAuthMessage("login", formatCloudError(error));
@@ -3678,6 +4705,7 @@
         if (error) throw error;
         if (data.user && data.session) {
           activeSupabaseSession = true;
+          syncAuthNavigation();
           await loadAuthenticatedUser(data.user);
         } else {
           form.reset();
@@ -3850,11 +4878,16 @@
 
     document.querySelectorAll("[data-auth-logout]").forEach((button) => {
       button.addEventListener("click", async () => {
+        if (!window.confirm("ئایا دڵنیایت لە چوونەدەرەوە لە هەژمارەکەت؟")) {
+          return;
+        }
         button.disabled = true;
         try {
           if (!supabaseClient) throw new Error("پەیوەندی بە هەوری Supabase بەردەست نییە.");
           const { error } = await supabaseClient.auth.signOut();
           if (error) throw error;
+          clearSavedActiveView();
+          clearStartupSplashSeen();
           resetAuthenticatedState();
           showScreen("login");
         } catch (error) {
@@ -3936,7 +4969,7 @@
 
     initializeCloudAuthentication().then(() => {
       authInitializationPending = false;
-      if (splashTransitionPending && !screens.splash.hidden) {
+      if (splashTransitionPending && (startupSplashSkipped || !screens.splash.hidden)) {
         enterAfterSplash();
       }
     }).catch((error) => {
@@ -3944,7 +4977,7 @@
       setAuthMessage(passwordRecoveryActive ? "reset-password" : "login", `پەیوەندی هەور سەرکەوتوو نەبوو. ${formatCloudError(error)}`);
       const continueSplash = splashTransitionPending;
       splashTransitionPending = false;
-      if (continueSplash && !screens.splash.hidden) {
+      if (continueSplash && (startupSplashSkipped || !screens.splash.hidden)) {
         enterAfterSplash();
       }
     });
@@ -3957,7 +4990,7 @@
           data[key] = localStorage.getItem(key);
         }
       }
-      return { format: "xurma-sale-backup", version: 1, exportedAt: new Date().toISOString(), data };
+      return { format: "xurma-sale-backup", version: 1, exportedAt: getIraqNow().toISOString(), data };
     }
 
     function runDailyAutoBackup() {
@@ -3992,8 +5025,8 @@
       try {
         const value = localStorage.getItem("xurma_last_backup_at");
         label.textContent = value
-          ? `دوایین باکئەپ: ${new Intl.DateTimeFormat("ckb", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))}`
-          : "دوایین باکئەپ: هێشتا باکئەپ نەکراوە";
+          ? `${translate("lastBackup")}: ${formatIraqDateTime(value)}`
+          : `${translate("lastBackup")}: ${translate("backupNotYet")}`;
       } catch (error) {
         storageFailure(error, "بەرواری دوایین باکئەپ نەتوانرا بخوێندرێتەوە.");
       }
@@ -4005,12 +5038,12 @@
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
-        link.download = `xurma-sale-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        link.download = `xurma-sale-backup-${todayISO()}.json`;
         document.body.append(link);
         link.click();
         link.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-        localStorage.setItem("xurma_last_backup_at", new Date().toISOString());
+        localStorage.setItem("xurma_last_backup_at", getIraqNow().toISOString());
         renderBackupDate();
         showToast(source === "drive"
           ? "فایلی باکئەپ دابەزێنرا؛ دەتوانیت لە Google Drive خۆت بیپارێزیت."
@@ -4088,7 +5121,7 @@
       ];
       const products = productRows.map(([name, barcode, category, costPrice, sellingPrice, wholesalePrice, stock, expiryDate]) => ({
         id: makeId("product"), name, barcode, category, costPrice, sellingPrice, wholesalePrice, stock,
-        unit: "دانە", lowStockAlert: 5, expiryDate, notes: "", image: null, createdAt: new Date().toISOString()
+        unit: "دانە", lowStockAlert: 5, expiryDate, notes: "", image: null, createdAt: getIraqNow().toISOString()
       }));
       const customerNames = ["ئارام محەمەد", "سارا کەمال", "کاروان عەلی", "شیلان عومەر"];
       const openingDebts = [0, 80000, 35000, 0];
@@ -4099,9 +5132,9 @@
         soldCount: 0, totalSales: 0, profit: 0,
         debtHistory: openingDebts[index] ? [{
           id: makeId("debt-history"), action: "add", amount: openingDebts[index],
-          note: "قەرزی سەرەتایی داتای نموونە", date: new Date().toISOString()
+          note: "قەرزی سەرەتایی داتای نموونە", date: getIraqNow().toISOString()
         }] : [],
-        notes: "داتای نموونەی مارکێت", createdAt: new Date().toISOString()
+        notes: "داتای نموونەی مارکێت", createdAt: getIraqNow().toISOString()
       }));
       const byBarcode = (barcode) => products.find((product) => product.barcode === barcode);
       const makeInvoice = (number, customerIndex, product, quantity, method, dateOffset) => {
@@ -4113,7 +5146,7 @@
           customerId: customers[customerIndex].id, customerName: customers[customerIndex].name,
           items: [{ productId: product.id, name: product.name, barcode: product.barcode, quantity, unitPrice: product.sellingPrice, costPrice: product.costPrice }],
           subtotal, discount: 0, taxAmount: 0, total: subtotal, profit: subtotal - cost,
-          paymentMethod: method, date, timestamp: new Date(`${date}T12:00:00`).toISOString(),
+          paymentMethod: method, date, timestamp: new Date(`${date}T12:00:00Z`).toISOString(),
           paid: method === "cash" ? subtotal : 0, status: "completed"
         };
         customers[customerIndex].soldCount += quantity;
@@ -4140,17 +5173,17 @@
       ];
       const cashInvoices = invoices.filter((invoice) => invoice.paymentMethod === "cash");
       const safeTransactions = [
-        { id: makeId("safe-transaction"), type: "deposit", amount: 1697500, note: "باڵانسی سەرەتایی دیمۆ", date: today, timestamp: new Date().toISOString() },
+        { id: makeId("safe-transaction"), type: "deposit", amount: 1697500, note: "باڵانسی سەرەتایی دیمۆ", date: today, timestamp: getIraqNow().toISOString() },
         ...cashInvoices.map((invoice) => ({ id: makeId("safe-transaction"), type: "deposit", amount: invoice.total, note: `فرۆشتنی دیمۆ ${invoice.invoiceNumber}`, date: invoice.date, timestamp: invoice.timestamp, invoiceId: invoice.id })),
-        { id: makeId("safe-transaction"), type: "deposit", amount: 120000, note: `پێشەکی قیست - ${installments[0].itemTitle} (${customers[0].name})`, date: today, timestamp: new Date().toISOString(), installmentId: installments[0].id }
+        { id: makeId("safe-transaction"), type: "deposit", amount: 120000, note: `پێشەکی قیست - ${installments[0].itemTitle} (${customers[0].name})`, date: today, timestamp: getIraqNow().toISOString(), installmentId: installments[0].id }
       ];
       const ledger = invoices.filter((invoice) => invoice.paymentMethod === "credit").map((invoice) => ({
         id: makeId("debt-ledger"), customerId: invoice.customerId, action: "invoice",
         amount: invoice.total, note: `پسووڵە ${invoice.invoiceNumber}`, invoiceId: invoice.id, date: invoice.timestamp
       }));
       const activities = [
-        { id: makeId("activity"), category: "sale", title: "فرۆشتنی نموونە تۆمار کرا", detail: `٣ پسووڵەی نموونە · ${today}`, timestamp: new Date().toISOString() },
-        { id: makeId("activity"), category: "product", title: "کاڵاکانی نموونە زیاد کران", detail: "١٠ کاڵا لە ٦ هاوپۆل", timestamp: new Date().toISOString() }
+        { id: makeId("activity"), category: "sale", title: "فرۆشتنی نموونە تۆمار کرا", detail: `٣ پسووڵەی نموونە · ${today}`, timestamp: getIraqNow().toISOString() },
+        { id: makeId("activity"), category: "product", title: "کاڵاکانی نموونە زیاد کران", detail: "١٠ کاڵا لە ٦ هاوپۆل", timestamp: getIraqNow().toISOString() }
       ];
       const cities = [
         ["سلێمانی", 3000], ["هەولێر", 5000], ["دهۆک", 6000], ["کەرکوک", 4000], ["هەڵەبجە", 4000]
@@ -4238,9 +5271,8 @@
         return;
       }
       const languages = [
-        ["ckb", "Kurdish", '<svg viewBox="0 0 36 24" role="img" aria-label="Kurdistan flag"><rect width="36" height="8" fill="#ED1C24"/><rect y="8" width="36" height="8" fill="#fff"/><rect y="16" width="36" height="8" fill="#00A650"/><circle cx="18" cy="12" r="4" fill="#F8C300"/></svg>'],
-        ["en", "English", "🇬🇧"], ["ar", "Arabic", "🇮🇶"], ["es", "Spanish", "🇪🇸"],
-        ["pt", "Portuguese", "🇵🇹"], ["fr", "French", "🇫🇷"], ["de", "German", "🇩🇪"]
+        ["ku", "Kurdish", '<svg viewBox="0 0 36 24" role="img" aria-label="Kurdistan flag"><rect width="36" height="8" fill="#ED1C24"/><rect y="8" width="36" height="8" fill="#fff"/><rect y="16" width="36" height="8" fill="#00A650"/><circle cx="18" cy="12" r="4" fill="#F8C300"/></svg>'],
+        ["en", "English", "🇬🇧"], ["ar", "Arabic", "🇮🇶"]
       ];
       list.replaceChildren();
       languages.forEach(([code, name, flag]) => {
@@ -4251,12 +5283,7 @@
         button.addEventListener("click", () => saveLanguagePreference(code));
         list.append(button);
       });
-      let selected = "ckb";
-      try {
-        selected = localStorage.getItem("xurma_language") || "ckb";
-      } catch (error) {
-        storageFailure(error, "زمانی هەڵبژێردراو نەتوانرا بخوێندرێتەوە.");
-      }
+      const selected = getStoredLanguage();
       syncLanguageControls(selected);
     }
 
@@ -4294,12 +5321,12 @@
         if (byId("dashboard-safe-badge")) byId("dashboard-safe-badge").textContent = "";
         return;
       }
-      const start = new Date();
-      start.setHours(0, 0, 0, 0);
+      const today = todayISO();
+      let start = today;
       if (appPreferences.dashboardPeriod === "30d") {
-        start.setDate(start.getDate() - 29);
+        start = addDaysISO(today, -29);
       } else if (appPreferences.dashboardPeriod === "week") {
-        start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+        start = startOfWeekISO(today);
       }
       const filtered = moduleState.invoices.filter((invoice) => {
         if (invoice.returnedAt || invoice.status === "returned") {
@@ -4311,8 +5338,8 @@
         if (appPreferences.dashboardPeriod === "all") {
           return true;
         }
-        const invoiceDate = new Date(`${String(invoice.date || invoice.timestamp || "").slice(0, 10)}T00:00:00`);
-        return !Number.isNaN(invoiceDate.getTime()) && invoiceDate >= start;
+        const invoiceDate = getIraqCalendarDate(invoice.date || invoice.timestamp);
+        return Boolean(invoiceDate) && invoiceDate >= start && invoiceDate <= today;
       });
       const totals = filtered.reduce((result, invoice) => {
         result.sales += Number(invoice.total) || 0;
@@ -4447,7 +5474,7 @@
         if (!Array.isArray(feedback)) {
           throw new TypeError("xurma_feedback must contain a JSON array.");
         }
-        feedback.unshift({ id: makeId("feedback"), subject, message, date: new Date().toISOString() });
+        feedback.unshift({ id: makeId("feedback"), subject, message, date: getIraqNow().toISOString() });
         localStorage.setItem("xurma_feedback", JSON.stringify(feedback));
         event.currentTarget.reset();
         showToast("سوپاس! پێشنیارەکەت بە سەرکەوتوویی نێردرا");
@@ -4463,31 +5490,28 @@
     runDailyAutoBackup();
 
     function renderSubscriptionPlans() {
-      const currentPlanLabel = currentAuthProfile
-        ? (currentAuthProfile.is_admin === true
-          ? "بەڕێوەبەری سیستەم"
-          : subscriptionPlanNames[getSubscriptionPlanKey(currentAuthProfile)] || planLabels[moduleState.plan])
-        : planLabels[moduleState.plan];
+      const currentPlanLabel = currentAuthProfile?.is_admin === true
+        ? translate("systemAdmin")
+        : localizedPlanName(currentAuthProfile ? getSubscriptionPlanKey(currentAuthProfile) : moduleState.plan);
       const currentExpiry = currentAuthProfile?.expires_at
-        ? Date.parse(currentAuthProfile.expires_at)
+        ? parseUtcTimestamp(currentAuthProfile.expires_at).getTime()
         : NaN;
       const planKey = currentAuthProfile ? getSubscriptionPlanKey(currentAuthProfile) : moduleState.plan;
       const planDurationDays = { trial: 7, monthly: 30, semiannual: 180, annual: 365 }[planKey];
       const dayInMilliseconds = 86400000;
-      let startDateLabel = "دەستپێک: —";
-      let endDateLabel = "کۆتایی: —";
+      let startDateLabel = `${translate("startDate")}: —`;
+      let endDateLabel = `${translate("endDate")}: —`;
       let daysLabel = "—";
       let remainingPercentage = 100;
       let health = "high";
       if (Number.isFinite(currentExpiry)) {
         const remainingMilliseconds = currentExpiry - Date.now();
         const remainingDays = Math.max(0, Math.ceil(remainingMilliseconds / dayInMilliseconds));
-        const formatDate = (date) => `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")}`;
-        endDateLabel = `کۆتایی: ${formatDate(new Date(currentExpiry))}`;
-        daysLabel = `${remainingDays} ڕۆژ ماوە`;
+        endDateLabel = `${translate("endDate")}: ${formatIraqDate(currentExpiry)}`;
+        daysLabel = `${remainingDays} ${translate("daysRemaining")}`;
         if (Number.isFinite(planDurationDays) && planDurationDays > 0) {
           const durationMilliseconds = planDurationDays * dayInMilliseconds;
-          startDateLabel = `دەستپێک: ${formatDate(new Date(currentExpiry - durationMilliseconds))}`;
+          startDateLabel = `${translate("startDate")}: ${formatIraqDate(currentExpiry - durationMilliseconds)}`;
           remainingPercentage = Math.min(100, Math.max(0, remainingMilliseconds / durationMilliseconds * 100));
         }
         health = remainingDays <= 5 ? "low" : remainingPercentage >= 50 ? "high" : "medium";
@@ -4505,7 +5529,7 @@
         toggle.hidden = currentAuthProfile?.is_admin !== true;
         const shortLabels = { free: "FREE", monthly: "1M", semiannual: "6M", annual: "12M" };
         toggle.setAttribute("aria-pressed", String(moduleState.plan !== "free"));
-        toggle.setAttribute("aria-label", `گۆڕینی پلان، پلانی ئێستا ${planLabels[moduleState.plan]}`);
+        toggle.setAttribute("aria-label", `${translate("changePlan")} ${localizedPlanName(moduleState.plan)}`);
         toggle.innerHTML = `${moduleState.plan === "free" ? '<i class="ph-bold ph-lock-key" aria-hidden="true"></i>' : '<i class="ph-bold ph-check" aria-hidden="true"></i>'}<span>${shortLabels[moduleState.plan]}</span>`;
       }
     }
@@ -4652,9 +5676,6 @@
         }
         renderPOS();
         showScreen("pos");
-        if (window.matchMedia("(pointer: fine)").matches) {
-          byId("pos-hardware-input").focus();
-        }
       } else if (name === "sales") {
         renderSales();
         showScreen("sales");
@@ -4690,6 +5711,52 @@
       }
     }
     window.openXurmaAppScreen = openModuleScreen;
+    window.xurmaRestoreView = (viewName) => {
+      if (viewName === "customerDetails") {
+        renderCustomerDetails();
+        showScreen("customerDetails");
+        return;
+      }
+      const routes = {
+        dashboard: "dashboard",
+        addProduct: "add-product",
+        customers: "customers",
+        installments: "installments",
+        debts: "debts",
+        categories: "categories",
+        purchases: "purchases",
+        safe: "safe",
+        expenses: "expenses",
+        lowStock: "low-stock",
+        expiredItems: "expired-items",
+        wastedItems: "wasted-items",
+        deliveryCities: "delivery-cities",
+        storeSettings: "store-settings",
+        activities: "activities",
+        tutorials: "tutorials",
+        inventory: "inventory",
+        pos: "pos",
+        sales: "sales",
+        reports: "reports",
+        subscriptions: "subscriptions",
+        onlineStore: "online-store",
+        backup: "backup",
+        appLanguage: "appLanguage",
+        appSettings: "appSettings",
+        faq: "faq",
+        feedback: "feedback",
+        terms: "terms",
+        aboutApp: "aboutApp",
+        aboutDev: "aboutDev"
+      };
+      const route = routes[viewName];
+      if (route) {
+        openModuleScreen(route);
+      } else {
+        console.error(`XURMA SALE cannot restore unknown view "${viewName}".`);
+        openModuleScreen("dashboard");
+      }
+    };
 
     function setActivePlan(plan, notify = true) {
       if (!Object.prototype.hasOwnProperty.call(planRank, plan)) {
@@ -4707,7 +5774,7 @@
       renderSubscriptionPlans();
       renderDashboardReport();
       if (notify) {
-        showToast(`${planLabels[plan]} لەم ئامێرەدا چالاک کرا.`);
+        showToast(`${localizedPlanName(plan)} ${translate("planActivated")}.`);
       }
       return true;
     }
@@ -4782,9 +5849,7 @@
         return today;
       }
       if (mode === "week") {
-        const start = new Date(`${today}T12:00:00`);
-        start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
-        return start.toISOString().slice(0, 10);
+        return startOfWeekISO(today);
       }
       if (mode === "month") {
         return `${today.slice(0, 7)}-01`;
@@ -4836,10 +5901,10 @@
         const searchMatches =
           `${product.name} ${product.barcode || ""} ${productCategory(product)}`.toLocaleLowerCase().includes(query) ||
           barcodesMatch(product.barcode, query);
-        const created = String(product.createdAt || "").slice(0, 10);
+        const created = getIraqCalendarDate(product.createdAt);
         return categoryMatches && searchMatches && (!start || created >= start);
       });
-      products.sort((left, right) => new Intl.Collator("ckb").compare(left.name, right.name));
+      products.sort((left, right) => new Intl.Collator(getIntlLocale()).compare(left.name, right.name));
       return products;
     }
 
@@ -4896,7 +5961,7 @@
         const stock = productStock(product);
         const lowThreshold = Number(moduleState.storeSettings.lowStockThreshold);
         const cardTop = node("div", "inventory-product-top");
-        cardTop.append(image, details, node("span", `inventory-pill ${stock <= lowThreshold ? "is-danger" : "is-neutral"}`, `کۆگا: ${formatMoney(stock)}`));
+        cardTop.append(image, details, node("span", `inventory-pill ${stock <= lowThreshold ? "is-danger" : "is-neutral"}`, `${translate("stock")}: ${formatMoney(stock)}`));
         const prices = node("div", "inventory-product-prices");
         prices.append(
           node("span", "", `تێچوو: ${formatDisplayMoney(productCost(product))} ${currencySymbol()}`),
@@ -5108,7 +6173,7 @@
         `${product.name} ${product.barcode || ""} ${productCategory(product)}`.toLocaleLowerCase().includes(query)
       );
       if (moduleState.posSortAscending) {
-        products = products.slice().sort((left, right) => new Intl.Collator("ckb").compare(left.name, right.name));
+        products = products.slice().sort((left, right) => new Intl.Collator(getIntlLocale()).compare(left.name, right.name));
       }
       return products;
     }
@@ -5199,7 +6264,7 @@
     }
 
     function renderPOS() {
-      byId("pos-title").textContent = moduleState.posPriceMode === "wholesale" ? "فرۆشی کۆمەڵ" : "فرۆشی تاک";
+      byId("pos-title").textContent = translate(moduleState.posPriceMode === "wholesale" ? "wholesaleSale" : "retailSale");
       byId("pos-hardware-strip").hidden = false;
       byId("pos-camera-preview").hidden = !moduleState.posCameraOpen;
       const scanButton = byId("pos-scan-mode");
@@ -5234,7 +6299,7 @@
             thumb.innerHTML = '<i class="ph-duotone ph-package" aria-hidden="true"></i>';
           }
           const name = node("strong", "", product.name);
-          const stock = node("small", "", `کۆگا: ${formatMoney(productStock(product))}`);
+          const stock = node("small", "", `${translate("stock")}: ${formatMoney(productStock(product))}`);
           const price = node("b", "", `${formatDisplayMoney(moduleState.posPriceMode === "wholesale" ? Number(product.wholesalePrice || productPrice(product)) : productPrice(product))} ${currencySymbol()}`);
           card.append(thumb, name, stock, price);
           grid.append(card);
@@ -5263,18 +6328,12 @@
         lastScannedAt = now;
         const product = moduleState.products.find((item) => barcodesMatch(item.barcode, normalizedBarcode));
         if (!product) {
-          showToast("کاڵایەک بەو بارکۆدە نەدۆزرایەوە.");
+          showToast(translate("noBarcodeProduct"));
           return true;
         }
         addProductToCart(product);
         return true;
       });
-    }
-
-    function focusPosHardwareInput() {
-      if (window.matchMedia("(pointer: fine)").matches) {
-        byId("pos-hardware-input").focus();
-      }
     }
 
     function processPosHardwareBarcode(rawValue, showNotFoundToast) {
@@ -5290,7 +6349,7 @@
           window.clearTimeout(posHardwareInputDebounceTimer);
           posHardwareInputDebounceTimer = null;
           input.value = "";
-          focusPosHardwareInput();
+          focusPosBarcodeInput();
         }
         return false;
       }
@@ -5298,13 +6357,13 @@
       window.clearTimeout(posHardwareInputDebounceTimer);
       posHardwareInputDebounceTimer = null;
       input.value = "";
-      focusPosHardwareInput();
+      focusPosBarcodeInput();
       return true;
     }
 
     function renderPosCartBar() {
       const count = moduleState.cart.reduce((sum, item) => sum + item.quantity, 0);
-      byId("pos-cart-count-label").textContent = `${formatMoney(count)} کاڵاکان ⌄`;
+      byId("pos-cart-count-label").textContent = `${formatMoney(count)} ${translate("itemCount")} ⌄`;
       byId("pos-cart-total-label").textContent = `${formatDisplayMoney(cartSubtotal())} ${currencySymbol()}`;
     }
 
@@ -5312,7 +6371,7 @@
       const lines = byId("pos-checkout-lines");
       lines.replaceChildren();
       if (moduleState.cart.length === 0) {
-        lines.append(emptyState("سەبەتەکە بەتاڵە"));
+        lines.append(emptyState(translate("cartEmpty")));
       }
       moduleState.cart.forEach((item) => {
         const row = node("article", "pos-checkout-line");
@@ -5322,16 +6381,16 @@
         const minus = node("button", "pos-quantity-button", "−");
         minus.type = "button";
         minus.dataset.cartMinus = item.id;
-        minus.setAttribute("aria-label", "کەمکردنەوەی دانە");
+        minus.setAttribute("aria-label", translate("decreaseQuantity"));
         const quantity = node("b", "", formatMoney(item.quantity));
         const plus = node("button", "pos-quantity-button", "+");
         plus.type = "button";
         plus.dataset.cartPlus = item.id;
-        plus.setAttribute("aria-label", "زیادکردنی دانە");
+        plus.setAttribute("aria-label", translate("increaseQuantity"));
         const remove = node("button", "pos-remove-item");
         remove.type = "button";
         remove.dataset.cartRemove = item.id;
-        remove.setAttribute("aria-label", "لابردنی کاڵا");
+        remove.setAttribute("aria-label", translate("removeItem"));
         remove.innerHTML = '<i class="ph-duotone ph-trash" aria-hidden="true"></i>';
         actions.append(minus, quantity, plus, remove);
         row.append(details, actions);
@@ -5342,10 +6401,10 @@
       const taxable = window.xurmaCalculateTax(Math.max(0, subtotal - discount));
       const totals = byId("pos-checkout-totals");
       totals.replaceChildren(
-        totalRow("کۆی کاڵاکان", subtotal),
-        totalRow("داشکاندن", -discount),
-        totalRow(`باج (${taxable.taxRate}%)`, taxable.taxAmount),
-        totalRow("کۆی گشتی", taxable.total, true)
+        totalRow(translate("subtotal"), subtotal),
+        totalRow(translate("discount"), -discount),
+        totalRow(`${translate("tax")} (${taxable.taxRate}%)`, taxable.taxAmount),
+        totalRow(translate("grandTotal"), taxable.total, true)
       );
       const credit = byId("pos-payment-toggle").querySelector('[data-pos-payment="credit"]');
       const creditSelected = credit.classList.contains("is-active");
@@ -5369,11 +6428,13 @@
 
     function receiptMarkup(invoice) {
       const settings = moduleState.storeSettings;
+      const invoiceDateLabel = formatIraqDateOrDateTime(invoice.timestamp || invoice.date);
       const items = (invoice.items || []).map((item) =>
         `<tr><td>${escapeHtml(item.name)}</td><td>${formatMoney(item.quantity)}</td><td>${formatDisplayMoney(item.unitPrice || item.price || 0)}</td><td>${formatDisplayMoney(Number(item.quantity) * Number(item.unitPrice || item.price || 0))}</td></tr>`
       ).join("");
-      const payment = invoice.paymentMethod === "credit" ? "قەرز" : "نەقد";
-      return `<article class="receipt-document" dir="rtl"><header>${settings.logoDataUrl ? `<img src="${escapeHtml(settings.logoDataUrl)}" alt="">` : ""}<h1>${escapeHtml(settings.companyName || "XURMA SALE")}</h1><p>${escapeHtml(settings.address || "")}</p><p>${escapeHtml([settings.phone1, settings.phone2].filter(Boolean).join(" · "))}</p></header><h2>پسووڵەی فرۆشتن</h2><p>ژمارە: ${escapeHtml(invoice.invoiceNumber || invoice.number || "")}</p><p>کڕیار: ${escapeHtml(invoice.customerName || "کڕیاری نەناسراو")}</p><p>کارمەند: ${escapeHtml(invoice.createdBy || "خاوەن کار")}</p><p>بەروار: ${escapeHtml(invoice.date || "")}</p><table><thead><tr><th>کاڵا</th><th>دانە</th><th>نرخ</th><th>کۆی نرخ</th></tr></thead><tbody>${items}</tbody></table><p>کۆی کاڵاکان: ${formatDisplayMoney(invoice.subtotal || invoice.total)} ${currencySymbol()}</p><p>داشکاندن: ${formatDisplayMoney(invoice.discount || 0)} ${currencySymbol()}</p><p>باج: ${formatDisplayMoney(invoice.taxAmount || 0)} ${currencySymbol()}</p><strong class="receipt-total">کۆی گشتی: ${formatDisplayMoney(invoice.total)} ${currencySymbol()}</strong><p>پارەدان: ${payment}</p><footer>${escapeHtml(settings.companyBio || "")}</footer></article>`;
+      const payment = translate(invoice.paymentMethod === "credit" ? "credit" : "cash");
+      const direction = document.documentElement.dir;
+      return `<article class="receipt-document" dir="${direction}"><header>${settings.logoDataUrl ? `<img src="${escapeHtml(settings.logoDataUrl)}" alt="">` : ""}<h1>${escapeHtml(settings.companyName || "XURMA SALE")}</h1><p>${escapeHtml(settings.address || "")}</p><p>${escapeHtml([settings.phone1, settings.phone2].filter(Boolean).join(" · "))}</p></header><h2>${translate("receiptSale")}</h2><p>${translate("invoiceNumber")}: ${escapeHtml(invoice.invoiceNumber || invoice.number || "")}</p><p>${translate("customerName")}: ${escapeHtml(invoice.customerName || translate("unknownCustomer"))}</p><p>${translate("employee")}: ${escapeHtml(invoice.createdBy || translate("owner"))}</p><p>${translate("date")}: ${escapeHtml(invoiceDateLabel)}</p><table><thead><tr><th>${translate("product")}</th><th>${translate("quantity")}</th><th>${translate("price")}</th><th>${translate("lineTotal")}</th></tr></thead><tbody>${items}</tbody></table><p>${translate("totalProducts")}: ${formatDisplayMoney(invoice.subtotal || invoice.total)} ${currencySymbol()}</p><p>${translate("discount")}: ${formatDisplayMoney(invoice.discount || 0)} ${currencySymbol()}</p><p>${translate("tax")}: ${formatDisplayMoney(invoice.taxAmount || 0)} ${currencySymbol()}</p><strong class="receipt-total">${translate("grandTotal")}: ${formatDisplayMoney(invoice.total)} ${currencySymbol()}</strong><p>${translate("payment")}: ${payment}</p><footer>${escapeHtml(settings.companyBio || "")}</footer></article>`;
     }
 
     function escapeHtml(value) {
@@ -5383,7 +6444,7 @@
     }
 
     function shareInvoice(invoice) {
-      const text = `${moduleState.storeSettings.companyName || "XURMA SALE"}\n${invoice.invoiceNumber || invoice.number || ""}\n${invoice.items.map((item) => `${item.name} × ${item.quantity}`).join("\n")}\nکۆی گشتی: ${formatDisplayMoney(invoice.total)} ${currencySymbol()}`;
+      const text = `${moduleState.storeSettings.companyName || "XURMA SALE"}\n${invoice.invoiceNumber || invoice.number || ""}\n${invoice.items.map((item) => `${item.name} × ${item.quantity}`).join("\n")}\n${translate("grandTotal")}: ${formatDisplayMoney(invoice.total)} ${currencySymbol()}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
     }
 
@@ -5412,7 +6473,7 @@
         return;
       }
       if (paymentMethod === "credit" && !customer) {
-        showToast("بۆ فرۆشتنی قەرز، کڕیارێک هەڵبژێرە.");
+        showToast(translate("chooseCustomerForCredit"));
         return;
       }
       for (const item of moduleState.cart) {
@@ -5427,8 +6488,8 @@
       }
       const tax = window.xurmaCalculateTax(subtotal - discount);
       const cost = moduleState.cart.reduce((sum, item) => sum + item.costPrice * item.quantity, 0);
-      const now = new Date();
-      const invoiceNumber = `XS-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}-${getDeviceIdentifier()}-${Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, "0")}`;
+      const now = getIraqNow();
+      const invoiceNumber = `XS-${getIraqDateString(now).replace(/-/g, "")}-${getDeviceIdentifier()}-${Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, "0")}`;
       const invoice = {
         id: makeId("invoice"),
         invoiceNumber,
@@ -5605,8 +6666,7 @@
       if (!screens.pos.hidden && window.matchMedia("(min-width: 1024px)").matches && !modalIsOpen) {
         if (event.key === "F2") {
           event.preventDefault();
-          byId("pos-product-search").focus();
-          byId("pos-product-search").select();
+          focusPosBarcodeInput();
           posHardwareBarcodeBuffer = "";
           posHardwareBarcodeLastKeyAt = 0;
           return;
@@ -5736,7 +6796,7 @@
         notes: byId("pos-new-customer-notes").value.trim(),
         openingDebt: 0,
         balanceAdjustment: 0,
-        createdAt: new Date().toISOString()
+        createdAt: getIraqNow().toISOString()
       };
       const nextCustomers = [customer, ...moduleState.customers];
       if (saveCollection("xurma_customers", nextCustomers)) {
@@ -5836,14 +6896,15 @@
     });
 
     function invoiceDate(invoice) {
-      return String(invoice.timestamp || invoice.date || "").slice(0, 10);
+      return getIraqCalendarDate(invoice.date || invoice.timestamp);
     }
 
     function visibleSalesInvoices() {
       const query = byId("sales-search").value.trim().toLocaleLowerCase();
       const start = rangeStartFor(moduleState.salesDateFilter);
       return moduleState.invoices.filter((invoice) => {
-        if (start && invoiceDate(invoice) < start) {
+        const date = invoiceDate(invoice);
+        if (start && (date < start || date > todayISO())) {
           return false;
         }
         const items = Array.isArray(invoice.items) ? invoice.items : [];
@@ -5879,10 +6940,10 @@
         const meta = node("div", "sales-invoice-meta");
         meta.append(
           node("span", "", invoice.customerName || customerName(invoice.customerId)),
-          node("time", "", formatDate(invoiceDate(invoice)))
+          node("time", "", formatIraqDateOrDateTime(invoice.timestamp || invoice.date))
         );
         const summary = node("div", "sales-invoice-summary");
-        summary.append(node("strong", "", `${formatDisplayMoney(invoice.total)} ${currencySymbol()}`), node("span", "", `قازانج: ${formatDisplayMoney(invoice.profit || 0)} ${currencySymbol()}`));
+        summary.append(node("strong", "", `${formatDisplayMoney(invoice.total)} ${currencySymbol()}`), node("span", "", `${translate("profit")}: ${formatDisplayMoney(invoice.profit || 0)} ${currencySymbol()}`));
         card.append(top, meta, summary);
         list.append(card);
       });
@@ -5897,21 +6958,14 @@
       tax: "ڕاپۆرتی باج"
     };
 
-    function reportLocalISO(date) {
-      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    }
-
     function reportDateBounds() {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
       const todayValue = todayISO();
+      const year = Number(todayValue.slice(0, 4));
       if (moduleState.reportsDateFilter === "today") {
         return { start: todayValue, end: todayValue, valid: true };
       }
       if (moduleState.reportsDateFilter === "week") {
-        const start = new Date(today);
-        start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
-        return { start: reportLocalISO(start), end: todayValue, valid: true };
+        return { start: startOfWeekISO(todayValue), end: todayValue, valid: true };
       }
       if (moduleState.reportsDateFilter === "all") {
         return { start: "0000-01-01", end: "9999-12-31", valid: true };
@@ -5922,29 +6976,27 @@
         return { start: from, end: to, valid: Boolean(from && to && from <= to) };
       }
       if (moduleState.reportsDateFilter === "this-year") {
-        return { start: `${today.getFullYear()}-01-01`, end: todayValue, valid: true };
+        return { start: `${year}-01-01`, end: todayValue, valid: true };
       }
       if (moduleState.reportsDateFilter === "last-month") {
-        const start = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-        const end = new Date(today.getFullYear(), today.getMonth(), 0);
-        return { start: reportLocalISO(start), end: reportLocalISO(end), valid: true };
+        const end = addDaysISO(`${todayValue.slice(0, 7)}-01`, -1);
+        return { start: `${end.slice(0, 7)}-01`, end, valid: true };
       }
       return { start: `${todayValue.slice(0, 7)}-01`, end: todayValue, valid: true };
     }
 
     function reportYear() {
       if (moduleState.reportsDateFilter === "last-month") {
-        const date = new Date();
-        return new Date(date.getFullYear(), date.getMonth() - 1, 1).getFullYear();
+        return Number(reportDateBounds().start.slice(0, 4));
       }
       if (moduleState.reportsDateFilter === "custom" && byId("reports-date-from").value) {
         return Number(byId("reports-date-from").value.slice(0, 4));
       }
-      return new Date().getFullYear();
+      return Number(todayISO().slice(0, 4));
     }
 
     function reportInvoiceDate(invoice) {
-      const date = String(invoice.date || invoice.timestamp || "").slice(0, 10);
+      const date = getIraqCalendarDate(invoice.date || invoice.timestamp);
       return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "";
     }
 
@@ -6120,10 +7172,10 @@
         const contracts = moduleState.reportsPayment === "cash" || !bounds.valid
           ? []
           : moduleState.installments.filter((installment) => {
-            const date = String(installment.createdAt || "").slice(0, 10);
+            const date = getIraqCalendarDate(installment.createdAt);
             const createdInRange = date >= bounds.start && date <= bounds.end;
             const paidInRange = Array.isArray(installment.payments) && installment.payments.some((payment) => {
-              const paymentDate = String(payment.date || payment.timestamp || "").slice(0, 10);
+              const paymentDate = getIraqCalendarDate(payment.date || payment.timestamp);
               return /^\d{4}-\d{2}-\d{2}$/.test(paymentDate) && paymentDate >= bounds.start && paymentDate <= bounds.end;
             });
             return createdInRange || paidInRange;
@@ -6136,7 +7188,7 @@
           const payments = Array.isArray(installment.payments) ? installment.payments : [];
           if (payments.length) {
             return sum + payments.reduce((paymentSum, payment) => {
-              const date = String(payment.date || payment.timestamp || "").slice(0, 10);
+              const date = getIraqCalendarDate(payment.date || payment.timestamp);
               return date >= bounds.start && date <= bounds.end ? paymentSum + (Number(payment.amount) || 0) : paymentSum;
             }, 0);
           }
@@ -6224,7 +7276,7 @@
       const wasteStart = moduleState.reportsType === "annual" ? `${reportYear()}-01-01` : bounds.start;
       const wasteEnd = moduleState.reportsType === "annual" ? `${reportYear()}-12-31` : bounds.end;
       const wasteLoss = !bounds.valid ? 0 : moduleState.waste.reduce((total, record) => {
-        const date = String(record.date || record.createdAt || "").slice(0, 10);
+        const date = getIraqCalendarDate(record.date || record.createdAt);
         if (!date || date < wasteStart || date > wasteEnd) {
           return total;
         }
@@ -6232,7 +7284,7 @@
         return total + Math.max(0, Number(record.lossAmount ?? fallback) || 0);
       }, 0);
       const reportExpenses = bounds.valid ? moduleState.expenses.filter((expense) => {
-        const date = String(expense.date || "").slice(0, 10);
+        const date = getIraqCalendarDate(expense.date || expense.createdAt);
         return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= bounds.start && date <= bounds.end;
       }) : [];
       const totalExpenses = reportExpenses.reduce((total, expense) => total + Math.max(0, Number(expense.amount) || 0), 0);
@@ -6285,7 +7337,7 @@
       content.replaceChildren();
       content.append(
         node("p", "invoice-detail-number", `#${invoice.invoiceNumber || invoice.number || "—"}`),
-        node("p", "", `${invoice.customerName || customerName(invoice.customerId)} · ${formatDate(invoiceDate(invoice))}`)
+        node("p", "", `${invoice.customerName || customerName(invoice.customerId)} · ${formatIraqDateOrDateTime(invoice.timestamp || invoice.date)}`)
       );
       const items = node("div", "invoice-detail-items");
       (invoice.items || []).forEach((item) => {
@@ -6363,7 +7415,7 @@
         const restore = stockDeductions.filter((entry) => entry.product.id === product.id).reduce((sum, entry) => sum + entry.quantity, 0);
         return restore ? productWithStock(product, productStock(product) + restore) : product;
       });
-      const now = new Date().toISOString();
+      const now = getIraqNow().toISOString();
       const nextInvoices = moduleState.invoices.map((item) =>
         item.id === invoice.id ? { ...item, returnedAt: now, status: "returned" } : item
       );
@@ -6550,7 +7602,6 @@
         if (productsChanged) moduleState.products = products;
         if (settingsChanged) {
           moduleState.storeSettings = settings;
-          syncDesktopStoreName();
         }
         for (const uploadedImage of uploadedProductImages) {
           if (!uploadedImage.pendingImageId) continue;
@@ -6659,10 +7710,9 @@
     }
 
     function saveStoreSettings(settings) {
-      const updatedSettings = { ...settings, updatedAt: new Date().toISOString() };
+      const updatedSettings = { ...settings, updatedAt: getIraqNow().toISOString() };
       if (saveCollection("xurma_store_settings", updatedSettings)) {
         moduleState.storeSettings = updatedSettings;
-        syncDesktopStoreName();
         const companyName = typeof updatedSettings.companyName === "string" ? updatedSettings.companyName.trim() : "";
         if (companyName) {
           const nextProfiles = storeProfiles.map((profile) =>
@@ -6710,7 +7760,7 @@
         title: String(title || "").trim(),
         detail: String(detail || "").trim(),
         category: String(category || "system"),
-        timestamp: new Date().toISOString()
+        timestamp: getIraqNow().toISOString()
       };
       if (!entry.title) {
         return false;
@@ -6743,11 +7793,7 @@
     };
 
     function activityTime(value) {
-      const date = new Date(value);
-      if (Number.isNaN(date.getTime())) {
-        return "—";
-      }
-      return new Intl.DateTimeFormat("ckb-IQ", { dateStyle: "medium", timeStyle: "short" }).format(date);
+      return formatIraqDateTime(value);
     }
 
     function renderActivities() {
@@ -7047,7 +8093,9 @@
       }
       modal.hidden = true;
       modal.style.zIndex = "";
-      if (moduleState.modalReturnFocus instanceof HTMLElement && moduleState.modalReturnFocus.isConnected) {
+      if (modal.id === "sheet-pos-receipt" && !screens.pos.hidden) {
+        focusPosBarcodeInput();
+      } else if (moduleState.modalReturnFocus instanceof HTMLElement && moduleState.modalReturnFocus.isConnected) {
         moduleState.modalReturnFocus.focus();
       }
     }
@@ -7124,7 +8172,7 @@
       }
       try {
         const verifier = password ? await createPasswordVerifier(password) : null;
-        const now = new Date().toISOString();
+        const now = getIraqNow().toISOString();
         const staff = {
           id: editing ? editing.id : makeId("staff"),
           name,
@@ -7169,7 +8217,7 @@
       if (toggleButton) {
         const staff = moduleState.staffUsers.find((entry) => entry.id === toggleButton.dataset.staffToggle && !entry.deleted);
         if (!staff) return;
-        const updated = { ...staff, active: !staff.active, updatedAt: new Date().toISOString() };
+        const updated = { ...staff, active: !staff.active, updatedAt: getIraqNow().toISOString() };
         const nextUsers = moduleState.staffUsers.map((entry) => entry.id === staff.id ? updated : entry);
         persistStaffUsers(nextUsers, "دۆخی کارمەند نەتوانرا بگۆڕدرێت.");
         return;
@@ -7186,7 +8234,7 @@
         passwordHash: "",
         passwordSalt: "",
         permissions: { pos: false, customers: false, expenses: false, debts: false, installments: false },
-        updatedAt: new Date().toISOString()
+        updatedAt: getIraqNow().toISOString()
       };
       const nextUsers = moduleState.staffUsers.map((entry) => entry.id === staff.id ? tombstone : entry);
       if (persistStaffUsers(nextUsers, "هەژماری کارمەند نەتوانرا بسڕدرێتەوە.")) {
@@ -7315,7 +8363,7 @@
 
     function dailyEodRecordDate(record) {
       if (!record || typeof record !== "object") return "";
-      const date = String(record.date || record.timestamp || record.createdAt || "").slice(0, 10);
+      const date = getIraqCalendarDate(record.date || record.timestamp || record.createdAt);
       return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "";
     }
 
@@ -7813,7 +8861,7 @@
         expiryDate: String(formData.get("expiryDate") || ""),
         notes: String(formData.get("notes") || "").trim(),
         image: moduleState.productImage,
-        createdAt: new Date().toISOString()
+        createdAt: getIraqNow().toISOString()
       };
       if (saveCollection("xurma_products", [...moduleState.products, product])) {
         resetProductForm();
@@ -7828,7 +8876,7 @@
       proToggle.hidden = currentAuthProfile?.is_admin !== true;
       const shortLabels = { free: "FREE", monthly: "1M", semiannual: "6M", annual: "12M" };
       proToggle.setAttribute("aria-pressed", String(moduleState.plan !== "free"));
-      proToggle.setAttribute("aria-label", `گۆڕینی پلان، پلانی ئێستا ${planLabels[moduleState.plan]}`);
+      proToggle.setAttribute("aria-label", `${translate("changePlan")} ${localizedPlanName(moduleState.plan)}`);
       proToggle.innerHTML = `${moduleState.plan === "free" ? '<i class="ph-bold ph-lock-key" aria-hidden="true"></i>' : '<i class="ph-bold ph-check" aria-hidden="true"></i>'}<span>${shortLabels[moduleState.plan]}</span>`;
     }
 
@@ -7841,7 +8889,7 @@
       const plans = ["free", "monthly", "semiannual", "annual"];
       const nextPlan = plans[(plans.indexOf(moduleState.plan) + 1) % plans.length];
       if (setActivePlan(nextPlan, false)) {
-        showToast(`پلان گۆڕدرا بۆ ${planLabels[nextPlan]}.`);
+        showToast(`${translate("planChanged")} ${localizedPlanName(nextPlan)}.`);
       }
     });
     csvTrigger.addEventListener("click", () => {
@@ -7948,7 +8996,7 @@
             expiryDate: "",
             notes: "",
             image: null,
-            createdAt: new Date().toISOString()
+            createdAt: getIraqNow().toISOString()
           });
           if (!categories.some((item) => item.name.toLocaleLowerCase() === category.toLocaleLowerCase())) {
             categories.push({ id: makeId("category"), name: category, subcategories: [] });
@@ -8063,7 +9111,7 @@
       list.replaceChildren();
       const query = customerSearch.value.trim().toLocaleLowerCase();
       const customers = moduleState.customers.filter((customer) => `${customer.name} ${customer.phone} ${customer.address}`.toLocaleLowerCase().includes(query));
-      const collator = new Intl.Collator("ckb");
+      const collator = new Intl.Collator(getIntlLocale());
       if (moduleState.customerSortAscending) {
         customers.sort((left, right) => collator.compare(left.name, right.name));
       }
@@ -8135,7 +9183,7 @@
         balanceAdjustment: 0,
         debtHistory: [],
         notes: byId("customer-notes").value.trim(),
-        createdAt: new Date().toISOString()
+        createdAt: getIraqNow().toISOString()
       };
       if (saveCollection("xurma_customers", [...moduleState.customers, customer])) {
         closeModal(byId("modal-add-customer"));
@@ -8245,8 +9293,12 @@
       if (moduleState.reportPeriod === "all") {
         return invoices;
       }
-      const start = addDaysISO(todayISO(), -30);
-      return invoices.filter((invoice) => invoice.date >= start && invoice.date <= todayISO());
+      const start = addDaysISO(todayISO(), -29);
+      const today = todayISO();
+      return invoices.filter((invoice) => {
+        const date = invoiceDate(invoice);
+        return date >= start && date <= today;
+      });
     }
 
     function renderCustomerReport(customer) {
@@ -8349,7 +9401,7 @@
         showToast(`بڕی وەرگیراو نابێت لە قەرزی ڕاستەوخۆی ماوە (${formatDisplayMoney(directDebt)} ${currencySymbol()}) زیاتر بێت.`);
         return false;
       }
-      const now = new Date().toISOString();
+      const now = getIraqNow().toISOString();
       const historyEntry = {
         id: makeId("debt"),
         action,
@@ -8580,9 +9632,9 @@
         card.append(
           node("strong", "", actionLabels[record.action] || "مامەڵەی قەرز"),
           node("span", "", customer ? customer.name : "کڕیاری سڕاوە"),
-          node("span", "", record.note || formatDate(record.date)),
+          node("span", "", record.note || formatIraqDateOrDateTime(record.timestamp || record.date)),
           ...(record.createdBy ? [node("small", "", `کارمەند: ${record.createdBy}`)] : []),
-          node("time", "", formatDate(record.date)),
+          node("time", "", formatIraqDateOrDateTime(record.timestamp || record.date)),
           node("b", "", `${amountPrefix} ${formatDisplayMoney(record.amount)} ${currencySymbol()}`)
         );
         if (["add", "receive"].includes(record.action) && record.historyId) {
@@ -8646,7 +9698,7 @@
             amount: Number(record.amount),
             note: `گەڕاندنەوەی پارەی قەرزی سڕاوە - ${customer.name}`,
             date: todayISO(),
-            timestamp: new Date().toISOString(),
+            timestamp: getIraqNow().toISOString(),
             debtId: record.id,
             createdBy: activeSession.name
           }, ...moduleState.safeTransactions];
@@ -8688,13 +9740,11 @@
     }
 
     function addMonthsISO(value, count) {
-      const source = new Date(`${value || todayISO()}T12:00:00`);
-      const day = source.getDate();
-      source.setDate(1);
-      source.setMonth(source.getMonth() + count);
-      const lastDay = new Date(source.getFullYear(), source.getMonth() + 1, 0).getDate();
-      source.setDate(Math.min(day, lastDay));
-      return source.toISOString().slice(0, 10);
+      const [year, month, day] = (value || todayISO()).split("-").map(Number);
+      const source = new Date(Date.UTC(year, month - 1 + count, 1));
+      const lastDay = new Date(Date.UTC(source.getUTCFullYear(), source.getUTCMonth() + 1, 0)).getUTCDate();
+      source.setUTCDate(Math.min(day, lastDay));
+      return `${source.getUTCFullYear()}-${String(source.getUTCMonth() + 1).padStart(2, "0")}-${String(source.getUTCDate()).padStart(2, "0")}`;
     }
 
     function duePeriodCount(installment) {
@@ -8769,8 +9819,25 @@
         : "";
       const remainingText = remainingAfter > 0
         ? `${formatDisplayMoney(remainingAfter)} ${currencySymbol()}`
-        : `تەواو بووە (${formatDisplayMoney(0)} ${currencySymbol()})`;
-      return `<article class="receipt-document installment-payment-receipt" dir="rtl"><header>${logo}<h1>${escapeHtml(settings.companyName || "XURMA SALE")}</h1><p>${escapeHtml(settings.address || "")}</p><p>${escapeHtml([settings.phone1, settings.phone2].filter(Boolean).join(" · "))}</p></header><h2>وەسڵی وەرگرتنی قیست</h2><p>ژمارەی وەسڵ: #${escapeHtml(payment.receiptNumber || "")}</p><p>بەرواری پارەدان: ${escapeHtml(formatDate(payment.date || payment.timestamp))}</p><p>کارمەند: ${escapeHtml(payment.createdBy || installment.createdBy || "خاوەن کار")}</p><div class="installment-receipt-facts"><p><span>ناوی کڕیار</span><strong>${escapeHtml(customer ? customer.name : customerName(installment.customerId))}</strong></p><p><span>ناوی کاڵا / گرێبەست</span><strong>${escapeHtml(installment.itemTitle || "")}</strong></p><p><span>کۆی گشتی نرخی قیست</span><strong>${formatDisplayMoney(totalAmount)} ${currencySymbol()}</strong></p><p class="is-paid-now"><span>بڕی پارەی وەرگیراو لەم وەسڵەدا</span><strong>${formatDisplayMoney(payment.amount)} ${currencySymbol()}</strong></p><p><span>کۆی گشتی پارەدراو تا ئێستا</span><strong>${formatDisplayMoney(paidAfter)} ${currencySymbol()}</strong></p><p class="is-balance"><span>بڕی قیستی ماوە لەسەر کڕیار</span><strong>${remainingText}</strong></p><p><span>بەرواری قیستی داهاتوو</span><strong>${remainingAfter > 0 ? escapeHtml(formatDate(payment.nextDueDate || installment.nextDueDate)) : "تەواو بووە"}</strong></p>${payment.note ? `<p><span>تێبینی</span><strong>${escapeHtml(payment.note)}</strong></p>` : ""}</div><footer>${escapeHtml(settings.companyBio || "")}</footer></article>`;
+        : `${translate("completed")} (${formatDisplayMoney(0)} ${currencySymbol()})`;
+      return `<article class="receipt-document installment-payment-receipt" dir="${document.documentElement.dir}">
+        <header>${logo}<h1>${escapeHtml(settings.companyName || "XURMA SALE")}</h1><p>${escapeHtml(settings.address || "")}</p><p>${escapeHtml([settings.phone1, settings.phone2].filter(Boolean).join(" · "))}</p></header>
+        <h2>${translate("installmentReceipt")}</h2>
+        <p>${translate("receiptNumber")}: #${escapeHtml(payment.receiptNumber || "")}</p>
+        <p>${translate("paymentDate")}: ${escapeHtml(formatIraqDateOrDateTime(payment.timestamp || payment.date))}</p>
+        <p>${translate("employee")}: ${escapeHtml(payment.createdBy || installment.createdBy || translate("owner"))}</p>
+        <div class="installment-receipt-facts">
+          <p><span>${translate("customerName")}</span><strong>${escapeHtml(customer ? customer.name : customerName(installment.customerId))}</strong></p>
+          <p><span>${translate("itemContract")}</span><strong>${escapeHtml(installment.itemTitle || "")}</strong></p>
+          <p><span>${translate("installmentTotal")}</span><strong>${formatDisplayMoney(totalAmount)} ${currencySymbol()}</strong></p>
+          <p class="is-paid-now"><span>${translate("receivedOnReceipt")}</span><strong>${formatDisplayMoney(payment.amount)} ${currencySymbol()}</strong></p>
+          <p><span>${translate("paidSoFar")}</span><strong>${formatDisplayMoney(paidAfter)} ${currencySymbol()}</strong></p>
+          <p class="is-balance"><span>${translate("remainingInstallment")}</span><strong>${remainingText}</strong></p>
+          <p><span>${translate("nextInstallment")}</span><strong>${remainingAfter > 0 ? escapeHtml(formatDate(payment.nextDueDate || installment.nextDueDate)) : translate("completed")}</strong></p>
+          ${payment.note ? `<p><span>${translate("note")}</span><strong>${escapeHtml(payment.note)}</strong></p>` : ""}
+        </div>
+        <footer>${escapeHtml(settings.companyBio || "")}</footer>
+      </article>`;
     }
 
     function installmentContractMarkup(installment) {
@@ -8778,12 +9845,27 @@
       const customer = moduleState.customers.find((entry) => entry.id === installment.customerId);
       const payments = installmentPaymentHistory(installment).slice().reverse();
       const paymentRows = payments.map((payment) =>
-        `<tr><td>#${escapeHtml(payment.receiptNumber)}</td><td>${escapeHtml(formatDate(payment.date || payment.timestamp))}</td><td>${escapeHtml(payment.createdBy || installment.createdBy || "خاوەن کار")}</td><td>${formatDisplayMoney(payment.amount)} ${currencySymbol()}</td><td>${formatDisplayMoney(payment.remainingAfter)} ${currencySymbol()}</td><td>${escapeHtml(payment.note || "")}</td></tr>`
+        `<tr><td>#${escapeHtml(payment.receiptNumber)}</td><td>${escapeHtml(formatIraqDateOrDateTime(payment.timestamp || payment.date))}</td><td>${escapeHtml(payment.createdBy || installment.createdBy || "خاوەن کار")}</td><td>${formatDisplayMoney(payment.amount)} ${currencySymbol()}</td><td>${formatDisplayMoney(payment.remainingAfter)} ${currencySymbol()}</td><td>${escapeHtml(payment.note || "")}</td></tr>`
       ).join("");
       const logo = settings.logoDataUrl
         ? `<img src="${escapeHtml(settings.logoDataUrl)}" alt="">`
         : "";
-      return `<article class="receipt-document installment-contract-document" dir="rtl"><header>${logo}<h1>${escapeHtml(settings.companyName || "XURMA SALE")}</h1><p>${escapeHtml(settings.address || "")}</p><p>${escapeHtml([settings.phone1, settings.phone2].filter(Boolean).join(" · "))}</p></header><h2>کەشفی قیست</h2><p>ناوی کڕیار: ${escapeHtml(customer ? customer.name : customerName(installment.customerId))}</p><p>ژمارەی مۆبایل: ${escapeHtml(customer ? customer.phone || "" : "")}</p><p>ناوی کاڵا / گرێبەست: ${escapeHtml(installment.itemTitle || "")}</p><p>دۆخ: ${installmentStatus(installment) === "completed" ? "تەواو" : "چالاک"}</p><p>بەرواری قیستی داهاتوو: ${escapeHtml(formatDate(installment.nextDueDate))}</p><p>کۆی گشتی قیست: ${formatDisplayMoney(installment.totalAmount)} ${currencySymbol()}</p><p>کۆی پارەی وەرگیراو: ${formatDisplayMoney(installment.paidAmount)} ${currencySymbol()}</p><p>بڕی قیستی ماوە: ${formatDisplayMoney(installmentRemaining(installment))} ${currencySymbol()}</p><h2>وەسڵەکانی پارەدان</h2><table><thead><tr><th>ژمارەی وەسڵ</th><th>بەروار</th><th>کارمەند</th><th>پارەی وەرگیراو</th><th>ماوە دوای پارەدان</th><th>تێبینی</th></tr></thead><tbody>${paymentRows || `<tr><td colspan="6">هیچ پارەدانێک تۆمار نەکراوە</td></tr>`}</tbody></table><footer>${escapeHtml(settings.companyBio || "")}</footer></article>`;
+      return `<article class="receipt-document installment-contract-document" dir="${document.documentElement.dir}">
+        <header>${logo}<h1>${escapeHtml(settings.companyName || "XURMA SALE")}</h1><p>${escapeHtml(settings.address || "")}</p><p>${escapeHtml([settings.phone1, settings.phone2].filter(Boolean).join(" · "))}</p></header>
+        <h2>${translate("installmentStatement")}</h2>
+        <p>${translate("customerName")}: ${escapeHtml(customer ? customer.name : customerName(installment.customerId))}</p>
+        <p>${translate("customerPhone")}: ${escapeHtml(customer ? customer.phone || "" : "")}</p>
+        <p>${translate("itemContract")}: ${escapeHtml(installment.itemTitle || "")}</p>
+        <p>${translate("status")}: ${translate(installmentStatus(installment) === "completed" ? "completed" : "active")}</p>
+        <p>${translate("nextInstallment")}: ${escapeHtml(formatDate(installment.nextDueDate))}</p>
+        <p>${translate("totalInstallment")}: ${formatDisplayMoney(installment.totalAmount)} ${currencySymbol()}</p>
+        <p>${translate("receivedTotal")}: ${formatDisplayMoney(installment.paidAmount)} ${currencySymbol()}</p>
+        <p>${translate("installmentBalance")}: ${formatDisplayMoney(installmentRemaining(installment))} ${currencySymbol()}</p>
+        <h2>${translate("paymentReceipts")}</h2>
+        <table><thead><tr><th>${translate("receiptNumber")}</th><th>${translate("date")}</th><th>${translate("employee")}</th><th>${translate("receivedTotal")}</th><th>${translate("remainingAfterPayment")}</th><th>${translate("note")}</th></tr></thead>
+        <tbody>${paymentRows || `<tr><td colspan="6">${translate("noPaymentRecorded")}</td></tr>`}</tbody></table>
+        <footer>${escapeHtml(settings.companyBio || "")}</footer>
+      </article>`;
     }
 
     function showInstallmentPaymentReceipt(installment, payment) {
@@ -8820,7 +9902,7 @@
         const copy = node("div", "installment-payment-copy");
         copy.append(
           node("strong", "", `#${payment.receiptNumber}`),
-          node("span", "", formatDate(payment.date || payment.timestamp)),
+          node("span", "", formatIraqDateOrDateTime(payment.timestamp || payment.date)),
           node("span", "installment-payment-amount", `+ ${formatDisplayMoney(payment.amount)} ${currencySymbol()}`),
           node("span", "installment-payment-balance", `ماوە: ${formatDisplayMoney(payment.remainingAfter)} ${currencySymbol()}`)
         );
@@ -8866,7 +9948,7 @@
         reason: `گەڕاندنەوەی پارەی قیستی سڕاوە: ${installment.itemTitle}`,
         note: `گەڕاندنەوەی پارەی قیستی سڕاوە: ${installment.itemTitle}`,
         date: todayISO(),
-        timestamp: new Date().toISOString(),
+        timestamp: getIraqNow().toISOString(),
         installmentId: installment.id,
         createdBy: activeSession.name
       }, ...moduleState.safeTransactions] : moduleState.safeTransactions;
@@ -9126,7 +10208,7 @@
         showToast("زانیارییەکانی قیست بە دروستی پڕبکەرەوە.");
         return;
       }
-      const now = new Date().toISOString();
+      const now = getIraqNow().toISOString();
       const installment = {
         id: makeId("installment"),
         customerId,
@@ -9192,7 +10274,7 @@
       const newPaidAmount = Number(installment.paidAmount || 0) + amount;
       const remainingAfter = Math.max(0, totalAmount - newPaidAmount);
       const nextDueDate = addMonthsISO(installment.nextDueDate, 1);
-      const now = new Date().toISOString();
+      const now = getIraqNow().toISOString();
       const payment = {
         id: makeId("inst-pay"),
         receiptNumber: `INS-${String(Date.now()).slice(-6)}`,
@@ -9349,11 +10431,12 @@
         if (!searchText.includes(query)) {
           return false;
         }
+        const purchaseDate = getIraqCalendarDate(purchase.date || purchase.createdAt);
         if (moduleState.purchaseDateFilter === "today") {
-          return purchase.date === today;
+          return purchaseDate === today;
         }
         if (moduleState.purchaseDateFilter === "month") {
-          return String(purchase.date).slice(0, 7) === today.slice(0, 7);
+          return purchaseDate.slice(0, 7) === today.slice(0, 7);
         }
         return true;
       }).sort((left, right) => String(right.createdAt || right.date).localeCompare(String(left.createdAt || left.date)));
@@ -9489,7 +10572,7 @@
         phone,
         address: byId("supplier-address").value.trim(),
         notes: byId("supplier-notes").value.trim(),
-        createdAt: new Date().toISOString()
+        createdAt: getIraqNow().toISOString()
       };
       if (saveCollection("xurma_suppliers", [...moduleState.suppliers, supplier])) {
         closeModal(byId("sheet-add-supplier"));
@@ -9529,7 +10612,7 @@
         showToast("کاڵای هەڵبژێردراو نەدۆزرایەوە.");
         return;
       }
-      const now = new Date().toISOString();
+      const now = getIraqNow().toISOString();
       const purchase = {
         id: makeId("purchase"),
         number: `PUR-${String(moduleState.purchases.length + 1).padStart(4, "0")}`,
@@ -9620,11 +10703,11 @@
         allocations.set(purchase.id, {
           ...purchase,
           paidAmount: Number(purchase.paidAmount || 0) + applied,
-          payments: [...(Array.isArray(purchase.payments) ? purchase.payments : []), { amount: applied, date: new Date().toISOString() }]
+          payments: [...(Array.isArray(purchase.payments) ? purchase.payments : []), { amount: applied, date: getIraqNow().toISOString() }]
         });
       });
       const nextPurchases = moduleState.purchases.map((purchase) => allocations.get(purchase.id) || purchase);
-      const now = new Date().toISOString();
+      const now = getIraqNow().toISOString();
       const nextBalance = moduleState.safeBalance - amount;
       const nextTransactions = [{
         id: makeId("safe-transaction"),
@@ -9717,9 +10800,9 @@
       const month = today.slice(0, 7);
       const expenses = moduleState.expenses;
       byId("expenses-today-total").textContent = formatCurrency(expenses.reduce((sum, expense) =>
-        sum + (expense.date === today ? Number(expense.amount) || 0 : 0), 0));
+        sum + (getIraqCalendarDate(expense.date || expense.createdAt) === today ? Number(expense.amount) || 0 : 0), 0));
       byId("expenses-month-total").textContent = formatCurrency(expenses.reduce((sum, expense) =>
-        sum + (String(expense.date || "").slice(0, 7) === month ? Number(expense.amount) || 0 : 0), 0));
+        sum + (getIraqCalendarDate(expense.date || expense.createdAt).slice(0, 7) === month ? Number(expense.amount) || 0 : 0), 0));
       byId("expenses-total").textContent = formatCurrency(expenses.reduce((sum, expense) =>
         sum + (Number(expense.amount) || 0), 0));
       renderExpenseCategoryOptions();
@@ -9732,9 +10815,10 @@
         const categoryName = category ? category.name : expense.categoryName || "";
         const searchMatches = `${expense.title || ""} ${expense.note || ""} ${categoryName}`.toLocaleLowerCase().includes(query);
         const categoryMatches = categoryId === "all" || expense.categoryId === categoryId;
+        const expenseDate = getIraqCalendarDate(expense.date || expense.createdAt);
         const dateMatches = dateFilter === "all" ||
-          (dateFilter === "today" && expense.date === today) ||
-          (dateFilter === "month" && String(expense.date || "").slice(0, 7) === month);
+          (dateFilter === "today" && expenseDate === today) ||
+          (dateFilter === "month" && expenseDate.slice(0, 7) === month);
         return searchMatches && categoryMatches && dateMatches;
       }).slice().sort((left, right) =>
         String(right.date || "").localeCompare(String(left.date || "")) ||
@@ -9754,7 +10838,7 @@
         const badge = node("span", "expense-category-badge", categoryName);
         badge.style.setProperty("--expense-category-color", category ? category.color : "#64748B");
         if (category) badge.insertAdjacentHTML("afterbegin", `<i class="ph-duotone ${category.icon}" aria-hidden="true"></i>`);
-        const date = node("time", "expense-date", formatDate(expense.date));
+        const date = node("time", "expense-date", formatIraqDateOrDateTime(expense.createdAt || expense.date));
         header.append(badge, date);
         const title = node("h3", "expense-title", expense.title);
         const status = node("span", `expense-safe-status${expense.deductFromSafe ? " is-deducted" : ""}`,
@@ -9818,7 +10902,7 @@
         showToast("باڵانسی قاسە بەشی ئەم خەرجییە ناکات");
         return;
       }
-      const now = new Date().toISOString();
+      const now = getIraqNow().toISOString();
       const expense = {
         id: makeId("expense"),
         title,
@@ -9981,8 +11065,8 @@
           : '<i class="ph-bold ph-arrow-down-right" aria-hidden="true"></i>';
         const content = node("div", "safe-transaction-content");
         content.append(
-          node("strong", "", deposit ? "پارە دانان" : "پارە ڕاکێشان"),
-          node("span", "", `${formatDate(transaction.date)}${transaction.note ? ` · ${transaction.note}` : ""}`)
+          node("strong", "", translate(deposit ? "deposit" : "withdraw")),
+          node("span", "", `${formatIraqDateOrDateTime(transaction.timestamp || transaction.date)}${transaction.note ? ` · ${transaction.note}` : ""}`)
         );
         const amount = node("strong", "safe-transaction-amount", `${deposit ? "+" : "−"} ${formatDisplayMoney(transaction.amount)} ${currencySymbol()}`);
         card.append(icon, content, amount);
@@ -10023,7 +11107,7 @@
         amount,
         date,
         note: byId("safe-note").value.trim(),
-        createdAt: new Date().toISOString()
+        createdAt: getIraqNow().toISOString()
       };
       const nextTransactions = [transaction, ...moduleState.safeTransactions];
       if (persistValuesAtomically({
@@ -10044,14 +11128,16 @@
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
         return null;
       }
-      const date = new Date(`${dateString}T12:00:00`);
-      return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== dateString ? null : dateString;
+      const [year, month, day] = dateString.split("-").map(Number);
+      const date = new Date(Date.UTC(year, month - 1, day));
+      const normalized = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
+      return normalized === dateString ? dateString : null;
     }
 
     function sortByProductName(products, ascending) {
       const sorted = products.slice();
       if (ascending) {
-        sorted.sort((left, right) => new Intl.Collator("ckb").compare(left.name, right.name));
+        sorted.sort((left, right) => new Intl.Collator(getIntlLocale()).compare(left.name, right.name));
       }
       return sorted;
     }
@@ -10114,12 +11200,12 @@
         info.append(node("strong", "", product.name));
         info.append(node("span", "inventory-subtitle", `${product.category || "بێ هاوپۆل"} · ${product.barcode || "بێ بارکۆد"}`));
         const meta = node("div", "inventory-card-meta");
-        const pill = node("span", `inventory-pill ${stock <= Math.max(1, threshold / 2) ? "is-danger" : "is-warning"}`, `ماوە: ${formatMoney(stock)} دانە`);
+        const pill = node("span", `inventory-pill ${stock <= Math.max(1, threshold / 2) ? "is-danger" : "is-warning"}`, `${translate("remaining")}: ${formatMoney(stock)} ${translate("unit")}`);
         meta.append(pill);
         const restock = node("button", "inventory-action restock-action");
         restock.type = "button";
         restock.dataset.restockProduct = product.id;
-        restock.innerHTML = '<i class="ph-bold ph-plus" aria-hidden="true"></i><span>زیادکردنی کۆگا</span>';
+        restock.innerHTML = `<i class="ph-bold ph-plus" aria-hidden="true"></i><span>${translate("restock")}</span>`;
         card.append(info, meta, restock);
         list.append(card);
       });
@@ -10176,7 +11262,7 @@
           showToast("باڵانسی قاسە بۆ تۆمارکردنی ئەم کڕینە بەس نییە.");
           return;
         }
-        const now = new Date().toISOString();
+        const now = getIraqNow().toISOString();
         const purchase = {
           id: makeId("purchase"),
           number: `PUR-${String(moduleState.purchases.length + 1).padStart(4, "0")}`,
@@ -10371,7 +11457,7 @@
         lossAmount,
         reason: byId("waste-reason").value.trim(),
         date: todayISO(),
-        createdAt: new Date().toISOString()
+        createdAt: getIraqNow().toISOString()
       };
       const nextProducts = moduleState.products.map((item) =>
         item.id === product.id ? productWithStock(item, productStock(item) - quantity) : item
@@ -10397,7 +11483,7 @@
         `${record.productName} ${record.barcode || ""} ${record.reason || ""}`.toLocaleLowerCase().includes(query)
       );
       if (moduleState.wasteSortAscending) {
-        records.sort((left, right) => new Intl.Collator("ckb").compare(left.productName, right.productName));
+        records.sort((left, right) => new Intl.Collator(getIntlLocale()).compare(left.productName, right.productName));
       } else {
         records.sort((left, right) => String(right.createdAt || right.date).localeCompare(String(left.createdAt || left.date)));
       }
@@ -10525,7 +11611,7 @@
         return;
       }
       const editing = moduleState.deliveryCities.find((city) => city.id === moduleState.editingCityId);
-      const city = editing ? { ...editing, name, fee } : { id: makeId("city"), name, fee, createdAt: new Date().toISOString() };
+      const city = editing ? { ...editing, name, fee } : { id: makeId("city"), name, fee, createdAt: getIraqNow().toISOString() };
       const nextCities = editing
         ? moduleState.deliveryCities.map((item) => item.id === editing.id ? city : item)
         : [...moduleState.deliveryCities, city];
@@ -10538,22 +11624,42 @@
       }
     });
 
+    window.xurmaRerenderLocalizedView = () => {
+      const activeView = Object.entries(screens).find(([, screen]) => !screen.hidden);
+      if (!activeView) return;
+      const renderers = {
+        dashboard: renderDashboardReport,
+        pos: renderPOS,
+        inventory: renderInventory,
+        sales: renderSales,
+        reports: renderReports,
+        customers: renderCustomers,
+        customerDetails: renderCustomerDetails,
+        debts: renderDebts,
+        installments: renderInstallments,
+        expenses: renderExpenses,
+        safe: renderSafe,
+        lowStock: renderLowStock,
+        expiredItems: renderExpiredItems,
+        wastedItems: renderWastedItems,
+        deliveryCities: renderDeliveryCities,
+        purchases: renderPurchases,
+        onlineStore: renderOnlineStore,
+        subscriptions: renderSubscriptionPlans,
+        backup: renderBackupDate,
+        appLanguage: renderAppLanguageCards,
+        faq: renderFAQ
+      };
+      renderers[activeView[0]]?.();
+    };
   }
 
   async function startApplication() {
     await initModules();
-    let initialLanguage = "ckb";
-    try {
-      const storedLanguage = localStorage.getItem("xurma_language");
-      if (storedLanguage && Object.prototype.hasOwnProperty.call(I18N, storedLanguage)) {
-        initialLanguage = storedLanguage;
-      }
-    } catch (error) {
-      console.error("XURMA SALE language initialization error:", error);
-    }
-    applyLanguage(initialLanguage);
     renderSlide();
     renderSurveyStep();
+    applyLanguage(initialLanguage);
+    syncLanguageControls(initialLanguage);
     applyTheme(currentTheme, false);
     icons();
     startSplash();
