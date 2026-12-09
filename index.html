@@ -3,34 +3,50 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-    <meta name="theme-color" content="#5C1D16">
+    <meta name="theme-color" content="#f8f7f5">
     <meta name="description" content="XURMA SALE — سیستەمی زیرەکی فرۆشتن و بەڕێوەبردنی فرۆشگا.">
     <title>XURMA SALE - سیستەمی فرۆشتن</title>
     <script>
+      let savedTheme = "light";
       try {
-        document.documentElement.dataset.theme = localStorage.getItem("xurma-theme") === "dark" ? "dark" : "light";
+        savedTheme = localStorage.getItem("xurma-theme") || "light";
+        const savedPreferences = localStorage.getItem("xurma_app_prefs");
+        if (savedPreferences) {
+          try {
+            const preferences = JSON.parse(savedPreferences);
+            if (preferences && typeof preferences.darkMode === "boolean") {
+              savedTheme = preferences.darkMode ? "dark" : "light";
+            }
+          } catch (error) {
+            console.warn("XURMA SALE could not parse saved theme preferences:", error);
+          }
+        }
       } catch (error) {
-        document.documentElement.dataset.theme = "light";
+        console.warn("XURMA SALE could not load saved theme settings:", error);
       }
+      const theme = savedTheme === "dark" ? "dark" : "light";
+      document.documentElement.dataset.theme = theme;
+      document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#12100e" : "#f8f7f5";
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/duotone/style.css">
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=3">
     <link rel="stylesheet" href="super-admin.css">
     <script src="https://unpkg.com/lucide@latest" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
-    <script src="app.js" defer></script>
+    <script src="app.js?v=2" defer></script>
     <script src="super-admin.js" defer></script>
   </head>
   <body>
     <main class="app-frame" id="app">
       <aside class="desktop-sidebar" aria-label="ناوبەری سەرەکی">
         <button class="desktop-sidebar-brand" type="button" data-open-screen="dashboard" aria-label="XURMA SALE - سەرەکی">
-          <img src="logo4.png" alt="XURMA SALE" data-theme-logo>
+          <span>XURMA <b>SALE</b></span>
+          <small>by Xurma Digital</small>
         </button>
         <div class="desktop-store-badge">
           <i class="ph-duotone ph-storefront" aria-hidden="true"></i>
@@ -196,6 +212,23 @@
             <p class="auth-message" id="login-message" role="status" aria-live="polite"></p>
             <button class="auth-switch-button" type="button" data-auth-screen="signup">هەژمارت نییە؟ هەژمارێکی نوێ دروست بکە</button>
           </div>
+          <aside class="auth-showcase" aria-label="XURMA SALE">
+            <div class="auth-showcase-brand">
+              <img src="logo4.png" alt="XURMA SALE" class="auth-showcase-logo" data-theme-logo>
+              <span>by Xurma Digital</span>
+            </div>
+            <div class="auth-showcase-copy">
+              <span class="auth-showcase-kicker">XURMA SALE · WORKSPACE</span>
+              <h2>سیستەمی زیرەکی بەڕێوەبردنی فرۆش و کۆگا</h2>
+              <p>هەموو ئامرازەکانی فرۆشگاکەت لە یەک شوێنی خێرا و ئاساندا.</p>
+            </div>
+            <div class="auth-showcase-features">
+              <div><i class="ph-duotone ph-lightning" aria-hidden="true"></i><span>خێرایی لە فرۆشتن</span></div>
+              <div><i class="ph-duotone ph-wifi-slash" aria-hidden="true"></i><span>کارکردن بێ ئینتەرنێت</span></div>
+              <div><i class="ph-duotone ph-chart-line-up" aria-hidden="true"></i><span>کۆنترۆڵی قازانج و کارمەندان</span></div>
+            </div>
+            <span class="auth-showcase-footnote">XURMA DIGITAL <span>·</span> بەڕێوەبردنی زیرەک، هەموو ڕۆژێک</span>
+          </aside>
           <footer class="auth-legal-footer">
             <a href="#legal-policy-terms" data-legal-policy="terms">مەرجەکانی بەکارهێنان</a>
             <a href="#legal-policy-privacy" data-legal-policy="privacy">سیاسەتی تایبەتمەندی</a>
@@ -231,6 +264,23 @@
             <p class="auth-message" id="signup-message" role="status" aria-live="polite"></p>
             <button class="auth-switch-button" type="button" data-auth-screen="login">هەژمارت هەیە؟ بچۆ ژوورەوە</button>
           </div>
+          <aside class="auth-showcase" aria-label="XURMA SALE">
+            <div class="auth-showcase-brand">
+              <img src="logo4.png" alt="XURMA SALE" class="auth-showcase-logo" data-theme-logo>
+              <span>by Xurma Digital</span>
+            </div>
+            <div class="auth-showcase-copy">
+              <span class="auth-showcase-kicker">XURMA SALE · WORKSPACE</span>
+              <h2>سیستەمی زیرەکی بەڕێوەبردنی فرۆش و کۆگا</h2>
+              <p>هەموو ئامرازەکانی فرۆشگاکەت لە یەک شوێنی خێرا و ئاساندا.</p>
+            </div>
+            <div class="auth-showcase-features">
+              <div><i class="ph-duotone ph-lightning" aria-hidden="true"></i><span>خێرایی لە فرۆشتن</span></div>
+              <div><i class="ph-duotone ph-wifi-slash" aria-hidden="true"></i><span>کارکردن بێ ئینتەرنێت</span></div>
+              <div><i class="ph-duotone ph-chart-line-up" aria-hidden="true"></i><span>کۆنترۆڵی قازانج و کارمەندان</span></div>
+            </div>
+            <span class="auth-showcase-footnote">XURMA DIGITAL <span>·</span> بەڕێوەبردنی زیرەک، هەموو ڕۆژێک</span>
+          </aside>
           <footer class="auth-legal-footer">
             <a href="#legal-policy-terms" data-legal-policy="terms">مەرجەکانی بەکارهێنان</a>
             <a href="#legal-policy-privacy" data-legal-policy="privacy">سیاسەتی تایبەتمەندی</a>

@@ -790,7 +790,7 @@
     const isDark = currentTheme === "dark";
     document.documentElement.dataset.theme = currentTheme;
     syncThemeLogos(currentTheme);
-    document.querySelector('meta[name="theme-color"]').content = isDark ? "#0E0C0B" : "#F7F5F2";
+    document.querySelector('meta[name="theme-color"]').content = isDark ? "#12100e" : "#f8f7f5";
     themeToggleButtons.forEach((button) => {
       button.setAttribute("aria-label", isDark ? "چالاککردنی دۆخی ڕووناکی" : "چالاککردنی دۆخی تاریک");
       button.setAttribute("aria-pressed", String(isDark));
