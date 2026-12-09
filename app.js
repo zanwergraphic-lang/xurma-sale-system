@@ -1766,6 +1766,9 @@
     const posCheckoutForm = byId("pos-checkout-form");
     const posCheckoutBackdrop = byId("sheet-pos-checkout");
     const posCustomerCard = byId("pos-customer-open");
+    const posHeader = posScreen.querySelector(".pos-header");
+    const posWhatsappButton = byId("pos-whatsapp");
+    const desktopSidebarFooter = document.querySelector(".desktop-sidebar-footer");
     const posContent = posScreen.querySelector(".pos-content");
     const posToolbar = byId("pos-product-search").closest(".pos-toolbar");
     function syncDesktopPosLayout() {
@@ -1780,6 +1783,9 @@
         if (posCustomerCard.parentElement !== posCheckoutForm) {
           posCheckoutForm.insertBefore(posCustomerCard, byId("pos-checkout-lines"));
         }
+        if (posWhatsappButton.parentElement !== desktopSidebarFooter) {
+          desktopSidebarFooter.append(posWhatsappButton);
+        }
         posCheckoutForm.classList.add("is-desktop-inline");
         posCheckoutForm.setAttribute("role", "region");
         posCheckoutForm.removeAttribute("aria-modal");
@@ -1789,6 +1795,9 @@
         }
         if (posCustomerCard.parentElement !== posContent) {
           posContent.insertBefore(posCustomerCard, posToolbar);
+        }
+        if (posWhatsappButton.parentElement !== posHeader) {
+          posHeader.append(posWhatsappButton);
         }
         posCheckoutForm.classList.remove("is-desktop-inline");
         posCheckoutForm.setAttribute("role", "dialog");
@@ -4841,7 +4850,9 @@
         byId("inventory-load-more").hidden = true;
         return;
       }
-      byId("inventory-date-filter").querySelector("span").textContent = inventoryDateLabels[moduleState.inventoryDateFilter];
+      const dateFilterLabel = inventoryDateLabels[moduleState.inventoryDateFilter];
+      byId("inventory-date-filter").querySelector("span").textContent = dateFilterLabel;
+      byId("inventory-date-filter").title = `پاڵاوتنی بەروار: ${dateFilterLabel}`;
       renderCategoryChips("inventory-category-chips", moduleState.inventoryCategory, (categoryId) => {
         moduleState.inventoryCategory = categoryId;
         moduleState.inventoryVisibleCount = 40;
@@ -4869,6 +4880,7 @@
         const card = node("article", "inventory-product-card");
         const image = node("span", "inventory-product-image");
         if (isSupportedImageUrl(product.image) || (typeof product.image === "string" && product.image.startsWith("idb://img_"))) {
+          image.classList.add("has-image");
           const img = node("img");
           setProductImageSource(img, product.image);
           img.alt = "";
@@ -4902,7 +4914,9 @@
         remove.setAttribute("aria-label", `سڕینەوەی ${product.name}`);
         remove.innerHTML = '<i class="ph-duotone ph-trash" aria-hidden="true"></i>';
         actions.append(edit, remove);
-        card.append(cardTop, prices, actions);
+        const footer = node("div", "inventory-product-footer");
+        footer.append(prices, actions);
+        card.append(cardTop, footer);
         list.append(card);
       });
       populateInventoryLabelProducts();
@@ -5210,6 +5224,7 @@
           card.dataset.posProduct = product.id;
           const thumb = node("span", "pos-product-thumb");
           if (isSupportedImageUrl(product.image) || (typeof product.image === "string" && product.image.startsWith("idb://img_"))) {
+            thumb.classList.add("has-image");
             const image = node("img");
             setProductImageSource(image, product.image);
             image.alt = "";
