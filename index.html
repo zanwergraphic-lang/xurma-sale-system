@@ -28,6 +28,33 @@
   </head>
   <body>
     <main class="app-frame" id="app">
+      <aside class="desktop-sidebar" aria-label="ناوبەری سەرەکی">
+        <button class="desktop-sidebar-brand" type="button" data-open-screen="dashboard" aria-label="XURMA SALE - سەرەکی">
+          <img src="logo4.png" alt="XURMA SALE" data-theme-logo>
+        </button>
+        <div class="desktop-store-badge">
+          <i class="ph-duotone ph-storefront" aria-hidden="true"></i>
+          <span><small>فرۆشگای چالاک</small><strong data-desktop-store-name>XURMA SALE</strong></span>
+        </div>
+        <nav class="desktop-nav" aria-label="بەشە سەرەکییەکان">
+          <button type="button" data-open-screen="dashboard" aria-current="page"><i class="ph-duotone ph-squares-four" aria-hidden="true"></i><span>سەره کی</span></button>
+          <button type="button" data-open-screen="pos"><i class="ph-duotone ph-scan" aria-hidden="true"></i><span>فرۆشتن (POS)</span></button>
+          <button type="button" data-open-screen="inventory"><i class="ph-duotone ph-cube" aria-hidden="true"></i><span>کۆگا</span></button>
+          <button type="button" data-open-screen="sales"><i class="ph-duotone ph-receipt" aria-hidden="true"></i><span>فرۆشتنەکان</span></button>
+          <button type="button" data-open-screen="reports"><i class="ph-duotone ph-chart-line-up" aria-hidden="true"></i><span>ڕاپۆرتەکان</span></button>
+          <span class="desktop-nav-divider" aria-hidden="true"></span>
+          <button type="button" data-open-screen="customers"><i class="ph-duotone ph-users-three" aria-hidden="true"></i><span>کڕیارەکان</span></button>
+          <button type="button" data-open-screen="debts"><i class="ph-duotone ph-hand-coins" aria-hidden="true"></i><span>قەرزەکان</span></button>
+          <button type="button" data-open-screen="installments"><i class="ph-duotone ph-calendar-check" aria-hidden="true"></i><span>قیستەکان</span></button>
+          <button type="button" data-open-screen="expenses"><i class="ph-duotone ph-wallet" aria-hidden="true"></i><span>خەرجییەکان</span></button>
+          <button type="button" data-open-screen="safe"><i class="ph-duotone ph-vault" aria-hidden="true"></i><span>قاسە</span></button>
+        </nav>
+        <footer class="desktop-sidebar-footer">
+          <span class="desktop-user-avatar"><i class="ph-fill ph-user-circle" aria-hidden="true"></i></span>
+          <span class="desktop-user-copy"><strong data-active-session-name>خاوەن کار</strong><small data-desktop-session-role>خاوەن کار</small></span>
+          <button class="desktop-session-switch" type="button" data-session-switch-open aria-label="گۆڕینی بەکارهێنەر">گۆڕینی بەکارهێنەر</button>
+        </footer>
+      </aside>
       <section class="screen splash-screen is-visible" id="splash-screen" aria-label="پێشوازی">
         <div class="splash-content">
           <img class="splash-logo" src="logo2.png" alt="XURMA SALE">
@@ -956,6 +983,10 @@
       <div class="module-modal-backdrop filter-sheet-backdrop module-sheet-backdrop" id="sheet-pos-checkout" hidden>
         <form class="filter-bottom-sheet module-bottom-sheet pos-checkout-sheet" id="pos-checkout-form" role="dialog" aria-modal="true" aria-labelledby="pos-checkout-title">
           <span class="sheet-handle" aria-hidden="true"></span><h2 id="pos-checkout-title">پێداچوونەوە بە فرۆشتن</h2>
+          <div class="pos-desktop-actions">
+            <button type="button" data-pos-desktop-payment="cash"><i class="ph-bold ph-money" aria-hidden="true"></i> فرۆشتنی نەقد</button>
+            <button type="button" data-pos-desktop-payment="credit"><i class="ph-bold ph-hand-coins" aria-hidden="true"></i> فرۆشتنی قەرز</button>
+          </div>
           <div class="pos-checkout-lines" id="pos-checkout-lines"></div>
           <div class="pos-checkout-fields"><div class="form-field"><label for="pos-discount">داشکاندن IQD</label><input id="pos-discount" type="number" min="0" step="1" value="0"></div><div class="pos-checkout-totals" id="pos-checkout-totals"></div></div>
           <div class="pos-payment-toggle" id="pos-payment-toggle" role="group" aria-label="شێوازی پارەدان"><button type="button" data-pos-payment="cash" class="is-active">نەقد</button><button type="button" data-pos-payment="credit">قەرز</button></div>

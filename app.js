@@ -458,6 +458,7 @@
     if (name === "login") {
       document.querySelector("#login-password").value = "";
     }
+    appRoot.dataset.desktopShell = authenticatedScreens.has(name) ? "true" : "false";
     const activeScreen = screens[name];
     if (!activeScreen) {
       console.error(`XURMA SALE cannot show unknown screen "${name}".`);
@@ -485,10 +486,23 @@
       tab.classList.toggle("is-active", active);
       tab.setAttribute("aria-current", active ? "page" : "false");
     });
+    document.querySelectorAll(".desktop-nav [data-open-screen]").forEach((tab) => {
+      const active = tab.dataset.openScreen === name;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-current", active ? "page" : "false");
+    });
     if (name === "dashboard" && typeof window.xurmaRenderDashboardReport === "function") {
       window.xurmaRenderDashboardReport();
     }
     icons(activeScreen);
+    if (name === "pos" && window.matchMedia("(min-width: 1024px)").matches) {
+      window.requestAnimationFrame(() => {
+        if (!screens.pos.hidden) {
+          const search = document.querySelector("#pos-product-search");
+          if (search) search.focus({ preventScroll: true });
+        }
+      });
+    }
     if (name === "dashboard") {
       if (typeof window.xurmaCheckDailyEodSummary === "function") { window.xurmaCheckDailyEodSummary(); }
     }
@@ -1741,6 +1755,49 @@
     }
 
     const byId = (id) => document.getElementById(id);
+    const desktopStoreName = document.querySelector("[data-desktop-store-name]");
+    function syncDesktopStoreName() {
+      if (desktopStoreName) {
+        desktopStoreName.textContent = moduleState.storeSettings.companyName || "XURMA SALE";
+      }
+    }
+    syncDesktopStoreName();
+    const posScreen = byId("screen-pos");
+    const posCheckoutForm = byId("pos-checkout-form");
+    const posCheckoutBackdrop = byId("sheet-pos-checkout");
+    const posCustomerCard = byId("pos-customer-open");
+    const posContent = posScreen.querySelector(".pos-content");
+    const posToolbar = byId("pos-product-search").closest(".pos-toolbar");
+    function syncDesktopPosLayout() {
+      const desktop = window.matchMedia("(min-width: 1024px)").matches;
+      if (desktop) {
+        if (!posCheckoutBackdrop.hidden) {
+          closeModal(posCheckoutBackdrop);
+        }
+        if (posCheckoutForm.parentElement !== posScreen) {
+          posScreen.append(posCheckoutForm);
+        }
+        if (posCustomerCard.parentElement !== posCheckoutForm) {
+          posCheckoutForm.insertBefore(posCustomerCard, byId("pos-checkout-lines"));
+        }
+        posCheckoutForm.classList.add("is-desktop-inline");
+        posCheckoutForm.setAttribute("role", "region");
+        posCheckoutForm.removeAttribute("aria-modal");
+      } else {
+        if (posCheckoutForm.parentElement !== posCheckoutBackdrop) {
+          posCheckoutBackdrop.append(posCheckoutForm);
+        }
+        if (posCustomerCard.parentElement !== posContent) {
+          posContent.insertBefore(posCustomerCard, posToolbar);
+        }
+        posCheckoutForm.classList.remove("is-desktop-inline");
+        posCheckoutForm.setAttribute("role", "dialog");
+        posCheckoutForm.setAttribute("aria-modal", "true");
+      }
+    }
+    syncDesktopPosLayout();
+    window.addEventListener("resize", syncDesktopPosLayout);
+
     function setActiveSession(nextSession) {
       activeSession = nextSession.role === "staff"
         ? {
@@ -1772,6 +1829,9 @@
       document.body.dataset.userRole = activeSession.role;
       document.querySelectorAll("[data-active-session-name]").forEach((label) => {
         label.textContent = activeSession.name;
+      });
+      document.querySelectorAll("[data-desktop-session-role]").forEach((label) => {
+        label.textContent = isStaff ? "کارمەند" : "خاوەن کار";
       });
       document.querySelectorAll("[data-open-screen]").forEach((button) => {
         const permission = staffPermissionByScreen[button.dataset.openScreen];
@@ -2365,6 +2425,7 @@
       if (activeName) {
         activeName.textContent = activeProfile ? activeProfile.name : "هەژماری سەرەکی";
       }
+      syncDesktopStoreName();
       accountDropdown.replaceChildren();
       storeProfiles.forEach((profile) => {
         const row = node("div", "account-profile-row");
@@ -3040,6 +3101,7 @@
         moduleState.safeBalance = Number(values.xurma_safe_balance);
         moduleState.currency = currency;
         moduleState.storeSettings = settings;
+        syncDesktopStoreName();
         const refreshedProfiles = storeProfiles.map((profile) => profile.id === activeStoreProfileId
           ? { ...profile, data: { ...profile.data, ...values } }
           : profile);
@@ -3416,6 +3478,7 @@
               throw new Error("Shop profile details could not be saved locally.");
             }
             moduleState.storeSettings = storeSettings;
+            syncDesktopStoreName();
             if (activeProfileExists) {
               storeProfiles = nextProfiles;
               renderStoreProfiles();
@@ -5284,7 +5347,9 @@
 
     function openPosCheckout() {
       renderCheckout();
-      openModal("sheet-pos-checkout");
+      if (!window.matchMedia("(min-width: 1024px)").matches) {
+        openModal("sheet-pos-checkout");
+      }
     }
 
     function receiptMarkup(invoice) {
@@ -5522,6 +5587,34 @@
         drawer.classList.contains("is-open") ||
         !drawerModalBackdrop.hidden
       );
+      if (!screens.pos.hidden && window.matchMedia("(min-width: 1024px)").matches && !modalIsOpen) {
+        if (event.key === "F2") {
+          event.preventDefault();
+          byId("pos-product-search").focus();
+          byId("pos-product-search").select();
+          posHardwareBarcodeBuffer = "";
+          posHardwareBarcodeLastKeyAt = 0;
+          return;
+        }
+        if (event.key === "/" &&
+            !(activeElement instanceof HTMLElement &&
+              activeElement.matches("input, textarea, select, [contenteditable='true']") &&
+              activeElement !== byId("pos-product-search"))) {
+          event.preventDefault();
+          byId("pos-product-search").focus();
+          byId("pos-product-search").select();
+          posHardwareBarcodeBuffer = "";
+          posHardwareBarcodeLastKeyAt = 0;
+          return;
+        }
+        if (event.key === "F9" && moduleState.cart.length > 0) {
+          event.preventDefault();
+          byId("pos-checkout-form").querySelector('[data-pos-desktop-payment="cash"]').click();
+          posHardwareBarcodeBuffer = "";
+          posHardwareBarcodeLastKeyAt = 0;
+          return;
+        }
+      }
       if (
         screens.pos.hidden ||
         modalIsOpen ||
@@ -5657,6 +5750,16 @@
     });
     byId("pos-cart-open").addEventListener("click", openPosCheckout);
     byId("pos-checkout-open").addEventListener("click", openPosCheckout);
+    byId("pos-checkout-form").addEventListener("click", (event) => {
+      const action = event.target.closest("[data-pos-desktop-payment]");
+      if (!action || moduleState.cart.length === 0) {
+        return;
+      }
+      event.preventDefault();
+      const payment = byId("pos-payment-toggle").querySelector(`[data-pos-payment="${action.dataset.posDesktopPayment}"]`);
+      payment.click();
+      byId("pos-complete-sale").click();
+    });
     byId("pos-checkout-lines").addEventListener("click", (event) => {
       const minus = event.target.closest("[data-cart-minus]");
       const plus = event.target.closest("[data-cart-plus]");
@@ -6430,7 +6533,10 @@
         if (settingsChanged) values.xurma_store_settings = JSON.stringify(settings);
         if (!writeStorageAtomically(values)) return false;
         if (productsChanged) moduleState.products = products;
-        if (settingsChanged) moduleState.storeSettings = settings;
+        if (settingsChanged) {
+          moduleState.storeSettings = settings;
+          syncDesktopStoreName();
+        }
         for (const uploadedImage of uploadedProductImages) {
           if (!uploadedImage.pendingImageId) continue;
           try {
@@ -6541,6 +6647,7 @@
       const updatedSettings = { ...settings, updatedAt: new Date().toISOString() };
       if (saveCollection("xurma_store_settings", updatedSettings)) {
         moduleState.storeSettings = updatedSettings;
+        syncDesktopStoreName();
         const companyName = typeof updatedSettings.companyName === "string" ? updatedSettings.companyName.trim() : "";
         if (companyName) {
           const nextProfiles = storeProfiles.map((profile) =>
