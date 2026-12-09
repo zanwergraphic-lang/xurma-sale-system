@@ -33,12 +33,12 @@
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/duotone/style.css">
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=7">
     <link rel="stylesheet" href="super-admin.css">
     <script src="https://unpkg.com/lucide@latest" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
-    <script src="app.js?v=4" defer></script>
+    <script src="app.js?v=5" defer></script>
     <script src="super-admin.js" defer></script>
   </head>
   <body>
@@ -925,59 +925,63 @@
         <div class="module-scroll reports-scroll">
           <div class="reports-content">
             <h1 class="visually-hidden" id="reports-title">ڕاپۆرتەکان</h1>
-            <div class="reports-filter-grid">
-              <label class="reports-filter-field">
-                <span>جۆری ڕاپۆرت</span>
-                <select id="reports-type" aria-label="جۆری ڕاپۆرت">
-                  <option value="categories">ڕاپۆرتی هاوپۆلەکان</option>
-                  <option value="products">ڕاپۆرتی کاڵاکان</option>
-                  <option value="customers">ڕاپۆرتی کڕیارەکان</option>
-                  <option value="annual">ڕاپۆرتی ساڵانە</option>
-                  <option value="installments">ڕاپۆرتی قیستەکان</option>
-                  <option value="tax">ڕاپۆرتی باج</option>
-                </select>
-              </label>
-              <label class="reports-filter-field">
-                <span>بەروار</span>
-                <select id="reports-date-filter" aria-label="پاڵاوتن بە بەروار">
-                  <option value="today">ئەمڕۆ</option>
-                  <option value="week">ئەم هەفتەیە</option>
-                  <option value="month">ئەم مانگە</option>
-                  <option value="last-month">مانگی ڕابردوو</option>
-                  <option value="this-year">ئەم ساڵە</option>
-                  <option value="all">هەموو کات</option>
-                  <option value="custom">ماوەیەکی دیاریکراو</option>
-                </select>
-              </label>
-            </div>
-            <div class="reports-custom-dates" id="reports-custom-dates" hidden>
-              <label class="reports-date-field"><span>لە بەرواری</span><input id="reports-date-from" type="date" aria-label="لە بەرواری"></label>
-              <label class="reports-date-field"><span>تا بەرواری</span><input id="reports-date-to" type="date" aria-label="تا بەرواری"></label>
-            </div>
-            <div class="reports-payment-switch" id="reports-payment-switch" role="group" aria-label="جۆری پارەدان">
-              <button type="button" class="is-active" data-report-payment="all" aria-pressed="true">هەمووی</button>
-              <button type="button" data-report-payment="cash" aria-pressed="false">نەقد</button>
-              <button type="button" data-report-payment="credit" aria-pressed="false">قیستەکان</button>
-            </div>
-            <div class="reports-print-row">
-              <button class="reports-print-button" id="reports-print" type="button" aria-label="چاپکردنی ڕاپۆرت"><i class="ph-duotone ph-printer" aria-hidden="true"></i></button>
+            <div class="reports-control-bar">
+              <div class="reports-filter-grid">
+                <label class="reports-filter-field">
+                  <span>جۆری ڕاپۆرت</span>
+                  <select id="reports-type" aria-label="جۆری ڕاپۆرت">
+                    <option value="categories">ڕاپۆرتی هاوپۆلەکان</option>
+                    <option value="products">ڕاپۆرتی کاڵاکان</option>
+                    <option value="customers">ڕاپۆرتی کڕیارەکان</option>
+                    <option value="annual">ڕاپۆرتی ساڵانە</option>
+                    <option value="installments">ڕاپۆرتی قیستەکان</option>
+                    <option value="tax">ڕاپۆرتی باج</option>
+                  </select>
+                </label>
+                <label class="reports-filter-field">
+                  <span>بەروار</span>
+                  <select id="reports-date-filter" aria-label="پاڵاوتن بە بەروار">
+                    <option value="today">ئەمڕۆ</option>
+                    <option value="week">ئەم هەفتەیە</option>
+                    <option value="month">ئەم مانگە</option>
+                    <option value="last-month">مانگی ڕابردوو</option>
+                    <option value="this-year">ئەم ساڵە</option>
+                    <option value="all">هەموو کات</option>
+                    <option value="custom">ماوەیەکی دیاریکراو</option>
+                  </select>
+                </label>
+              </div>
+              <div class="reports-custom-dates" id="reports-custom-dates" hidden>
+                <label class="reports-date-field"><span>لە بەرواری</span><input id="reports-date-from" type="date" aria-label="لە بەرواری"></label>
+                <label class="reports-date-field"><span>تا بەرواری</span><input id="reports-date-to" type="date" aria-label="تا بەرواری"></label>
+              </div>
+              <div class="reports-payment-switch" id="reports-payment-switch" role="group" aria-label="جۆری پارەدان">
+                <button type="button" class="is-active" data-report-payment="all" aria-pressed="true">هەمووی</button>
+                <button type="button" data-report-payment="cash" aria-pressed="false">نەقد</button>
+                <button type="button" data-report-payment="credit" aria-pressed="false">قیستەکان</button>
+              </div>
+              <div class="reports-print-row">
+                <button class="reports-print-button" id="reports-print" type="button" aria-label="چاپکردنی ڕاپۆرت"><i class="ph-duotone ph-printer" aria-hidden="true"></i><span class="reports-print-label">چاپکردن</span></button>
+              </div>
             </div>
             <section class="reports-summary-card" aria-label="پوختەی ڕاپۆرت">
-              <div class="reports-summary-row"><span>ژمارەی کاڵای فرۆشراو</span><strong id="reports-summary-quantity">0</strong></div>
-              <div class="reports-summary-row"><span>نرخی فرۆشراوەکان</span><strong id="reports-summary-revenue">0 دینار</strong></div>
-              <div class="reports-summary-row"><span>قازانجی گشتی پێش خەرجی</span><strong id="reports-summary-profit">0 دینار</strong></div>
-              <div class="reports-summary-row"><span>زیانی کاڵای بەفیڕۆچوو</span><strong id="reports-summary-waste">0 دینار</strong></div>
-              <div class="reports-summary-row"><span>کۆی خەرجییەکان</span><strong id="reports-summary-expenses">0 دینار</strong></div>
-              <div class="reports-summary-row"><span>قازانجی خاوێن دوای خەرجی</span><strong id="reports-summary-net-profit">0 دینار</strong></div>
+              <div class="reports-summary-row"><i class="reports-summary-icon ph-duotone ph-package" aria-hidden="true"></i><span>ژمارەی کاڵای فرۆشراو</span><strong id="reports-summary-quantity">0</strong></div>
+              <div class="reports-summary-row"><i class="reports-summary-icon ph-duotone ph-currency-circle-dollar" aria-hidden="true"></i><span>نرخی فرۆشراوەکان</span><strong id="reports-summary-revenue">0 دینار</strong></div>
+              <div class="reports-summary-row"><i class="reports-summary-icon ph-duotone ph-chart-line-up" aria-hidden="true"></i><span>قازانجی گشتی پێش خەرجی</span><strong id="reports-summary-profit">0 دینار</strong></div>
+              <div class="reports-summary-row"><i class="reports-summary-icon ph-duotone ph-trash" aria-hidden="true"></i><span>زیانی کاڵای بەفیڕۆچوو</span><strong id="reports-summary-waste">0 دینار</strong></div>
+              <div class="reports-summary-row"><i class="reports-summary-icon ph-duotone ph-receipt" aria-hidden="true"></i><span>کۆی خەرجییەکان</span><strong id="reports-summary-expenses">0 دینار</strong></div>
+              <div class="reports-summary-row"><i class="reports-summary-icon ph-duotone ph-chart-pie-slice" aria-hidden="true"></i><span>قازانجی خاوێن دوای خەرجی</span><strong id="reports-summary-net-profit">0 دینار</strong></div>
             </section>
-            <section class="reports-breakdown-section expense-report-section" aria-labelledby="reports-expense-breakdown-title">
-              <h2 id="reports-expense-breakdown-title">خەرجییەکان بە جۆر</h2>
-              <div class="reports-breakdown-list" id="reports-expense-breakdown-list" aria-live="polite"></div>
-            </section>
-            <section class="reports-breakdown-section" aria-labelledby="reports-breakdown-title">
-              <h2 id="reports-breakdown-title">ڕاپۆرتی هاوپۆلەکان</h2>
-              <div class="reports-breakdown-list" id="reports-breakdown-list" aria-live="polite"></div>
-            </section>
+            <div class="reports-breakdown-grid">
+              <section class="reports-breakdown-section expense-report-section" aria-labelledby="reports-expense-breakdown-title">
+                <h2 id="reports-expense-breakdown-title">خەرجییەکان بە جۆر</h2>
+                <div class="reports-breakdown-list" id="reports-expense-breakdown-list" aria-live="polite"></div>
+              </section>
+              <section class="reports-breakdown-section" aria-labelledby="reports-breakdown-title">
+                <h2 id="reports-breakdown-title">ڕاپۆرتی هاوپۆلەکان</h2>
+                <div class="reports-breakdown-list" id="reports-breakdown-list" aria-live="polite"></div>
+              </section>
+            </div>
           </div>
         </div>
       </section>
@@ -1275,8 +1279,14 @@
         </header>
         <div class="module-scroll safe-scroll">
           <section class="safe-balance-card" aria-label="کۆی پارەی قاسە">
-            <span class="safe-balance-icon"><i class="ph-duotone ph-vault" aria-hidden="true"></i></span>
-            <div class="safe-balance-copy"><span>کۆی پارەی قاسە</span><strong id="safe-balance" aria-live="polite">0 د.ع</strong></div>
+            <div class="safe-balance-main">
+              <span class="safe-balance-icon"><i class="ph-duotone ph-vault" aria-hidden="true"></i></span>
+              <div class="safe-balance-copy"><span>کۆی پارەی قاسە</span><strong id="safe-balance" aria-live="polite">0 د.ع</strong></div>
+            </div>
+            <div class="safe-balance-actions">
+              <button class="safe-balance-action is-deposit" type="button" data-safe-mode="deposit"><i class="ph-duotone ph-arrow-down-left" aria-hidden="true"></i><span>+ پارە دانان</span></button>
+              <button class="safe-balance-action is-withdraw" type="button" data-safe-mode="withdraw"><i class="ph-duotone ph-arrow-up-right" aria-hidden="true"></i><span>− پارە ڕاکێشان</span></button>
+            </div>
           </section>
           <div class="safe-history-heading"><h2>مێژووی مامەڵەکان</h2></div>
           <div class="module-list safe-transaction-list" id="safe-transaction-list" aria-live="polite"></div>

@@ -8034,6 +8034,30 @@
       return customer ? customer.name : "کڕیاری سڕاوە";
     }
 
+    function openCustomerDetailsFromCard(customer, focusEdit = false) {
+      moduleState.selectedCustomerId = customer.id;
+      moduleState.customerTab = "info";
+      moduleState.reportPeriod = "all";
+      renderCustomerDetails();
+      showScreen("customerDetails");
+      if (focusEdit) {
+        byId("edit-customer-name").focus();
+      }
+    }
+
+    async function deleteCustomer(customer) {
+      if (!customer || !(await requireDeletePassword()) || !window.confirm(`دڵنیایت لە سڕینەوەی ${customer.name}؟`)) {
+        return;
+      }
+      const nextCustomers = moduleState.customers.filter((item) => item.id !== customer.id);
+      if (saveCollection("xurma_customers", nextCustomers)) {
+        moduleState.selectedCustomerId = null;
+        renderCustomers();
+        showScreen("customers");
+        showToast("کڕیارەکە سڕایەوە.");
+      }
+    }
+
     function renderCustomers() {
       const list = byId("customer-list");
       list.replaceChildren();
@@ -8054,18 +8078,24 @@
         open.setAttribute("aria-label", `بینینی وردەکاری ${customer.name}`);
         open.append(node("strong", "", customer.name));
         open.append(node("span", "", `${customer.address || "ناونیشان تۆمار نەکراوە"} | ${customer.phone}`));
-        open.addEventListener("click", () => {
-          moduleState.selectedCustomerId = customer.id;
-          moduleState.customerTab = "info";
-          moduleState.reportPeriod = "all";
-          renderCustomerDetails();
-          showScreen("customerDetails");
-        });
+        open.addEventListener("click", () => openCustomerDetailsFromCard(customer));
         const phone = node("a", "customer-phone-button");
         phone.href = `tel:${customer.phone.replace(/[^\d+]/g, "")}`;
         phone.setAttribute("aria-label", `پەیوەندی بە ${customer.name}`);
         phone.innerHTML = '<i class="ph-duotone ph-phone" aria-hidden="true"></i>';
-        card.append(open, phone);
+        const actions = node("div", "customer-card-actions");
+        const edit = node("button", "customer-card-action customer-card-edit");
+        edit.type = "button";
+        edit.setAttribute("aria-label", `دەستکاری زانیارییەکانی ${customer.name}`);
+        edit.innerHTML = '<i class="ph-duotone ph-pencil-simple" aria-hidden="true"></i>';
+        edit.addEventListener("click", () => openCustomerDetailsFromCard(customer, true));
+        const remove = node("button", "customer-card-action customer-card-delete");
+        remove.type = "button";
+        remove.setAttribute("aria-label", `سڕینەوەی کڕیار ${customer.name}`);
+        remove.innerHTML = '<i class="ph-duotone ph-trash" aria-hidden="true"></i>';
+        remove.addEventListener("click", () => deleteCustomer(customer));
+        actions.append(phone, edit, remove);
+        card.append(open, actions);
         list.append(card);
       });
     }
@@ -8183,18 +8213,7 @@
       const actions = node("div", "customer-edit-actions");
       const remove = node("button", "module-danger-button", "سڕینەوە");
       remove.type = "button";
-      remove.addEventListener("click", async () => {
-        if (!(await requireDeletePassword()) || !window.confirm(`دڵنیایت لە سڕینەوەی ${customer.name}؟`)) {
-          return;
-        }
-        const nextCustomers = moduleState.customers.filter((item) => item.id !== customer.id);
-        if (saveCollection("xurma_customers", nextCustomers)) {
-          moduleState.selectedCustomerId = null;
-          renderCustomers();
-          showScreen("customers");
-          showToast("کڕیارەکە سڕایەوە.");
-        }
-      });
+      remove.addEventListener("click", () => deleteCustomer(customer));
       const update = node("button", "module-primary-button", "نوێکردنەوە");
       update.type = "submit";
       actions.append(remove, update);
