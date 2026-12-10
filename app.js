@@ -1402,6 +1402,11 @@
   }
 
   function showScreen(name) {
+    if (["login", "signup", "verifyOtp", "resetPassword", "language", "onboarding", "survey"].includes(name)) {
+      closeDrawer(false);
+      drawerModalBackdrop.hidden = true;
+      document.body.style.overflow = "";
+    }
     if (activeSession.role === "staff" && !nonStoreScreens.has(name) && !canActiveSessionOpenScreen(name)) {
       name = firstPermittedStaffScreen();
     }
@@ -1843,18 +1848,16 @@
   }
 
   function closeDrawer(restoreFocus = true) {
-    if (drawer.classList.contains("is-open")) {
-      drawer.classList.remove("is-open");
-      drawerBackdrop.classList.remove("is-open");
-      drawer.setAttribute("aria-hidden", "true");
-      drawer.removeAttribute("aria-modal");
-      document.querySelectorAll(".drawer-trigger").forEach((button) => button.setAttribute("aria-expanded", "false"));
-      window.setTimeout(() => {
-        drawerBackdrop.hidden = true;
-      }, 280);
-      if (restoreFocus && drawerReturnFocus instanceof HTMLElement) {
-        drawerReturnFocus.focus();
-      }
+    const wasOpen = drawer.classList.contains("is-open") || !drawerBackdrop.hidden;
+    drawer.classList.remove("is-open", "open", "active");
+    drawerBackdrop.classList.remove("is-open", "open", "active");
+    drawer.setAttribute("aria-hidden", "true");
+    drawer.removeAttribute("aria-modal");
+    drawerBackdrop.hidden = true;
+    document.body.style.overflow = "";
+    document.querySelectorAll(".drawer-trigger").forEach((button) => button.setAttribute("aria-expanded", "false"));
+    if (wasOpen && restoreFocus && drawerReturnFocus instanceof HTMLElement) {
+      drawerReturnFocus.focus();
     }
   }
 
@@ -2374,6 +2377,53 @@
       xurma_safe_transactions: []
     };
 
+    function isQuotaExceededError(error) {
+      return Boolean(error && (error.name === "QuotaExceededError" || error.code === 22 || error.code === 1014));
+    }
+
+    function clearNonEssentialStorageCaches() {
+      const removable = [];
+      for (let index = 0; index < localStorage.length; index += 1) {
+        const key = localStorage.key(index);
+        if (key === "xurma_auto_backup_snapshot" || key === "xurma_feedback" || key?.startsWith("xurma_cloud_cached_profile_")) {
+          removable.push(key);
+        }
+      }
+      removable.forEach((key) => localStorage.removeItem(key));
+      if (removable.length) mirrorStorageValues({}, removable);
+    }
+
+    function compactStorageValue(key, value, force = false) {
+      if (typeof value !== "string" || (!force && value.length < 200000)) return value;
+      if (key !== "xurma_products" && key !== "xurma_store_settings") return value;
+      try {
+        const parsed = JSON.parse(value);
+        const stripDataUrl = (item) => typeof item === "string" && item.startsWith("data:") ? "" : item;
+        if (key === "xurma_products" && Array.isArray(parsed)) {
+          return JSON.stringify(parsed.map((product) => ({ ...product, image: stripDataUrl(product.image) })));
+        }
+        if (key === "xurma_store_settings" && parsed && typeof parsed === "object") {
+          return JSON.stringify({ ...parsed, logoDataUrl: stripDataUrl(parsed.logoDataUrl) });
+        }
+      } catch (error) {
+        return value;
+      }
+      return value;
+    }
+
+    function setLocalStorageWithQuotaRetry(key, value) {
+      const compacted = compactStorageValue(key, value);
+      try {
+        localStorage.setItem(key, compacted);
+        return true;
+      } catch (error) {
+        if (!isQuotaExceededError(error)) throw error;
+        clearNonEssentialStorageCaches();
+        localStorage.setItem(key, compactStorageValue(key, value, true));
+        return true;
+      }
+    }
+
     function storageFailure(error, message) {
       console.error("XURMA SALE localStorage error:", error);
       showToast(message);
@@ -2383,7 +2433,7 @@
       try {
         const stored = localStorage.getItem(key);
         if (stored === null) {
-          localStorage.setItem(key, JSON.stringify(fallback));
+          setLocalStorageWithQuotaRetry(key, JSON.stringify(fallback));
           return clone(fallback);
         }
         const parsed = JSON.parse(stored);
@@ -2422,7 +2472,7 @@
         return false;
       }
       try {
-        localStorage.setItem(key, JSON.stringify(nextValue));
+        setLocalStorageWithQuotaRetry(key, JSON.stringify(nextValue));
         mirrorStorageValues({ [key]: JSON.stringify(nextValue) });
         moduleState[stateKey] = nextValue;
         syncActiveStoreProfileData();
@@ -2440,7 +2490,7 @@
       try {
         Object.keys(values).forEach((key) => previous.set(key, localStorage.getItem(key)));
         Object.entries(values).forEach(([key, value]) => {
-          localStorage.setItem(key, value);
+          setLocalStorageWithQuotaRetry(key, value);
           written.push(key);
         });
         mirrorStorageValues(values);
@@ -2705,7 +2755,7 @@
       storageFailure(error, "دراوی هەژمارەکە نەتوانرا بخوێندرێتەوە.");
     }
     try {
-      const validPlans = new Set(["free", "monthly", "semiannual", "annual"]);
+      const validPlans = new Set(["free", "trial", "monthly", "semiannual", "annual"]);
       const storedPlan = localStorage.getItem("xurma_plan");
       moduleState.plan = validPlans.has(storedPlan) ? storedPlan : "annual";
       moduleState.isPro = moduleState.plan !== "free";
@@ -3090,7 +3140,7 @@
       return `${formatDisplayMoney(value)} ${currencySymbol()}`;
     }
 
-    const planRank = { free: 0, monthly: 1, semiannual: 2, annual: 3 };
+    const planRank = { free: 0, monthly: 1, semiannual: 2, annual: 3, trial: 3 };
     function hasPlan(minimumPlan) {
       return (planRank[moduleState.plan] || 0) >= planRank[minimumPlan];
     }
@@ -3437,7 +3487,7 @@
       try {
         allKeys.forEach((key) => previous.set(key, localStorage.getItem(key)));
         removeKeys.forEach((key) => localStorage.removeItem(key));
-        Object.entries(values).forEach(([key, value]) => localStorage.setItem(key, value));
+        Object.entries(values).forEach(([key, value]) => setLocalStorageWithQuotaRetry(key, value));
         mirrorStorageValues(values, removeKeys);
         syncActiveStoreProfileData();
         return true;
@@ -4254,7 +4304,7 @@
     }
 
     function getSubscriptionPlanKey(profile) {
-      const planType = String(profile.plan_type || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+      const planType = String(profile.plan_type ?? profile.subscription_plan ?? profile.tier ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
       const planKeys = {
         trial: "trial", trialing: "trial", "7_day_trial": "trial", trial_7_days: "trial",
         free: "free", monthly: "monthly", month: "monthly", "1_month": "monthly",
@@ -4309,7 +4359,7 @@
           ? "هەژمارەکەت بەهۆی وەستاندنەوە دەستی پێ ناگات."
           : "ماوەی بەشدارییەکەت بەسەرچووە.";
       }
-      moduleState.plan = isAdmin || planKey === "trial" ? "annual" : (planKey in planRank ? planKey : "free");
+      moduleState.plan = isAdmin ? "annual" : (planKey in planRank ? planKey : "free");
       moduleState.isPro = moduleState.plan !== "free";
       renderSubscriptionPlans();
     }
@@ -4575,6 +4625,9 @@
     }
 
     function resetAuthenticatedState() {
+      closeDrawer(false);
+      drawerModalBackdrop.hidden = true;
+      document.body.style.overflow = "";
       authLoadGeneration += 1;
       authLoadPromise = null;
       authLoadUserId = "";
@@ -5547,7 +5600,7 @@
       const toggle = byId("drawer-pro-toggle");
       if (toggle) {
         toggle.hidden = currentAuthProfile?.is_admin !== true;
-        const shortLabels = { free: "FREE", monthly: "1M", semiannual: "6M", annual: "12M" };
+        const shortLabels = { free: "FREE", trial: "TRIAL", monthly: "1M", semiannual: "6M", annual: "12M" };
         toggle.setAttribute("aria-pressed", String(moduleState.plan !== "free"));
         toggle.setAttribute("aria-label", `${translate("changePlan")} ${localizedPlanName(moduleState.plan)}`);
         toggle.innerHTML = `${moduleState.plan === "free" ? '<i class="ph-bold ph-lock-key" aria-hidden="true"></i>' : '<i class="ph-bold ph-check" aria-hidden="true"></i>'}<span>${shortLabels[moduleState.plan]}</span>`;
@@ -8920,7 +8973,7 @@
     const proToggle = byId("drawer-pro-toggle");
     function updateProControl() {
       proToggle.hidden = currentAuthProfile?.is_admin !== true;
-      const shortLabels = { free: "FREE", monthly: "1M", semiannual: "6M", annual: "12M" };
+      const shortLabels = { free: "FREE", trial: "TRIAL", monthly: "1M", semiannual: "6M", annual: "12M" };
       proToggle.setAttribute("aria-pressed", String(moduleState.plan !== "free"));
       proToggle.setAttribute("aria-label", `${translate("changePlan")} ${localizedPlanName(moduleState.plan)}`);
       proToggle.innerHTML = `${moduleState.plan === "free" ? '<i class="ph-bold ph-lock-key" aria-hidden="true"></i>' : '<i class="ph-bold ph-check" aria-hidden="true"></i>'}<span>${shortLabels[moduleState.plan]}</span>`;

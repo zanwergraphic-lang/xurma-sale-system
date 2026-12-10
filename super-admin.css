@@ -363,7 +363,7 @@
 .module-lock-badge {
   position: absolute;
   top: 8px;
-  left: 8px;
+  inset-inline-start: 8px;
   display: grid;
   width: 24px;
   height: 24px;

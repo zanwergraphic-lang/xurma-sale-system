@@ -59,7 +59,7 @@ html {
   min-height: 100%;
   background: var(--bg-app);
   color-scheme: light;
-  touch-action: pan-x pan-y;
+  touch-action: manipulation;
   overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
 }
@@ -77,9 +77,41 @@ body {
   background: var(--bg-app);
   font-size: 16px;
   line-height: 1.6;
-  touch-action: pan-x pan-y;
+  touch-action: manipulation;
   overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
+}
+
+@media (max-width: 768px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+[dir="ltr"] #screen-customers .module-fab,
+[dir="ltr"] #screen-installments .module-fab,
+[dir="ltr"] #screen-debts .module-fab,
+[dir="ltr"] #screen-safe .module-fab {
+  right: 24px;
+  left: auto;
+}
+
+[dir="ltr"] .module-fab {
+  right: 20px;
+  left: auto;
+}
+
+[dir="ltr"] button,
+[dir="ltr"] .desktop-nav button,
+[dir="ltr"] .bottom-nav button,
+[dir="ltr"] .module-header,
+[dir="ltr"] .module-toolbar,
+[dir="ltr"] .badge,
+[dir="ltr"] .inventory-pill {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 button,
