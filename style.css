@@ -5191,6 +5191,11 @@ button.customer-stat {
 }
 
 @media print {
+  @page {
+    size: 58mm auto;
+    margin: 3mm;
+  }
+
   body,
   .app-frame,
   .screen {
@@ -8380,6 +8385,25 @@ html[dir="ltr"] .settings-switch-row input:checked + .settings-switch::after {
 
   body[data-print-target] .receipt-document {
     color: #111 !important;
+    width: 58mm;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+    direction: rtl;
+  }
+
+  body[data-print-target] .receipt-document table {
+    table-layout: fixed;
+    width: 100%;
+    direction: rtl;
+  }
+
+  body[data-print-target] .receipt-document th,
+  body[data-print-target] .receipt-document td {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    padding-inline: 2px;
   }
 
   body[data-print-target] .installment-receipt-facts span,

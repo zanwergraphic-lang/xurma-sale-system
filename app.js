@@ -2425,6 +2425,7 @@
         localStorage.setItem(key, JSON.stringify(nextValue));
         mirrorStorageValues({ [key]: JSON.stringify(nextValue) });
         moduleState[stateKey] = nextValue;
+        syncActiveStoreProfileData();
         queueCloudSync();
         return true;
       } catch (error) {
@@ -2443,6 +2444,7 @@
           written.push(key);
         });
         mirrorStorageValues(values);
+        syncActiveStoreProfileData();
         queueCloudSync();
         return true;
       } catch (error) {
@@ -2489,15 +2491,15 @@
         } catch (error) {
           return false;
         }
-        if (key === "xurma_delete_master_password") {
-          try {
-            const verifier = JSON.parse(value);
-            return Boolean(verifier && typeof verifier === "object" && !Array.isArray(verifier) &&
-              ((verifier.hash === "" && verifier.salt === "") ||
-                (/^[\da-f]{64}$/i.test(verifier.hash || "") && /^[\da-f]{32}$/i.test(verifier.salt || ""))));
-          } catch (error) {
-            return false;
-          }
+      }
+      if (key === "xurma_delete_master_password") {
+        try {
+          const verifier = JSON.parse(value);
+          return Boolean(verifier && typeof verifier === "object" && !Array.isArray(verifier) &&
+            ((verifier.hash === "" && verifier.salt === "") ||
+              (/^[\da-f]{64}$/i.test(verifier.hash || "") && /^[\da-f]{32}$/i.test(verifier.salt || ""))));
+        } catch (error) {
+          return false;
         }
       }
       if (criticalArrayStorageKeys.has(key)) {
@@ -2904,7 +2906,7 @@
         renderReports();
         if (!screens.customerDetails.hidden && moduleState.selectedCustomerId) renderCustomerDetails();
         ["product-profit", "daily-eod-sales-total", "daily-eod-cash-total", "daily-eod-credit-total",
-          "daily-eod-net-profit", "daily-eod-purchases-total", "daily-eod-safe-balance"]
+          "daily-eod-net-profit", "daily-eod-purchases-total", "daily-eod-safe-balance", "daily-eod-reconciliation"]
           .forEach((id) => { if (byId(id)) byId(id).textContent = ""; });
         const dailySummary = byId("sheet-daily-eod-summary");
         if (dailySummary && !dailySummary.hidden) closeModal(dailySummary);
@@ -3233,6 +3235,23 @@
     let activeDailyEodSummary = null;
     let dailyEodStorageErrorReported = false;
 
+    function syncActiveStoreProfileData() {
+      if (!activeStoreProfileId || !Array.isArray(storeProfiles) || !storeProfiles.length) return;
+      const activeProfile = storeProfiles.find((profile) => profile.id === activeStoreProfileId);
+      if (!activeProfile) return;
+      const nextData = collectStoreData();
+      const nextProfiles = storeProfiles.map((profile) =>
+        profile.id === activeStoreProfileId ? { ...profile, data: nextData } : profile
+      );
+      storeProfiles = nextProfiles;
+      try {
+        localStorage.setItem(storeProfilesStorageKey(), JSON.stringify(nextProfiles));
+        mirrorStorageValues({ [storeProfilesStorageKey()]: JSON.stringify(nextProfiles) });
+      } catch (error) {
+        console.error("XURMA SALE active store profile sync failed:", error);
+      }
+    }
+
     function clearLocalStoreData() {
       let storageError = null;
       try {
@@ -3420,6 +3439,7 @@
         removeKeys.forEach((key) => localStorage.removeItem(key));
         Object.entries(values).forEach(([key, value]) => localStorage.setItem(key, value));
         mirrorStorageValues(values, removeKeys);
+        syncActiveStoreProfileData();
         return true;
       } catch (error) {
         allKeys.forEach((key) => {
@@ -6107,6 +6127,7 @@
       const nextProducts = moduleState.products.filter((item) => item.id !== product.id);
       if (saveCollection("xurma_products", nextProducts)) {
         moduleState.products = nextProducts;
+        window.logXurmaActivity("Product deleted", product.name, "product");
         renderInventory();
         renderLowStock();
         renderExpiredItems();
@@ -6150,6 +6171,7 @@
       if (saveCollection("xurma_products", nextProducts)) {
         moduleState.products = nextProducts;
         closeModal(byId("sheet-inventory-edit"));
+        window.logXurmaActivity("Product deleted", product.name, "product");
         renderInventory();
         renderLowStock();
         renderExpiredItems();
@@ -6428,13 +6450,16 @@
 
     function receiptMarkup(invoice) {
       const settings = moduleState.storeSettings;
+      const customer = invoice.customerId && moduleState.customers.find((entry) => entry.id === invoice.customerId);
+      const previousDebt = customer ? Math.max(0, directCustomerDebt(customer) - (invoice.paymentMethod === "credit" ? Number(invoice.total) || 0 : 0)) : 0;
+      const remainingDebt = customer ? directCustomerDebt(customer) : 0;
       const invoiceDateLabel = formatIraqDateOrDateTime(invoice.timestamp || invoice.date);
       const items = (invoice.items || []).map((item) =>
         `<tr><td>${escapeHtml(item.name)}</td><td>${formatMoney(item.quantity)}</td><td>${formatDisplayMoney(item.unitPrice || item.price || 0)}</td><td>${formatDisplayMoney(Number(item.quantity) * Number(item.unitPrice || item.price || 0))}</td></tr>`
       ).join("");
       const payment = translate(invoice.paymentMethod === "credit" ? "credit" : "cash");
       const direction = document.documentElement.dir;
-      return `<article class="receipt-document" dir="${direction}"><header>${settings.logoDataUrl ? `<img src="${escapeHtml(settings.logoDataUrl)}" alt="">` : ""}<h1>${escapeHtml(settings.companyName || "XURMA SALE")}</h1><p>${escapeHtml(settings.address || "")}</p><p>${escapeHtml([settings.phone1, settings.phone2].filter(Boolean).join(" · "))}</p></header><h2>${translate("receiptSale")}</h2><p>${translate("invoiceNumber")}: ${escapeHtml(invoice.invoiceNumber || invoice.number || "")}</p><p>${translate("customerName")}: ${escapeHtml(invoice.customerName || translate("unknownCustomer"))}</p><p>${translate("employee")}: ${escapeHtml(invoice.createdBy || translate("owner"))}</p><p>${translate("date")}: ${escapeHtml(invoiceDateLabel)}</p><table><thead><tr><th>${translate("product")}</th><th>${translate("quantity")}</th><th>${translate("price")}</th><th>${translate("lineTotal")}</th></tr></thead><tbody>${items}</tbody></table><p>${translate("totalProducts")}: ${formatDisplayMoney(invoice.subtotal || invoice.total)} ${currencySymbol()}</p><p>${translate("discount")}: ${formatDisplayMoney(invoice.discount || 0)} ${currencySymbol()}</p><p>${translate("tax")}: ${formatDisplayMoney(invoice.taxAmount || 0)} ${currencySymbol()}</p><strong class="receipt-total">${translate("grandTotal")}: ${formatDisplayMoney(invoice.total)} ${currencySymbol()}</strong><p>${translate("payment")}: ${payment}</p><footer>${escapeHtml(settings.companyBio || "")}</footer></article>`;
+      return `<article class="receipt-document" dir="${direction}"><header>${settings.logoDataUrl ? `<img src="${escapeHtml(settings.logoDataUrl)}" alt="">` : ""}<h1>${escapeHtml(settings.companyName || "XURMA SALE")}</h1><p>${escapeHtml(settings.address || "")}</p><p>${escapeHtml([settings.phone1, settings.phone2].filter(Boolean).join(" · "))}</p></header><h2>${translate("receiptSale")}</h2><p>${translate("invoiceNumber")}: ${escapeHtml(invoice.invoiceNumber || invoice.number || "")}</p><p>${translate("customerName")}: ${escapeHtml(invoice.customerName || translate("unknownCustomer"))}</p><p>${translate("employee")}: ${escapeHtml(invoice.createdBy || translate("owner"))}</p><p>${translate("date")}: ${escapeHtml(invoiceDateLabel)}</p>${customer ? `<p>قەرزی پێشوو: ${formatDisplayMoney(previousDebt)} ${currencySymbol()}</p><p>قەرزی ماوە: ${formatDisplayMoney(remainingDebt)} ${currencySymbol()}</p>` : ""}<table><thead><tr><th>${translate("product")}</th><th>${translate("quantity")}</th><th>${translate("price")}</th><th>${translate("lineTotal")}</th></tr></thead><tbody>${items}</tbody></table><p>${translate("totalProducts")}: ${formatDisplayMoney(invoice.subtotal || invoice.total)} ${currencySymbol()}</p><p>${translate("discount")}: ${formatDisplayMoney(invoice.discount || 0)} ${currencySymbol()}</p><p>${translate("tax")}: ${formatDisplayMoney(invoice.taxAmount || 0)} ${currencySymbol()}</p><strong class="receipt-total">${translate("grandTotal")}: ${formatDisplayMoney(invoice.total)} ${currencySymbol()}</strong><p>${translate("payment")}: ${payment}</p><footer>${escapeHtml(settings.companyBio || "")}</footer></article>`;
     }
 
     function escapeHtml(value) {
@@ -6568,7 +6593,8 @@
           note: `فرۆشتن ${invoiceNumber}`,
           date: invoice.date,
           timestamp: invoice.timestamp,
-          invoiceId: invoice.id
+          invoiceId: invoice.id,
+          createdBy: activeSession.name
         }, ...moduleState.safeTransactions];
         nextValues.xurma_safe_balance = String(nextBalance);
         nextValues.xurma_safe_transactions = JSON.stringify(nextTransactions);
@@ -6796,7 +6822,8 @@
         notes: byId("pos-new-customer-notes").value.trim(),
         openingDebt: 0,
         balanceAdjustment: 0,
-        createdAt: getIraqNow().toISOString()
+        createdAt: getIraqNow().toISOString(),
+        createdBy: activeSession.name
       };
       const nextCustomers = [customer, ...moduleState.customers];
       if (saveCollection("xurma_customers", nextCustomers)) {
@@ -7432,7 +7459,8 @@
           amount: Number(invoice.total) || 0,
           note: `گەڕاندنەوەی پسووڵە ${invoice.invoiceNumber || invoice.number || ""}`,
           invoiceId: invoice.id,
-          date: now
+          date: now,
+          createdBy: activeSession.name
         }, ...moduleState.debtsLedger];
         values.xurma_debts_ledger = JSON.stringify(nextDebtsLedger);
       }
@@ -7442,12 +7470,13 @@
         nextBalance -= Number(invoice.total);
         nextTransactions = [{
           id: makeId("safe-transaction"),
-          type: "withdrawal",
+          type: "withdraw",
           amount: Number(invoice.total),
           note: `گەڕاندنەوەی فرۆشتن ${invoice.invoiceNumber || invoice.number || ""}`,
           date: todayISO(),
           timestamp: now,
-          invoiceId: invoice.id
+          invoiceId: invoice.id,
+          createdBy: activeSession.name
         }, ...moduleState.safeTransactions];
         values.xurma_safe_balance = String(nextBalance);
         values.xurma_safe_transactions = JSON.stringify(nextTransactions);
@@ -7760,6 +7789,7 @@
         title: String(title || "").trim(),
         detail: String(detail || "").trim(),
         category: String(category || "system"),
+        createdBy: activeSession.name,
         timestamp: getIraqNow().toISOString()
       };
       if (!entry.title) {
@@ -8404,6 +8434,21 @@
       const dailyExpenses = moduleState.expenses.reduce((sum, expense) =>
         sum + (dailyEodRecordDate(expense) === date ? Math.max(0, Number(expense.amount) || 0) : 0), 0
       );
+      const dailyTransactions = moduleState.safeTransactions.filter((transaction) => dailyEodRecordDate(transaction) === date);
+      const manualDeposits = dailyTransactions.reduce((sum, transaction) =>
+        sum + (transaction.type === "deposit" && !transaction.invoiceId && !transaction.debtId && !transaction.installmentId ? Number(transaction.amount) || 0 : 0), 0
+      );
+      const cashReturns = dailyTransactions.reduce((sum, transaction) =>
+        sum + (transaction.type === "withdraw" && transaction.invoiceId ? Number(transaction.amount) || 0 : 0), 0
+      );
+      const manualWithdrawals = dailyTransactions.reduce((sum, transaction) =>
+        sum + (transaction.type === "withdraw" && !transaction.invoiceId && !transaction.expenseId && !transaction.purchaseId && !transaction.supplierId && !transaction.debtId && !transaction.installmentId ? Number(transaction.amount) || 0 : 0), 0
+      );
+      const expectedCashMovement = cashSales + debtCollected + installmentsCollected + manualDeposits - dailyExpenses - cashReturns - manualWithdrawals;
+      const actualCashMovement = dailyTransactions.reduce((sum, transaction) =>
+        sum + (transaction.type === "deposit" ? Number(transaction.amount) || 0 : -(Number(transaction.amount) || 0)), 0
+      );
+      const reconciliationDifference = actualCashMovement - expectedCashMovement;
       const amount = (value) => `${formatDisplayMoney(value)} ${currencySymbol()}`;
 
       byId("daily-eod-shop-name").textContent = moduleState.storeSettings.companyName || "XURMA SALE";
@@ -8417,6 +8462,7 @@
       byId("daily-eod-installments-collected").textContent = amount(installmentsCollected);
       byId("daily-eod-purchases-total").textContent = amount(purchases);
       byId("daily-eod-safe-balance").textContent = amount(moduleState.safeBalance);
+      byId("daily-eod-reconciliation").textContent = amount(reconciliationDifference);
       byId("daily-eod-low-stock-count").textContent = formatMoney(lowStockCount);
     }
 
@@ -9100,6 +9146,7 @@
       const nextCustomers = moduleState.customers.filter((item) => item.id !== customer.id);
       if (saveCollection("xurma_customers", nextCustomers)) {
         moduleState.selectedCustomerId = null;
+        window.logXurmaActivity("Customer deleted", customer.name, "customer");
         renderCustomers();
         showScreen("customers");
         showToast("کڕیارەکە سڕایەوە.");
@@ -10645,12 +10692,13 @@
         nextBalance -= total;
         nextTransactions = [{
           id: makeId("safe-transaction"),
-          type: "withdrawal",
+          type: "withdraw",
           amount: total,
           note: `کڕینی ${purchase.itemName} ${purchase.number}`,
           date,
           timestamp: now,
-          purchaseId: purchase.id
+          purchaseId: purchase.id,
+          createdBy: activeSession.name
         }, ...moduleState.safeTransactions];
         values.xurma_safe_balance = String(nextBalance);
         values.xurma_safe_transactions = JSON.stringify(nextTransactions);
@@ -10711,12 +10759,13 @@
       const nextBalance = moduleState.safeBalance - amount;
       const nextTransactions = [{
         id: makeId("safe-transaction"),
-        type: "withdrawal",
+        type: "withdraw",
         amount,
         note: `پارەدان بە دابینکەر: ${supplier.name}`,
         date: todayISO(),
         timestamp: now,
-        supplierId: supplier.id
+        supplierId: supplier.id,
+        createdBy: activeSession.name
       }, ...moduleState.safeTransactions];
       if (persistValuesAtomically({
         xurma_purchases: JSON.stringify(nextPurchases),
@@ -11107,7 +11156,8 @@
         amount,
         date,
         note: byId("safe-note").value.trim(),
-        createdAt: getIraqNow().toISOString()
+        createdAt: getIraqNow().toISOString(),
+        createdBy: activeSession.name
       };
       const nextTransactions = [transaction, ...moduleState.safeTransactions];
       if (persistValuesAtomically({
@@ -11282,12 +11332,13 @@
         nextBalance -= total;
         nextTransactions = [{
           id: makeId("safe-transaction"),
-          type: "withdrawal",
+          type: "withdraw",
           amount: total,
           note: `کڕینی کۆگا: ${product.name}`,
           date: todayISO(),
           timestamp: now,
-          purchaseId: purchase.id
+          purchaseId: purchase.id,
+          createdBy: activeSession.name
         }, ...moduleState.safeTransactions];
         values.xurma_purchases = JSON.stringify(nextPurchases);
         values.xurma_safe_balance = String(nextBalance);
@@ -11593,6 +11644,7 @@
         const nextCities = moduleState.deliveryCities.filter((item) => item.id !== city.id);
         if (saveCollection("xurma_delivery_cities", nextCities)) {
           moduleState.deliveryCities = nextCities;
+          window.logXurmaActivity("Delivery city deleted", city.name, "system");
           renderDeliveryCities();
           showToast("شاری گەیاندن سڕایەوە.");
         }
