@@ -1778,7 +1778,7 @@
 
   function syncThemeLogos(theme) {
     document.querySelectorAll("img[data-theme-logo]").forEach((img) => {
-      img.src = theme === "dark" ? "logo4.png" : "logo5.png";
+      img.src = theme === "dark" ? "/assets/logo4.png" : "/assets/logo5.png";
     });
   }
 

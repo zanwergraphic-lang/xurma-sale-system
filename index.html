@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ku" dir="rtl" data-theme="light">
   <head>
+    <link rel="manifest" href="/manifest.webmanifest">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#f8f7f5">
@@ -45,13 +46,16 @@
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/duotone/style.css">
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
-    <link rel="stylesheet" href="style.css?v=13">
-    <link rel="stylesheet" href="super-admin.css">
+    <link rel="stylesheet" href="/src/styles/base.css">
+    <link rel="stylesheet" href="/src/styles/layout.css">
+    <link rel="stylesheet" href="/src/styles/components.css">
+    <link rel="stylesheet" href="/src/styles/ltr.css">
+    <link rel="stylesheet" href="/src/styles/super-admin.css">
+    <link rel="stylesheet" href="/src/styles/print.css" media="print">
     <script src="https://unpkg.com/lucide@latest" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
-    <script src="app.js?v=11" defer></script>
-    <script src="super-admin.js?v=2" defer></script>
+    <script type="module" src="/src/main.js"></script>
   </head>
   <body>
     <main class="app-frame" id="app">
@@ -109,7 +113,7 @@
       </aside>
       <section class="screen splash-screen is-visible" id="splash-screen" aria-label="پێشوازی">
         <div class="splash-content">
-          <img class="splash-logo" src="logo2.png" alt="XURMA SALE">
+          <img class="splash-logo" src="/assets/logo2.png" alt="XURMA SALE">
         </div>
         <span class="splash-version">XURMA DIGITAL · 01</span>
       </section>
@@ -118,7 +122,7 @@
         <div class="setup-content">
           <header class="setup-header">
             <a class="small-brand" href="#" aria-label="XURMA SALE">
-              <img src="logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
+              <img src="/assets/logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
             </a>
             <span class="step-kicker">بەخێربێیت <span>01 / 03</span></span>
           </header>
@@ -165,7 +169,7 @@
       <section class="screen onboarding-screen" id="onboarding-screen" aria-label="پێشەکی ئەپ" hidden>
         <header class="flow-header">
           <a class="small-brand" href="#" aria-label="XURMA SALE">
-            <img src="logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
+              <img src="/assets/logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
           </a>
           <button class="text-button" id="skip-onboarding" type="button">بازدانەوە <i data-lucide="arrow-left"></i></button>
         </header>
@@ -188,7 +192,7 @@
         <header class="flow-header">
           <button class="back-button" id="survey-back" type="button" aria-label="گەڕانەوە"><i data-lucide="arrow-right"></i></button>
           <a class="small-brand" href="#" aria-label="XURMA SALE">
-            <img src="logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
+              <img src="/assets/logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
           </a>
           <span class="step-kicker">ڕێکخستنی سەرەتایی</span>
         </header>
@@ -211,7 +215,7 @@
       <section class="screen auth-screen" id="login-screen" aria-labelledby="login-title" hidden>
         <div class="auth-shell">
           <a class="auth-brand" href="#" aria-label="XURMA SALE">
-            <img src="logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
+            <img src="/assets/logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
           </a>
           <div class="auth-card">
             <span class="auth-kicker" data-i18n="loginWelcome">بەخێربێیتەوە</span>
@@ -230,7 +234,7 @@
           </div>
           <aside class="auth-showcase" aria-label="XURMA SALE">
             <div class="auth-showcase-brand">
-              <img src="logo4.png" alt="XURMA SALE" class="auth-showcase-logo" data-theme-logo>
+              <img src="/assets/logo4.png" alt="XURMA SALE" class="auth-showcase-logo" data-theme-logo>
               <span>by Xurma Digital</span>
             </div>
             <div class="auth-showcase-copy">
@@ -256,7 +260,7 @@
       <section class="screen auth-screen" id="signup-screen" aria-labelledby="signup-title" hidden>
         <div class="auth-shell">
           <a class="auth-brand" href="#" aria-label="XURMA SALE">
-            <img src="logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
+              <img src="/assets/logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
           </a>
           <div class="auth-card">
             <span class="auth-kicker" data-i18n="storeAccount">هەژماری فرۆشگاکەت</span>
@@ -282,7 +286,7 @@
           </div>
           <aside class="auth-showcase" aria-label="XURMA SALE">
             <div class="auth-showcase-brand">
-              <img src="logo4.png" alt="XURMA SALE" class="auth-showcase-logo" data-theme-logo>
+              <img src="/assets/logo4.png" alt="XURMA SALE" class="auth-showcase-logo" data-theme-logo>
               <span>by Xurma Digital</span>
             </div>
             <div class="auth-showcase-copy">
@@ -308,7 +312,7 @@
       <section class="screen auth-screen auth-reset-password-screen" id="reset-password-screen" aria-labelledby="reset-password-title" hidden>
         <div class="auth-shell">
           <a class="auth-brand" href="#" aria-label="XURMA SALE">
-            <img src="logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
+              <img src="/assets/logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
           </a>
           <div class="auth-card">
             <span class="auth-kicker">پاراستنی هەژمار</span>
@@ -336,7 +340,7 @@
             <button class="session-switch-button" type="button" data-session-switch-open aria-label="گۆڕینی بەکارهێنەر"><span class="sr-only" data-active-session-name>خاوەن کار</span><svg class="session-switch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20v-1a6 6 0 0 1 6-6h2"></path><path d="M16 14h5m-2-2 2 2-2 2"></path><path d="M21 19h-5m2-2-2 2 2 2"></path></svg></button>
           </div>
           <a class="dashboard-brand" href="#" aria-label="XURMA SALE - سەرەکی">
-            <img src="logo4.png" alt="XURMA SALE" class="dashboard-brand-logo" data-theme-logo>
+              <img src="/assets/logo4.png" alt="XURMA SALE" class="dashboard-brand-logo" data-theme-logo>
           </a>
         </header>
 
@@ -498,7 +502,7 @@
             <h2 id="drawer-modal-title"></h2>
             <p class="drawer-modal-copy" id="drawer-modal-copy"></p>
             <div class="developer-brand" id="developer-brand" hidden>
-              <img src="logo6.png" alt="Xurma Digital" class="developer-brand-mark">
+              <img src="/assets/logo6.png" alt="Xurma Digital" class="developer-brand-mark">
               <strong>XURMA DIGITAL</strong>
               <small>Creator &amp; Developer</small>
             </div>
@@ -594,7 +598,7 @@
       <section class="screen module-screen drawer-module-screen" id="screen-about-app" aria-labelledby="about-app-title" hidden>
         <header class="module-header"><button class="module-back" type="button" data-drawer-back aria-label="گەڕانەوە"><i class="ph-bold ph-arrow-right" aria-hidden="true"></i></button><h1 id="about-app-title">دەربارەی بەرنامە</h1><span class="module-header-spacer" aria-hidden="true"></span></header>
         <div class="module-scroll drawer-module-scroll"><article class="about-card about-app-card">
-          <span class="about-app-mark" aria-hidden="true"><img src="logo2.png" alt=""></span>
+          <span class="about-app-mark" aria-hidden="true"><img src="/assets/logo2.png" alt=""></span>
           <small class="about-version">وەشان 2.4.0</small><h2>XURMA SALE</h2>
           <p>XURMA SALE سیستەمێکی فرۆشتنی ئۆفلاینە بۆ بەڕێوەبردنی کۆگا و فرۆشتن، چاودێریکردنی قازانج، قیست و قەرز، ئاگادارکردنەوەی کاڵا و پاراستنی داتا بە باکئەپێکی ناوخۆیی.</p>
           <h3>پەیوەندیمان بکە لە ڕێگەی</h3><a class="about-phone-link" href="tel:07708884226"><i class="ph-duotone ph-phone" aria-hidden="true"></i> <span dir="ltr">07708884226</span></a>
@@ -605,7 +609,7 @@
       <section class="screen module-screen drawer-module-screen" id="screen-about-dev" aria-labelledby="about-dev-title" hidden>
         <header class="module-header"><button class="module-back" type="button" data-drawer-back aria-label="گەڕانەوە"><i class="ph-bold ph-arrow-right" aria-hidden="true"></i></button><h1 id="about-dev-title">دەربارەی گەشەپێدەران</h1><span class="module-header-spacer" aria-hidden="true"></span></header>
         <div class="module-scroll drawer-module-scroll"><article class="about-card about-dev-card">
-          <span class="developer-emblem" aria-hidden="true"><img src="logo6.png" alt=""></span>
+          <span class="developer-emblem" aria-hidden="true"><img src="/assets/logo6.png" alt=""></span>
           <h2>XURMA DIGITAL</h2><p>ستۆدیۆیەکی تایبەتمەندین لە دروستکردنی ئەپی مۆبایل، وێبسایت، سیستەمی داتابەیس، چارەسەری POS و دیزاینی UI/UX. ئامانجمان دروستکردنی چارەسەری دیجیتاڵی بەسوود و بەکارهێنانی ئاسانە.</p>
           <a class="about-phone-link" href="tel:07708884226"><i class="ph-duotone ph-phone" aria-hidden="true"></i> <span dir="ltr">07708884226</span></a>
           <h3>ئێمە لە سۆشیاڵ میدیا</h3>
@@ -630,7 +634,7 @@
               </div>
               <button class="subscription-tutorial" type="button" id="subscription-help">فێرکاری بەشداریکردن</button>
             </div>
-            <img src="logo2.png" alt="XURMA SALE" class="subscription-app-mark">
+            <img src="/assets/logo2.png" alt="XURMA SALE" class="subscription-app-mark">
             <h1 id="subscriptions-title">زیاتر لە هەژمار و دراوێک بەکاربهێنە و فرۆشگای ئۆنلاینت دروست بکە</h1>
             <p>بەشداری لە پلانەکان بکە و سوودمەند بە لە سەرجەم تایبەتمەندییەکان</p>
             <section class="subscription-progress-card" id="subscription-progress-card" data-health="high" aria-label="دۆخی بەشداری">
@@ -1858,7 +1862,7 @@
       <section class="screen auth-screen auth-verify-otp-screen" id="verify-otp-screen" aria-labelledby="verify-otp-title" hidden>
         <div class="auth-shell">
           <a class="auth-brand" href="#" aria-label="XURMA SALE">
-            <img src="logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
+            <img src="/assets/logo4.png" alt="XURMA SALE" class="header-logo" data-theme-logo>
           </a>
           <div class="auth-card">
             <span class="auth-kicker">پاراستنی هەژمار</span>

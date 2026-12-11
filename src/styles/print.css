@@ -1,0 +1,6 @@
+@media print {
+  @page { margin: 0; }
+  body { direction: rtl; }
+  .thermal-receipt, [data-receipt] { width: 58mm; max-width: 80mm; direction: rtl; }
+  @media (min-width: 70mm) { .thermal-receipt, [data-receipt] { width: 80mm; } }
+}

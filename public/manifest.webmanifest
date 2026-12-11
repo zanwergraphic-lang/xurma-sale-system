@@ -1,0 +1,16 @@
+{
+  "name": "XURMA SALE",
+  "short_name": "XURMA SALE",
+  "description": "Offline-first point of sale and store management",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f8fa",
+  "theme_color": "#0f766e",
+  "lang": "ku",
+  "dir": "rtl",
+  "icons": [
+    { "src": "/assets/logo2.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/assets/logo4.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

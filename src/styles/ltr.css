@@ -1,0 +1,2 @@
+html[dir="ltr"] .icon, html[dir="ltr"] [data-icon] { margin-inline-end: .35rem; margin-inline-start: 0; }
+html[dir="ltr"] .drawer, html[dir="ltr"] [data-drawer] { inset-inline-start: 0; inset-inline-end: auto; }
