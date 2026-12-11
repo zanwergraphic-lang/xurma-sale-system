@@ -6054,7 +6054,7 @@
         const details = node("div", "inventory-product-details");
         details.append(
           node("strong", "", product.name),
-          node("span", "inventory-subtitle", `${product.barcode || "بێ بارکۆد"} · ${productCategory(product)}`)
+          node("span", "inventory-subtitle", `${productCategory(product)} · ${product.barcode || "بێ بارکۆد"}`)
         );
         const stock = productStock(product);
         const lowThreshold = Number(moduleState.storeSettings.lowStockThreshold);
@@ -6356,9 +6356,14 @@
         const avatar = node("span", "pos-customer-avatar");
         avatar.innerHTML = '<i class="ph-duotone ph-user" aria-hidden="true"></i>';
         const copy = node("span", "pos-customer-option-copy");
-        copy.append(node("strong", "", customer.name), node("small", "", customer.phone || "ژمارەی مۆبایل نییە"));
+        const details = node("span", "pos-customer-option-details");
         const debt = node("span", "pos-customer-debt", `${formatDisplayMoney(customerDebt(customer))} ${currencySymbol()}`);
-        row.append(avatar, copy, debt);
+        details.append(
+          node("small", "", `#${customer.code || 0} · ${customer.phone || "ژمارەی مۆبایل نییە"}`),
+          debt
+        );
+        copy.append(node("strong", "", customer.name), details);
+        row.append(avatar, copy);
         list.append(row);
       });
     }
@@ -6401,7 +6406,11 @@
           const name = node("strong", "", product.name);
           const stock = node("small", "", `${translate("stock")}: ${formatMoney(productStock(product))}`);
           const price = node("b", "", `${formatDisplayMoney(moduleState.posPriceMode === "wholesale" ? Number(product.wholesalePrice || productPrice(product)) : productPrice(product))} ${currencySymbol()}`);
-          card.append(thumb, name, stock, price);
+          const info = node("span", "pos-product-info");
+          const meta = node("span", "pos-product-meta");
+          meta.append(stock, price);
+          info.append(name, meta);
+          card.append(thumb, info);
           grid.append(card);
         });
       }
