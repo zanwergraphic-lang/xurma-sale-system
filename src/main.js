@@ -4,12 +4,14 @@ import "./styles/components.css";
 import "./styles/ltr.css";
 import "./styles/super-admin.css";
 import "./styles/print.css";
+import "./styles/desktop.css";
 import { registerSW } from "virtual:pwa-register";
 import { mountLegacyMarkup } from "./components/LegacyMount.js";
 import { mountSidebar } from "./components/Sidebar.js";
 import { mountMobileDrawer } from "./components/MobileDrawer.js";
 import { mountModals } from "./components/Modals.js";
 import { mountAuthScreens } from "./components/AuthScreens.js";
+import { mountDesktopShell } from "./components/desktopShell.js";
 import { setLocale } from "./core/i18n.js";
 import DashboardPage from "./pages/DashboardPage.js";
 import PosPage from "./pages/PosPage.js";
@@ -39,6 +41,7 @@ mountMobileDrawer();
 mountModals();
 mountAuthScreens();
 [DashboardPage, PosPage, InventoryPage, SalesPage, CustomersPage, DebtsPage, InstallmentsPage, PurchasesPage, ExpensesPage, CashboxPage, ReportsPage, StaffPage, SettingsPage, SubscriptionsPage, SuperAdminPage].forEach((controller) => controller.mount());
+mountDesktopShell();
 
 // The legacy controllers are loaded only after the complete DOM has been mounted.
 // Their behavior remains the compatibility boundary while individual controllers move
