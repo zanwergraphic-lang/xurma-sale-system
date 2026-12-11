@@ -1,4 +1,5 @@
 /* Legacy behavior controller retained during page-by-page extraction. */
+import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
 (() => {
   const IRAQ_TIME_ZONE = "Asia/Baghdad";
   function parseIraqDateInput(dateInput) {
@@ -92,8 +93,10 @@
   window.formatIraqTime = formatIraqTime;
 
   const STORAGE_KEY = "xurma-sale-onboarding-complete";
-  const SUPABASE_URL = "https://qgrdsjisxfmgphcgwrld.supabase.co";
-  const SUPABASE_KEY = "sb_publishable_8iCpQrSoQu_TpzB_N_H5FQ_RfvAecS5";
+  const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
+    || "https://qgrdsjisxfmgphcgwrld.supabase.co";
+  const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
+    || "sb_publishable_8iCpQrSoQu_TpzB_N_H5FQ_RfvAecS5";
   const supabaseClient = window.supabase && typeof window.supabase.createClient === "function"
     ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
     : null;
@@ -4785,13 +4788,19 @@
       event.preventDefault();
       const form = event.currentTarget;
       const submit = byId("login-submit");
+      const turnstileContainer = form.querySelector("[data-turnstile]");
       submit.disabled = true;
       setAuthMessage("login", "چوونەژوورەوە...");
       try {
         if (!supabaseClient) throw new Error("پەیوەندی بە هەوری Supabase بەردەست نییە.");
         const email = new FormData(form).get("email").toString().trim();
         const password = new FormData(form).get("password").toString();
-        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        const captchaToken = await requireTurnstileToken(turnstileContainer);
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
+          email,
+          password,
+          options: { captchaToken }
+        });
         if (error) throw error;
         activeSupabaseSession = Boolean(data.session?.user);
         syncAuthNavigation();
@@ -4800,6 +4809,7 @@
         setAuthMessage("login", formatCloudError(error));
       } finally {
         submit.disabled = false;
+        resetTurnstile(turnstileContainer);
       }
     });
 
@@ -4807,6 +4817,7 @@
       event.preventDefault();
       const form = event.currentTarget;
       const submit = byId("signup-submit");
+      const turnstileContainer = form.querySelector("[data-turnstile]");
       submit.disabled = true;
       setAuthMessage("signup", "هەژمارەکەت دروست دەکرێت...");
       try {
@@ -4818,10 +4829,14 @@
         const phone = formData.get("phone").toString().trim();
         const email = formData.get("email").toString().trim();
         const password = formData.get("password").toString();
+        const captchaToken = await requireTurnstileToken(turnstileContainer);
         const { data, error } = await supabaseClient.auth.signUp({
           email,
           password,
-          options: { data: { shop_name: shopName, business_type: businessType, profession_name: professionName, phone } }
+          options: {
+            captchaToken,
+            data: { shop_name: shopName, business_type: businessType, profession_name: professionName, phone }
+          }
         });
         if (error) throw error;
         if (data.user && data.session) {
@@ -4836,6 +4851,7 @@
         setAuthMessage("signup", formatCloudError(error));
       } finally {
         submit.disabled = false;
+        resetTurnstile(turnstileContainer);
       }
     });
 
@@ -4850,14 +4866,18 @@
 
     byId("forgot-password-form").addEventListener("submit", async (event) => {
       event.preventDefault();
+      const form = event.currentTarget;
       const submit = byId("forgot-password-submit");
+      const turnstileContainer = form.querySelector("[data-turnstile]");
       const email = byId("forgot-password-email").value.trim();
       submit.disabled = true;
       setAuthMessage("forgot-password", "ناردنی کۆد...");
       try {
         if (!supabaseClient) throw new Error("پەیوەندی بە هەوری Supabase بەردەست نییە.");
+        const captchaToken = await requireTurnstileToken(turnstileContainer);
         const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
-          redirectTo: window.location.origin + window.location.pathname
+          redirectTo: window.location.origin + window.location.pathname,
+          captchaToken
         });
         if (error) throw error;
         pendingRecoveryEmail = email;
@@ -4869,6 +4889,7 @@
         setAuthMessage("forgot-password", formatCloudError(error));
       } finally {
         submit.disabled = false;
+        resetTurnstile(turnstileContainer);
       }
     });
 
@@ -4878,8 +4899,10 @@
 
     byId("verify-otp-form").addEventListener("submit", async (event) => {
       event.preventDefault();
+      const form = event.currentTarget;
       const codeInput = byId("recovery-otp-code");
       const submit = byId("verify-otp-submit");
+      const turnstileContainer = form.querySelector("[data-turnstile]");
       const code = normalizeDigits(codeInput.value.trim());
       codeInput.value = code;
       submit.disabled = true;
@@ -4891,11 +4914,12 @@
         if (!pendingRecoveryEmail) throw new Error("ئیمەیڵی گەڕاندنەوەی وشەی نهێنی لەدەستچووە. تکایە دووبارە داواکاری بکە.");
         if (!supabaseClient) throw new Error("پەیوەندی بە هەوری Supabase بەردەست نییە.");
         setAuthMessage("verify-otp", "پشتڕاستکردنەوەی کۆد...");
+        const captchaToken = await requireTurnstileToken(turnstileContainer);
         const { data, error } = await supabaseClient.auth.verifyOtp({
           email: pendingRecoveryEmail,
           token: code,
           type: "recovery"
-        });
+        }, { captchaToken });
         if (error) throw error;
         if (!data.user || !data.session) throw new Error("کۆدەکە پشتڕاست نەکرایەوە. تکایە دووبارە هەوڵ بدە.");
         passwordRecoveryActive = true;
@@ -4911,18 +4935,22 @@
         );
       } finally {
         submit.disabled = false;
+        resetTurnstile(turnstileContainer);
       }
     });
 
     byId("resend-recovery-otp").addEventListener("click", async (event) => {
       const button = event.currentTarget;
+      const turnstileContainer = byId("verify-otp-form").querySelector("[data-turnstile]");
       button.disabled = true;
       try {
         if (!pendingRecoveryEmail) throw new Error("ئیمەیڵی گەڕاندنەوەی وشەی نهێنی لەدەستچووە. تکایە دووبارە داواکاری بکە.");
         if (!supabaseClient) throw new Error("پەیوەندی بە هەوری Supabase بەردەست نییە.");
         setAuthMessage("verify-otp", "ناردنەوەی کۆد...");
+        const captchaToken = await requireTurnstileToken(turnstileContainer);
         const { error } = await supabaseClient.auth.resetPasswordForEmail(pendingRecoveryEmail, {
-          redirectTo: window.location.origin + window.location.pathname
+          redirectTo: window.location.origin + window.location.pathname,
+          captchaToken
         });
         if (error) throw error;
         setAuthMessage("verify-otp", "کۆدی پشتڕاستکردنەوە بە سەرکەوتوویی نێردرایەوە.");
@@ -4930,6 +4958,7 @@
         setAuthMessage("verify-otp", formatCloudError(error));
       } finally {
         button.disabled = false;
+        resetTurnstile(turnstileContainer);
       }
     });
 
@@ -8442,10 +8471,14 @@
         showToast("بۆ گەڕانەوە بۆ خاوەن کار، پەیوەندی بە هەژماری Supabase پێویستە.");
         return;
       }
+      const form = event.currentTarget;
+      const turnstileContainer = form.querySelector("[data-turnstile]");
       try {
+        const captchaToken = await requireTurnstileToken(turnstileContainer);
         const { error } = await supabaseClient.auth.signInWithPassword({
           email: currentAuthUser.email,
-          password: byId("owner-unlock-password").value
+          password: byId("owner-unlock-password").value,
+          options: { captchaToken }
         });
         if (error) throw error;
         closeModal(byId("modal-staff-switch"));
@@ -8455,6 +8488,8 @@
       } catch (error) {
         console.error("XURMA SALE owner reauthentication failed:", error);
         showToast("وشەی نهێنی خاوەن کار هەڵەیە یان پەیوەندی بەردەست نییە.");
+      } finally {
+        resetTurnstile(turnstileContainer);
       }
     });
     renderStaffUserList();
@@ -10952,7 +10987,7 @@
         const row = node("article", "expense-category-row");
         const badge = node("span", "expense-category-icon");
         badge.style.setProperty("--expense-category-color", category.color);
-        badge.innerHTML = `<i class="ph-duotone ${category.icon}" aria-hidden="true"></i>`;
+        badge.innerHTML = `<i class="ph-duotone ${escapeHtml(category.icon)}" aria-hidden="true"></i>`;
         const name = node("strong", "", category.name);
         const actions = node("div", "expense-category-actions");
         const edit = node("button", "module-secondary-button", "دەستکاری");
