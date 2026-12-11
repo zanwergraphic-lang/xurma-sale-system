@@ -12,6 +12,30 @@
     --desktop-shadow: 0 18px 44px rgb(28 20 16 / 9%);
   }
 
+  #forgot-password-form .auth-intro,
+  #forgot-password-form .form-field label,
+  #forgot-password-form .auth-switch-button {
+    font-size: 15px;
+  }
+
+  #forgot-password-form .form-field label {
+    font-weight: 600;
+  }
+
+  #forgot-password-form .module-primary-button,
+  #forgot-password-form .module-secondary-button,
+  #forgot-password-form input {
+    min-height: 50px;
+    font-size: 16px;
+  }
+
+  #login-screen .auth-switch-button,
+  #signup-screen .auth-switch-button,
+  #verify-otp-screen .auth-switch-button,
+  #reset-password-screen .auth-switch-button {
+    font-size: 15px;
+  }
+
   :root[data-theme="dark"] {
     --desktop-shadow: 0 18px 44px rgb(0 0 0 / 28%);
   }
@@ -84,8 +108,7 @@
     backdrop-filter: blur(20px);
   }
 
-  body > #app[data-desktop-shell="true"] .desktop-sidebar,
-  body > #app[data-desktop-shell="auth"] .desktop-sidebar {
+  body > #app[data-desktop-shell="true"] .desktop-sidebar {
     display: flex !important;
   }
 
@@ -136,6 +159,14 @@
     color: var(--brand-primary);
     background: color-mix(in srgb, var(--brand-primary) 12%, var(--desktop-card-bg));
     font-size: 21px;
+  }
+
+  #login-screen .auth-showcase-features i.ph-duotone,
+  #signup-screen .auth-showcase-features i.ph-duotone,
+  #verify-otp-screen .auth-showcase-features i.ph-duotone,
+  #reset-password-screen .auth-showcase-features i.ph-duotone {
+    position: relative;
+    display: inline-block;
   }
 
   .desktop-store-meta,
@@ -360,12 +391,6 @@
     background: var(--brand-primary);
   }
 
-  body > #app[data-desktop-shell="auth"] .desktop-store-badge,
-  body > #app[data-desktop-shell="auth"] .desktop-cloud-status,
-  body > #app[data-desktop-shell="auth"] .desktop-nav {
-    display: none;
-  }
-
   .desktop-utility-bar {
     position: fixed;
     z-index: 45;
@@ -513,18 +538,10 @@
   }
 
   /* Authentication and splash */
-  body > #app:not([data-desktop-shell="true"]):not([data-desktop-shell="auth"]) .desktop-sidebar,
-  body > #app:not([data-desktop-shell="true"]):not([data-desktop-shell="auth"]) .desktop-utility-bar {
+  body > #app:not([data-desktop-shell="true"]) .desktop-sidebar,
+  body > #app:not([data-desktop-shell="true"]) .desktop-utility-bar,
+  body > #app[data-desktop-shell="false"] .desktop-auth-utility {
     display: none !important;
-  }
-
-  body > #app[data-desktop-shell="auth"] > .app-frame > #login-screen,
-  body > #app[data-desktop-shell="auth"] > .app-frame > #signup-screen,
-  body > #app[data-desktop-shell="auth"] > .app-frame > #verify-otp-screen,
-  body > #app[data-desktop-shell="auth"] > .app-frame > #reset-password-screen {
-    width: calc(100% - var(--desktop-sidebar-width));
-    min-height: 100dvh;
-    margin-inline-start: var(--desktop-sidebar-width);
   }
 
   #login-screen,
@@ -534,6 +551,15 @@
     height: 100dvh;
     min-height: 100dvh;
     overflow: hidden;
+    padding: 0;
+    background: #f7f5f2;
+  }
+
+  html[data-theme="dark"] #login-screen,
+  html[data-theme="dark"] #signup-screen,
+  html[data-theme="dark"] #verify-otp-screen,
+  html[data-theme="dark"] #reset-password-screen {
+    background: #121212;
   }
 
   #login-screen .auth-shell,
@@ -546,6 +572,7 @@
     min-height: 100dvh;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     margin: 0;
+    overflow: hidden;
     direction: ltr;
   }
 
@@ -560,17 +587,26 @@
   #signup-screen .auth-card,
   #verify-otp-screen .auth-card,
   #reset-password-screen .auth-card {
-    width: min(440px, calc(100% - 48px));
-    max-width: 440px;
+    width: min(480px, calc(100% - 48px));
+    max-width: 480px;
     grid-column: 1;
     grid-row: 1;
     align-self: center;
     justify-self: center;
-    padding: 32px;
+    padding: clamp(36px, 3vw, 40px);
     border: 1px solid var(--desktop-border);
-    border-radius: 20px;
-    background: var(--desktop-card-bg);
-    box-shadow: var(--desktop-shadow);
+    border-radius: 24px;
+    background: #fff;
+    box-shadow: 0 24px 70px rgb(24 18 15 / 12%);
+  }
+
+  html[data-theme="dark"] #login-screen .auth-card,
+  html[data-theme="dark"] #signup-screen .auth-card,
+  html[data-theme="dark"] #verify-otp-screen .auth-card,
+  html[data-theme="dark"] #reset-password-screen .auth-card {
+    border-color: rgb(255 255 255 / 10%);
+    background: #1b1917;
+    box-shadow: 0 24px 70px rgb(0 0 0 / 38%);
   }
 
   html[dir="rtl"] #login-screen .auth-card,
@@ -580,61 +616,395 @@
     direction: rtl;
   }
 
+  #login-screen .auth-card h1,
+  #signup-screen .auth-card h1,
+  #verify-otp-screen .auth-card h1,
+  #reset-password-screen .auth-card h1 {
+    font-size: 32px;
+    font-weight: 900;
+    line-height: 1.25;
+  }
+
+  #login-screen .auth-kicker,
+  #signup-screen .auth-kicker,
+  #verify-otp-screen .auth-kicker,
+  #reset-password-screen .auth-kicker,
+  #login-screen .auth-intro,
+  #signup-screen .auth-intro,
+  #verify-otp-screen .auth-intro,
+  #reset-password-screen .auth-intro {
+    font-size: 15px;
+  }
+
+  #login-screen .auth-kicker,
+  #signup-screen .auth-kicker,
+  #verify-otp-screen .auth-kicker,
+  #reset-password-screen .auth-kicker {
+    font-weight: 800;
+  }
+
   #login-screen .auth-showcase,
-  #signup-screen .auth-showcase {
+  #signup-screen .auth-showcase,
+  #verify-otp-screen .auth-showcase,
+  #reset-password-screen .auth-showcase {
     display: flex;
+    position: relative;
     min-height: 100dvh;
     grid-column: 2;
     grid-row: 1;
     flex-direction: column;
-    justify-content: space-between;
-    gap: 24px;
-    padding: clamp(40px, 5vw, 76px);
+    justify-content: flex-start;
+    gap: 18px;
+    padding-block: 32px 76px;
+    padding-inline: clamp(44px, 4.5vw, 72px);
+    overflow: hidden;
     color: #fff7f0;
     background:
-      radial-gradient(ellipse at 78% 16%, rgb(249 115 22 / 25%), transparent 38%),
-      linear-gradient(145deg, #211a15, #14110f 72%);
+      radial-gradient(circle at 78% 18%, rgb(166 75 35 / 42%), transparent 38%),
+      linear-gradient(145deg, #18120f 0%, #261710 72%, #1b120e 100%);
+  }
+
+  html[dir="rtl"] #login-screen .auth-showcase,
+  html[dir="rtl"] #signup-screen .auth-showcase,
+  html[dir="rtl"] #verify-otp-screen .auth-showcase,
+  html[dir="rtl"] #reset-password-screen .auth-showcase {
+    direction: rtl;
+    text-align: right;
+  }
+
+  html[dir="ltr"] #login-screen .auth-showcase,
+  html[dir="ltr"] #signup-screen .auth-showcase,
+  html[dir="ltr"] #verify-otp-screen .auth-showcase,
+  html[dir="ltr"] #reset-password-screen .auth-showcase {
+    direction: ltr;
+    text-align: left;
+  }
+
+  #login-screen .auth-showcase::after,
+  #signup-screen .auth-showcase::after,
+  #verify-otp-screen .auth-showcase::after,
+  #reset-password-screen .auth-showcase::after {
+    position: absolute;
+    inset: auto -14% -34% 24%;
+    width: 70%;
+    aspect-ratio: 1;
+    border: 1px solid rgb(255 255 255 / 7%);
+    border-radius: 50%;
+    box-shadow: 0 0 0 72px rgb(255 255 255 / 2%), 0 0 0 144px rgb(255 255 255 / 2%);
+    content: "";
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #login-screen .auth-showcase > *,
+  #signup-screen .auth-showcase > *,
+  #verify-otp-screen .auth-showcase > *,
+  #reset-password-screen .auth-showcase > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  #login-screen .auth-showcase-brand,
+  #signup-screen .auth-showcase-brand,
+  #verify-otp-screen .auth-showcase-brand,
+  #reset-password-screen .auth-showcase-brand {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-block: -95px -105px;
+  }
+
+  #login-screen .auth-showcase-brand > span,
+  #signup-screen .auth-showcase-brand > span,
+  #verify-otp-screen .auth-showcase-brand > span,
+  #reset-password-screen .auth-showcase-brand > span {
+    display: none !important;
+  }
+
+  #login-screen .auth-showcase-copy,
+  #signup-screen .auth-showcase-copy,
+  #verify-otp-screen .auth-showcase-copy,
+  #reset-password-screen .auth-showcase-copy {
+    display: grid;
+    max-width: 560px;
+    gap: 18px;
+  }
+
+  #login-screen .auth-showcase-kicker,
+  #signup-screen .auth-showcase-kicker,
+  #verify-otp-screen .auth-showcase-kicker,
+  #reset-password-screen .auth-showcase-kicker {
+    color: #d68760;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .13em;
+  }
+
+  #login-screen .auth-showcase-copy h2,
+  #signup-screen .auth-showcase-copy h2,
+  #verify-otp-screen .auth-showcase-copy h2,
+  #reset-password-screen .auth-showcase-copy h2 {
+    margin: 0;
+    font-size: clamp(34px, 3.4vw, 56px);
+    line-height: 1.25;
+  }
+
+  #login-screen .auth-showcase-copy p,
+  #signup-screen .auth-showcase-copy p,
+  #verify-otp-screen .auth-showcase-copy p,
+  #reset-password-screen .auth-showcase-copy p {
+    max-width: 520px;
+    margin: 0;
+    color: rgb(255 247 240 / 78%);
+    font-size: clamp(17px, 1.2vw, 18px);
+    line-height: 1.8;
+  }
+
+  #login-screen .auth-showcase-features,
+  #signup-screen .auth-showcase-features,
+  #verify-otp-screen .auth-showcase-features,
+  #reset-password-screen .auth-showcase-features {
+    display: grid;
+    max-width: 560px;
+    gap: 12px;
+  }
+
+  #login-screen .auth-showcase-features > div,
+  #signup-screen .auth-showcase-features > div,
+  #verify-otp-screen .auth-showcase-features > div,
+  #reset-password-screen .auth-showcase-features > div {
+    display: flex;
+    width: 100%;
+    min-height: 62px;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 18px;
+    border: 1px solid rgb(255 255 255 / 10%);
+    border-radius: 16px;
+    background: rgb(255 255 255 / 6%);
+    box-shadow: inset 0 1px rgb(255 255 255 / 5%);
+    backdrop-filter: blur(12px);
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  #login-screen .auth-showcase-features > div > span:last-child,
+  #signup-screen .auth-showcase-features > div > span:last-child,
+  #verify-otp-screen .auth-showcase-features > div > span:last-child,
+  #reset-password-screen .auth-showcase-features > div > span:last-child {
+    width: auto;
+    min-width: 0;
+    flex: 1 1 auto;
+    text-align: start;
+    white-space: normal;
+    word-break: normal;
+  }
+
+  #login-screen .auth-feature-icon,
+  #signup-screen .auth-feature-icon,
+  #verify-otp-screen .auth-feature-icon,
+  #reset-password-screen .auth-feature-icon {
+    display: flex;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 13px;
+    color: #e79a73;
+    background: rgb(166 75 35 / 24%);
+  }
+
+  #login-screen .auth-showcase-features i.ph-duotone,
+  #signup-screen .auth-showcase-features i.ph-duotone,
+  #verify-otp-screen .auth-showcase-features i.ph-duotone,
+  #reset-password-screen .auth-showcase-features i.ph-duotone,
+  .desktop-auth-utility [data-theme-icon] {
+    position: relative !important;
+    display: inline-block !important;
+    width: 1em !important;
+    height: 1em !important;
+    margin: auto !important;
+    font-size: 22px !important;
+    line-height: 1 !important;
+    transform: none !important;
+  }
+
+  #login-screen .auth-showcase-features i.ph-duotone::before,
+  #signup-screen .auth-showcase-features i.ph-duotone::before,
+  #verify-otp-screen .auth-showcase-features i.ph-duotone::before,
+  #reset-password-screen .auth-showcase-features i.ph-duotone::before,
+  #login-screen .auth-showcase-features i.ph-duotone::after,
+  #signup-screen .auth-showcase-features i.ph-duotone::after,
+  #verify-otp-screen .auth-showcase-features i.ph-duotone::after,
+  #reset-password-screen .auth-showcase-features i.ph-duotone::after,
+  .desktop-auth-utility [data-theme-icon]::before,
+  .desktop-auth-utility [data-theme-icon]::after {
+    position: absolute !important;
+    inset: 0 !important;
+    margin: auto !important;
+    transform: none !important;
+  }
+
+  #login-screen .auth-showcase-footnote,
+  #signup-screen .auth-showcase-footnote,
+  #verify-otp-screen .auth-showcase-footnote,
+  #reset-password-screen .auth-showcase-footnote {
+    color: rgb(255 247 240 / 68%);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .08em;
+  }
+
+  #login-screen .auth-form,
+  #signup-screen .auth-form,
+  #verify-otp-screen .auth-form,
+  #reset-password-screen .auth-form {
+    gap: 10px;
+  }
+
+  #login-screen .auth-form label,
+  #signup-screen .auth-form label,
+  #verify-otp-screen .auth-form label,
+  #reset-password-screen .auth-form label {
+    font-size: 15px;
+    font-weight: 600;
+    text-align: start;
+  }
+
+  #login-screen .auth-form input,
+  #signup-screen .auth-form input,
+  #verify-otp-screen .auth-form input,
+  #reset-password-screen .auth-form input {
+    min-height: 52px;
+    font-size: 16px;
+    border-color: color-mix(in srgb, var(--border-color) 78%, transparent);
+    background: #f7f5f2;
+    transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+  }
+
+  html[data-theme="dark"] #login-screen .auth-form input,
+  html[data-theme="dark"] #signup-screen .auth-form input,
+  html[data-theme="dark"] #verify-otp-screen .auth-form input,
+  html[data-theme="dark"] #reset-password-screen .auth-form input {
+    border-color: rgb(255 255 255 / 12%);
+    background: #121212;
+  }
+
+  #login-screen .auth-form input:focus,
+  #signup-screen .auth-form input:focus,
+  #verify-otp-screen .auth-form input:focus,
+  #reset-password-screen .auth-form input:focus {
+    border-color: #a64b23;
+    outline: 0;
+    box-shadow: 0 0 0 4px rgb(166 75 35 / 14%);
+  }
+
+  #login-screen .auth-primary-button,
+  #signup-screen .auth-primary-button,
+  #verify-otp-screen .auth-primary-button,
+  #reset-password-screen .auth-primary-button {
+    min-height: 52px;
+    margin-top: 12px;
+    font-size: 16px;
+    background: linear-gradient(135deg, #b85b31, #8f3d1d);
+    box-shadow: 0 12px 26px rgb(166 75 35 / 24%);
   }
 
   #login-screen .auth-showcase-logo,
-  #signup-screen .auth-showcase-logo {
-    width: auto;
-    height: 44px;
-    max-width: 220px;
+  #signup-screen .auth-showcase-logo,
+  #verify-otp-screen .auth-showcase-logo,
+  #reset-password-screen .auth-showcase-logo {
+    width: 340px;
+    height: 340px;
+    max-width: 340px;
     object-fit: contain;
+  }
+
+  #verify-otp-screen .auth-shell:not(:has(.auth-showcase)),
+  #reset-password-screen .auth-shell:not(:has(.auth-showcase)) {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   #login-screen .auth-legal-footer,
   #signup-screen .auth-legal-footer {
     position: absolute;
-    inset-inline: 0;
-    bottom: 18px;
-    width: 50%;
+    z-index: 2;
+    inset-inline: auto;
+    left: 50%;
+    right: 0;
+    display: flex;
+    bottom: 28px;
+    justify-content: flex-start;
+    padding-inline: clamp(48px, 5vw, 80px);
+  }
+
+  #login-screen .auth-legal-footer a,
+  #signup-screen .auth-legal-footer a {
+    color: rgb(255 247 240 / 68%);
+    font-size: 15px;
+  }
+
+  #login-screen .auth-legal-footer a:hover,
+  #signup-screen .auth-legal-footer a:hover {
+    color: #fff7f0;
   }
 
   .desktop-auth-utility {
     position: fixed;
     z-index: 140;
-    inset-block-start: 18px;
-    inset-inline-end: 20px;
+    inset-block-start: 24px;
+    inset-inline-end: 28px;
     display: none;
     align-items: center;
     gap: 6px;
-    padding: 5px;
+    padding: 6px;
     border: 1px solid var(--desktop-border);
     border-radius: 999px;
     background: var(--desktop-card-bg);
     box-shadow: var(--desktop-shadow);
+    backdrop-filter: blur(18px);
+    transition: border-color .18s ease, background .18s ease, box-shadow .18s ease;
   }
 
-  body > #app[data-desktop-shell="auth"] .desktop-auth-utility,
-  body > #app:has(#splash-screen:not([hidden])) .desktop-auth-utility {
+  body > #app[data-desktop-shell="auth"] .desktop-auth-utility {
     display: flex;
   }
 
+  #forgot-password-form {
+    width: min(480px, calc(100% - 48px));
+    max-width: 480px;
+    padding: 36px 40px;
+    border: 1px solid var(--desktop-border);
+    border-radius: 24px;
+    background: #fff;
+    box-shadow: 0 24px 70px rgb(24 18 15 / 12%);
+  }
+
+  html[data-theme="dark"] #forgot-password-form {
+    border-color: rgb(255 255 255 / 10%);
+    background: #1b1917;
+    box-shadow: 0 24px 70px rgb(0 0 0 / 38%);
+  }
+
   .desktop-auth-utility .icon-button {
-    width: 36px;
-    height: 36px;
+    display: inline-flex !important;
+    width: 36px !important;
+    height: 36px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    align-items: center !important;
+    justify-content: center !important;
+    position: relative;
+    overflow: visible;
+    line-height: 1 !important;
+  }
+
+  .desktop-auth-utility [data-theme-icon] {
+    flex: 0 0 auto;
+    vertical-align: middle;
   }
 
   .desktop-auth-languages {
@@ -643,16 +1013,22 @@
   }
 
   .desktop-auth-languages button {
-    min-width: 34px;
-    height: 30px;
+    min-width: 36px;
+    height: 36px;
     border: 0;
     border-radius: 999px;
     color: var(--text-secondary);
     background: transparent;
     cursor: pointer;
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
+    transition: color .18s ease, background .18s ease, transform .18s ease;
+  }
+
+  .desktop-auth-languages button:hover,
+  .desktop-auth-utility .icon-button:hover {
+    background: color-mix(in srgb, var(--brand-primary) 12%, var(--desktop-card-bg));
   }
 
   .desktop-auth-languages button[aria-pressed="true"] {
@@ -1693,8 +2069,49 @@
       padding-top: 8px;
     }
 
-    .auth-showcase-features {
-      display: none;
+    #login-screen .auth-card,
+    #signup-screen .auth-card,
+    #verify-otp-screen .auth-card,
+    #reset-password-screen .auth-card {
+      padding: 24px;
     }
+
+    #login-screen .auth-showcase,
+    #signup-screen .auth-showcase,
+    #verify-otp-screen .auth-showcase,
+    #reset-password-screen .auth-showcase {
+      gap: 16px;
+      padding: 32px 40px;
+    }
+
+    #login-screen .auth-showcase-copy h2,
+    #signup-screen .auth-showcase-copy h2,
+    #verify-otp-screen .auth-showcase-copy h2,
+    #reset-password-screen .auth-showcase-copy h2 {
+      font-size: 34px;
+    }
+
+    #login-screen .auth-showcase-features > div,
+    #signup-screen .auth-showcase-features > div,
+    #verify-otp-screen .auth-showcase-features > div,
+    #reset-password-screen .auth-showcase-features > div {
+      min-height: 54px;
+      padding-block: 8px;
+    }
+
+    #login-screen .auth-form,
+    #signup-screen .auth-form,
+    #verify-otp-screen .auth-form,
+    #reset-password-screen .auth-form {
+      gap: 6px;
+    }
+
+    #login-screen .auth-form input,
+    #signup-screen .auth-form input,
+    #verify-otp-screen .auth-form input,
+    #reset-password-screen .auth-form input {
+      min-height: 44px;
+    }
+
   }
 }

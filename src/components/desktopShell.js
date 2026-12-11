@@ -1,4 +1,47 @@
 const DESKTOP_QUERY = "(min-width: 1024px)";
+const DESKTOP_SCREEN_IDS = new Set([
+  "dashboard-screen", "screen-add-product", "screen-customers", "screen-customer-details",
+  "screen-installments", "screen-debts", "screen-categories", "screen-purchases", "screen-safe",
+  "screen-expenses", "screen-low-stock", "screen-expired-items", "screen-wasted-items",
+  "screen-delivery-cities", "screen-store-settings", "screen-activities", "screen-tutorials",
+  "screen-inventory", "screen-pos", "screen-sales", "screen-reports", "screen-backup",
+  "screen-language", "screen-app-settings", "screen-subscriptions", "screen-online-store",
+  "screen-faq", "screen-feedback", "screen-terms", "screen-about-app", "screen-about-dev"
+]);
+const AUTH_SCREEN_IDS = new Set(["login-screen", "signup-screen", "verify-otp-screen", "reset-password-screen"]);
+
+const authShowcaseMarkup = `
+  <aside class="auth-showcase" aria-label="XURMA SALE">
+    <div class="auth-showcase-brand">
+      <img src="/assets/logo4.png" alt="XURMA SALE" class="auth-showcase-logo" data-theme-logo>
+      <span>by Xurma Digital</span>
+    </div>
+    <div class="auth-showcase-copy">
+      <span class="auth-showcase-kicker">XURMA SALE · WORKSPACE</span>
+      <h2>سیستەمی زیرەکی بەڕێوەبردنی فرۆش و کۆگا</h2>
+      <p>هەموو ئامرازەکانی فرۆشگاکەت لە یەک شوێنی خێرا و ئاساندا.</p>
+    </div>
+    <div class="auth-showcase-features">
+      <div><span class="auth-feature-icon"><i class="ph-duotone ph-lightning" aria-hidden="true"></i></span><span>خێرایی لە فرۆشتن</span></div>
+      <div><span class="auth-feature-icon"><i class="ph-duotone ph-wifi-slash" aria-hidden="true"></i></span><span>کارکردن بێ ئینتەرنێت</span></div>
+      <div><span class="auth-feature-icon"><i class="ph-duotone ph-chart-line-up" aria-hidden="true"></i></span><span>کۆنترۆڵی قازانج و کارمەندان</span></div>
+    </div>
+    <span class="auth-showcase-footnote">XURMA DIGITAL <span>·</span> بەڕێوەبردنی زیرەک، هەموو ڕۆژێک</span>
+  </aside>`;
+
+const ensureAuthShowcase = (app) => {
+  app.querySelectorAll(".auth-shell").forEach((shell) => {
+    if (!shell.querySelector(".auth-showcase")) shell.insertAdjacentHTML("beforeend", authShowcaseMarkup);
+    shell.querySelectorAll(".auth-showcase-features > div").forEach((feature) => {
+      const icon = feature.querySelector(":scope > i.ph-duotone");
+      if (!icon) return;
+      const iconBox = document.createElement("span");
+      iconBox.className = "auth-feature-icon";
+      iconBox.append(icon);
+      feature.prepend(iconBox);
+    });
+  });
+};
 
 const titleForScreen = (screen) => {
   if (!screen) return "خورما سەیڵ";
@@ -69,7 +112,10 @@ const createAuthUtility = (root) => {
     const isDark = document.documentElement.dataset.theme === "dark";
     const button = utility.querySelector("[data-auth-theme-toggle]");
     button?.setAttribute("aria-pressed", String(isDark));
-    if (button) button.querySelector("[data-theme-icon]").className = `ph-duotone ${isDark ? "ph-sun" : "ph-moon-stars"}`;
+    if (button) {
+      button.setAttribute("aria-label", isDark ? "Switch to light theme" : "Switch to dark theme");
+      button.querySelector("[data-theme-icon]").className = `ph-duotone ${isDark ? "ph-sun" : "ph-moon-stars"}`;
+    }
   };
   utility.querySelector("[data-auth-theme-toggle]").addEventListener("click", () => {
     // The legacy controller owns persistence, logos, preferences, and all theme state.
@@ -119,28 +165,63 @@ const syncUtilityBar = (root) => {
   }
 };
 
+const syncDesktopShellMode = (app) => {
+  const activeScreen = Array.from(app.querySelectorAll(".app-frame > .screen:not([hidden])"))
+    .find((screen) => screen.classList.contains("is-visible")) || app.querySelector(".app-frame > .screen:not([hidden])");
+  if (!activeScreen) return;
+
+  if (activeScreen.matches("#splash-screen")) {
+    app.dataset.desktopShell = "false";
+  } else if (AUTH_SCREEN_IDS.has(activeScreen.id)) {
+    app.dataset.desktopShell = "auth";
+  } else if (DESKTOP_SCREEN_IDS.has(activeScreen.id)) {
+    app.dataset.desktopShell = "true";
+  } else {
+    app.dataset.desktopShell = "false";
+  }
+};
+
 export function mountDesktopShell(root = document) {
   const app = root.querySelector("#app");
   if (!app) return;
   const media = window.matchMedia(DESKTOP_QUERY);
+  const observedRoot = root.documentElement;
+  const observerOptions = {
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["hidden", "class", "lang", "dir", "data-theme"]
+  };
+  const observe = (observer) => {
+    observer.observe(app, observerOptions);
+    if (observedRoot) observer.observe(observedRoot, observerOptions);
+  };
   const sync = () => {
     if (media.matches) {
+      syncDesktopShellMode(app);
       app.dataset.desktopUtility = "true";
       createUtilityBar(app);
       createAuthUtility(app);
+      ensureAuthShowcase(app);
       const sidebarBrand = app.querySelector(".desktop-sidebar-brand > span");
       if (sidebarBrand) sidebarBrand.textContent = "خورما سەیڵ";
       syncUtilityBar(app);
     } else {
       delete app.dataset.desktopUtility;
       app.querySelector(".desktop-utility-bar")?.remove();
+      app.querySelector(".desktop-auth-utility")?.remove();
     }
   };
   sync();
-  new MutationObserver(() => media.matches && syncUtilityBar(app)).observe(app, {
-    subtree: true,
-    attributes: true,
-    attributeFilter: ["hidden", "class", "lang", "dir", "data-theme"]
+  const observer = new MutationObserver(() => {
+    if (!media.matches) return;
+    observer.disconnect();
+    try {
+      syncDesktopShellMode(app);
+      syncUtilityBar(app);
+    } finally {
+      observe(observer);
+    }
   });
+  observe(observer);
   media.addEventListener?.("change", sync);
 }
