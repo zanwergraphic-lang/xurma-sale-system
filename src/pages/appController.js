@@ -687,7 +687,7 @@
     ["بەشە سەرەتاییەکان لەگەڵ قاسە، قەرز، قیست، کڕین و دابینکەر", "Core features plus cash drawer, debts, installments, purchasing, and suppliers.", "الميزات الأساسية إضافة إلى الصندوق والديون والأقساط والمشتريات والموردين."],
     ["پلانی شەش مانگی", "Six-Month Plan", "خطة ستة أشهر"],
     ["٦ مانگ", "6 months", "6 أشهر"],
-    ["هەموو تایبەتمەندییەکان، ئاگادارییەکان، فرۆشگای ئۆنلاین، گەیاندن، چالاکی و هەژماری زیاتر", "All features, alerts, online store, delivery, activity history, and additional accounts.", "جميع الميزات والتنبيهات والمتجر الإلكتروني والتوصيل وسجل النشاط والحسابات الإضافية."],
+    ["پاشەکەوتی زیاتر + هەموو تایبەتمەندییەکان، ئاگادارییەکان، فرۆشگای ئۆنلاین، گەیاندن، چالاکی و هەژماری زیاتر", "Greater savings + all features, alerts, online store, delivery, activity history, and additional accounts.", "توفير أكبر + جميع الميزات والتنبيهات والمتجر الإلكتروني والتوصيل وسجل النشاط والحسابات الإضافية."],
     ["١٢ مانگ", "12 months", "12 شهراً"],
     ["بەراوردی تایبەتمەندییەکان", "Feature Comparison", "مقارنة الميزات"],
     ["تایبەتمەندی", "Feature", "الميزة"],
@@ -1321,6 +1321,10 @@
   const drawerScreenNames = new Set(["backup", "appLanguage", "appSettings", "faq", "feedback", "terms", "aboutApp", "aboutDev"]);
 
   function openDrawerScreen(name) {
+    if (typeof window.xurmaIsModuleAllowed === "function" && !window.xurmaIsModuleAllowed(name)) {
+      showToast("ئەم بەشە لە پلانەکەتدا بەردەست نییە، تکایە پلانەکەت بەرز بکەرەوە");
+      return;
+    }
     const activeScreen = Object.entries(screens).find(([key, screen]) => key !== "splash" && key !== "language" && key !== "onboarding" && key !== "survey" && !screen.hidden);
     if (activeScreen && !drawerScreenNames.has(activeScreen[0])) {
       drawerReturnScreen = activeScreen[0];
@@ -1430,6 +1434,11 @@
     }
     if (activeSession.role === "staff" && !nonStoreScreens.has(name) && !canActiveSessionOpenScreen(name)) {
       name = firstPermittedStaffScreen();
+    }
+    if (!nonStoreScreens.has(name) && name !== "splash" &&
+        typeof window.xurmaIsModuleAllowed === "function" && !window.xurmaIsModuleAllowed(name)) {
+      showToast("ئەم بەشە لە پلانەکەتدا بەردەست نییە، تکایە پلانەکەت بەرز بکەرەوە");
+      name = "dashboard";
     }
     if (passwordRecoveryActive && name !== "verifyOtp" && name !== "resetPassword" && name !== "splash") {
       name = pendingRecoveryEmail ? "verifyOtp" : "resetPassword";
@@ -1994,7 +2003,13 @@
     });
   });
   document.querySelectorAll("[data-drawer-screen]").forEach((button) => {
-    button.addEventListener("click", () => openDrawerScreen(button.dataset.drawerScreen));
+    button.addEventListener("click", () => {
+      if (button.classList.contains("is-module-locked")) {
+        showToast("ئەم بەشە لە پلانەکەتدا بەردەست نییە، تکایە پلانەکەت بەرز بکەرەوە");
+        return;
+      }
+      openDrawerScreen(button.dataset.drawerScreen);
+    });
   });
   document.querySelectorAll("[data-drawer-store-settings]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -2147,6 +2162,8 @@
   });
 
   async function initModules() {
+    let storeProfiles = [];
+    let activeStoreProfileId = "";
     let modalStackZIndex = 35;
     const categoryDefaults = [
       { id: "category-test", name: "Test Category", subcategories: [] },
@@ -2848,14 +2865,19 @@
     const desktopStoreBadge = document.querySelector(".desktop-store-badge");
     const posContent = posScreen.querySelector(".pos-content");
     const posToolbar = byId("pos-product-search").closest(".pos-toolbar");
-    desktopStoreBadge.addEventListener("click", (event) => {
-      if (!window.matchMedia("(min-width: 1024px)").matches || accountSwitcherWrap.contains(event.target)) return;
-      accountSwitcher.click();
-    });
+    if (desktopStoreBadge) {
+      desktopStoreBadge.addEventListener("click", (event) => {
+        if (!window.matchMedia("(min-width: 1024px)").matches || accountSwitcherWrap?.contains(event.target)) return;
+        accountSwitcher.click();
+      });
+    }
     function syncDesktopStoreSwitcher() {
+      if (!accountSwitcherWrap) return;
       if (window.matchMedia("(min-width: 1024px)").matches) {
+        if (!desktopStoreSwitcher) return;
         desktopStoreSwitcher.append(accountSwitcherWrap);
       } else {
+        if (!drawerAccount || !drawerThemeToggle) return;
         drawerAccount.insertBefore(accountSwitcherWrap, drawerThemeToggle);
       }
     }
@@ -2872,7 +2894,7 @@
         if (posCustomerCard.parentElement !== posCheckoutForm) {
           posCheckoutForm.insertBefore(posCustomerCard, byId("pos-checkout-lines"));
         }
-        if (posWhatsappButton.parentElement !== desktopUtilityActions) {
+        if (desktopUtilityActions && posWhatsappButton.parentElement !== desktopUtilityActions) {
           desktopUtilityActions.append(posWhatsappButton);
         }
         posCheckoutForm.classList.add("is-desktop-inline");
@@ -3304,8 +3326,6 @@
     }
 
     const profileGlobalKeys = new Set(["xurma_language", "xurma_app_prefs", "xurma-theme", "xurma_last_backup_at", "xurma_plan", "xurma_auto_backup_snapshot", "xurma_auto_backup_date", "xurma_cloud_local_pending_user", "xurma_sync_pending", "xurma_last_auth_user_id", "xurma_last_eod_summary_date", "xurma_device_id"]);
-    let storeProfiles = [];
-    let activeStoreProfileId = "";
     const dailyEodDismissedDates = {};
     let activeDailyEodSummary = null;
     let dailyEodStorageErrorReported = false;
@@ -4352,6 +4372,9 @@
         status === "suspended" ||
         (Number.isFinite(expiresAt) && expiresAt <= Date.now())
       );
+      if (typeof window.xurmaSyncSuperAdminUI === "function") {
+        window.xurmaSyncSuperAdminUI(profile);
+      }
       window.clearTimeout(subscriptionExpiryTimer);
       if (!isAdmin && Number.isFinite(expiresAt) && expiresAt > Date.now()) {
         subscriptionExpiryTimer = window.setTimeout(() => {
@@ -5710,7 +5733,7 @@
       }
       const hasModuleAccessCheck = typeof window.xurmaIsModuleAllowed === "function";
       if (hasModuleAccessCheck && !window.xurmaIsModuleAllowed(name)) {
-        openModal("modal-pro-gate");
+        showToast("ئەم بەشە لە پلانەکەتدا بەردەست نییە، تکایە پلانەکەت بەرز بکەرەوە");
         return;
       }
       if (!hasModuleAccessCheck && name === "debts" && !requirePlan("monthly", "بەشی قەرزەکان")) return;
@@ -5811,6 +5834,12 @@
     window.openXurmaAppScreen = openModuleScreen;
     window.xurmaRestoreView = (viewName) => {
       if (viewName === "customerDetails") {
+        if (typeof window.xurmaIsModuleAllowed === "function" && !window.xurmaIsModuleAllowed("customers")) {
+          showToast("ئەم بەشە لە پلانەکەتدا بەردەست نییە، تکایە پلانەکەت بەرز بکەرەوە");
+          openModuleScreen("dashboard");
+          return;
+        }
+        openModuleScreen("customers");
         renderCustomerDetails();
         showScreen("customerDetails");
         return;
@@ -7047,17 +7076,23 @@
         card.type = "button";
         card.dataset.salesInvoice = invoice.id;
         const top = node("div", "sales-invoice-top");
-        top.append(node("strong", "", `#${invoice.invoiceNumber || invoice.number || "—"}`), node("span", `sales-payment-badge ${method === "cash" ? "is-cash" : "is-credit"}`, method === "cash" ? "نەقد" : "قەرز"));
+        const badges = node("div", "sales-status-badges");
+        badges.append(node("span", `sales-payment-badge ${method === "cash" ? "is-cash" : "is-credit"}`, method === "cash" ? "نەقد" : "قەرز"));
         if (invoice.returnedAt || invoice.status === "returned") {
-          top.append(node("span", "sales-returned-badge", "گەڕێندراوەتەوە"));
+          badges.append(node("span", "sales-returned-badge", "گەڕێندراوەتەوە"));
         }
+        top.append(node("strong", "", `#${invoice.invoiceNumber || invoice.number || "—"}`), badges);
         const meta = node("div", "sales-invoice-meta");
-        meta.append(
-          node("span", "", invoice.customerName || customerName(invoice.customerId)),
-          node("time", "", formatIraqDateOrDateTime(invoice.timestamp || invoice.date))
-        );
+        const customer = node("span", "sales-invoice-customer");
+        const customerIcon = node("i", "ph-duotone ph-user");
+        customerIcon.setAttribute("aria-hidden", "true");
+        customer.append(customerIcon, document.createTextNode(invoice.customerName || customerName(invoice.customerId)));
+        meta.append(customer, node("time", "", formatIraqDateOrDateTime(invoice.timestamp || invoice.date)));
         const summary = node("div", "sales-invoice-summary");
-        summary.append(node("strong", "", `${formatDisplayMoney(invoice.total)} ${currencySymbol()}`), node("span", "", `${translate("profit")}: ${formatDisplayMoney(invoice.profit || 0)} ${currencySymbol()}`));
+        summary.append(
+          node("strong", "", `${formatDisplayMoney(invoice.total)} ${currencySymbol()}`),
+          node("span", "sales-profit-badge", `${translate("profit")}: ${formatDisplayMoney(invoice.profit || 0)} ${currencySymbol()}`)
+        );
         card.append(top, meta, summary);
         list.append(card);
       });
@@ -7855,10 +7890,7 @@
       return false;
     }
 
-    window.openXurmaStoreSettings = () => {
-      renderStoreSettings();
-      showScreen("storeSettings");
-    };
+    window.openXurmaStoreSettings = () => openModuleScreen("store-settings");
     window.xurmaGetStoreSettings = () => ({ ...moduleState.storeSettings });
     window.xurmaCalculateTax = (subtotal) => {
       const amount = numberFrom(subtotal);
@@ -8107,6 +8139,10 @@
 
     document.querySelectorAll("[data-open-screen]").forEach((button) => {
       button.addEventListener("click", () => {
+        if (button.classList.contains("is-module-locked")) {
+          showToast("ئەم بەشە لە پلانەکەتدا بەردەست نییە، تکایە پلانەکەت بەرز بکەرەوە");
+          return;
+        }
         if (button.closest("#side-drawer")) {
           closeDrawer(false);
         }

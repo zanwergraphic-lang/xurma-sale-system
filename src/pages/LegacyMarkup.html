@@ -375,7 +375,7 @@
                 <button class="action-card" type="button" data-open-screen="purchases"><span class="action-icon icon-blue"><i class="ph-duotone ph-shopping-bag-open" aria-hidden="true"></i></span><span>کڕینەکان</span></button>
                 <button class="action-card" type="button" data-open-screen="safe"><span class="action-icon icon-rose"><i class="ph-duotone ph-vault" aria-hidden="true"></i></span><span>قاسە</span></button>
                 <button class="action-card expense-dashboard-card" type="button" data-open-screen="expenses"><span class="action-icon icon-terracotta"><i class="ph-duotone ph-wallet" aria-hidden="true"></i></span><span class="expense-dashboard-copy">خەرجییەکان<small>تۆمارکردن و جۆرەکانی خەرجی</small></span></button>
-                <button class="action-card" id="staff-management-shortcut" type="button" data-open-screen="store-settings" data-settings-scroll-target="staff-management-section" data-owner-only hidden><span class="action-icon icon-gold"><i class="ph-duotone ph-user-plus" aria-hidden="true"></i></span><span>کارمەندەکان</span></button>
+                <button class="action-card" id="staff-management-shortcut" type="button" data-open-screen="store-settings" data-settings-scroll-target="staff-management-section" data-module-key="staff" data-owner-only hidden><span class="action-icon icon-gold"><i class="ph-duotone ph-user-plus" aria-hidden="true"></i></span><span>کارمەندەکان</span></button>
               </div>
             </section>
 
@@ -670,12 +670,12 @@
               <article class="subscription-plan-card is-featured">
                 <span class="subscription-plan-heading"><strong>پلانی شەش مانگی</strong><span>٦ مانگ</span></span>
                 <strong class="subscription-price">39,000 IQD</strong>
-                <span class="subscription-plan-description">هەموو تایبەتمەندییەکان، ئاگادارییەکان، فرۆشگای ئۆنلاین، گەیاندن، چالاکی و هەژماری زیاتر</span>
+                <span class="subscription-plan-description">پاشەکەوتی زیاتر + هەموو تایبەتمەندییەکان، ئاگادارییەکان، فرۆشگای ئۆنلاین، گەیاندن، چالاکی و هەژماری زیاتر</span>
               </article>
               <article class="subscription-plan-card">
                 <span class="subscription-plan-heading"><strong>پلانی ساڵانە</strong><span>١٢ مانگ</span></span>
                 <strong class="subscription-price">79,000 IQD</strong>
-                <span class="subscription-plan-description">هەموو تایبەتمەندییەکان، ئاگادارییەکان، فرۆشگای ئۆنلاین، گەیاندن، چالاکی و هەژماری زیاتر</span>
+                <span class="subscription-plan-description">پاشەکەوتی زیاتر + هەموو تایبەتمەندییەکان، ئاگادارییەکان، فرۆشگای ئۆنلاین، گەیاندن، چالاکی و هەژماری زیاتر</span>
               </article>
             </section>
             <section class="subscription-comparison">
@@ -751,7 +751,7 @@
         </header>
         <div class="module-scroll store-settings-scroll">
           <form class="store-settings-form" id="store-settings-form">
-            <section class="staff-owner-settings staff-settings-group" id="staff-management-section" aria-labelledby="staff-management-heading">
+            <section class="staff-owner-settings staff-settings-group" id="staff-management-section" data-module-key="staff" aria-labelledby="staff-management-heading">
               <h2 id="staff-management-heading">بەڕێوەبردنی کارمەندان و قوفڵی سڕینەوە</h2>
               <section class="store-settings-card staff-owner-settings" aria-labelledby="master-delete-title">
                 <h2 id="master-delete-title"><i class="ph-duotone ph-shield-check" aria-hidden="true"></i> پاسوۆردی سڕینەوە (Master Delete Password)</h2>
@@ -915,18 +915,11 @@
       </section>
 
       <section class="screen module-screen sales-screen" id="screen-sales" aria-labelledby="sales-title" hidden>
-        <header class="dashboard-header sales-header">
-          <div class="header-leading">
-            <button class="icon-button drawer-trigger" type="button" aria-label="کردنەوەی لیستی لاوەکی"><i class="ph-bold ph-list" aria-hidden="true"></i></button>
-            <button class="pro-crown" type="button" data-open-screen="subscriptions" aria-label="XURMA PRO"><i class="ph-duotone ph-crown" aria-hidden="true"></i></button>
-          </div>
-          <button class="brand-home-button" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><img src="/assets/logo4.png" alt="XURMA SALE" class="dashboard-brand-logo" data-theme-logo></button>
-        </header>
         <div class="module-scroll sales-scroll">
           <div class="sales-content">
             <h1 class="visually-hidden" id="sales-title">فرۆشتنەکان</h1>
-            <button class="sales-date-banner" id="sales-date-range" type="button"><span><i class="ph-duotone ph-calendar-blank" aria-hidden="true"></i><span>بەرواری فرۆشتن</span></span><strong id="sales-date-range-label">هەموو کات</strong></button>
             <div class="module-toolbar sales-toolbar">
+              <button class="sales-date-banner" id="sales-date-range" type="button"><span><i class="ph-duotone ph-calendar-blank" aria-hidden="true"></i><span>بەرواری فرۆشتن</span></span><strong id="sales-date-range-label">هەموو کات</strong></button>
               <label class="module-search"><i class="ph-duotone ph-magnifying-glass" aria-hidden="true"></i><input id="sales-search" type="search" placeholder="دەتوانیت بە بارکۆدی کاڵای فرۆشراو بگەڕێیت..." aria-label="گەڕان لە فرۆشتنەکان"></label>
               <button class="toolbar-action" id="sales-date-cycle" type="button" aria-label="گۆڕینی پاڵاوتنی بەرواری فرۆشتن"><i class="ph-duotone ph-calendar-blank" aria-hidden="true"></i></button>
               <button class="toolbar-action" id="sales-print" type="button" aria-label="چاپکردنی ڕاپۆرتی فرۆشتن"><i class="ph-duotone ph-printer" aria-hidden="true"></i></button>
@@ -937,13 +930,6 @@
       </section>
 
       <section class="screen module-screen reports-screen" id="screen-reports" aria-labelledby="reports-title" hidden>
-        <header class="dashboard-header reports-header">
-          <div class="header-leading">
-            <button class="icon-button drawer-trigger" type="button" aria-label="کردنەوەی لیستی لاوەکی"><i class="ph-bold ph-list" aria-hidden="true"></i></button>
-            <button class="pro-crown" type="button" data-open-screen="subscriptions" aria-label="XURMA PRO"><i class="ph-duotone ph-crown" aria-hidden="true"></i></button>
-          </div>
-          <button class="brand-home-button" type="button" data-go-dashboard aria-label="گەڕانەوە بۆ سەرەکی"><img src="/assets/logo4.png" alt="XURMA SALE" class="dashboard-brand-logo" data-theme-logo></button>
-        </header>
         <div class="module-scroll reports-scroll">
           <div class="reports-content">
             <h1 class="visually-hidden" id="reports-title">ڕاپۆرتەکان</h1>
@@ -987,12 +973,12 @@
               </div>
             </div>
             <section class="reports-summary-card" aria-label="پوختەی ڕاپۆرت">
-              <div class="reports-summary-row"><i class="reports-summary-icon ph-duotone ph-package" aria-hidden="true"></i><span>ژمارەی کاڵای فرۆشراو</span><strong id="reports-summary-quantity">0</strong></div>
-              <div class="reports-summary-row"><i class="reports-summary-icon ph-duotone ph-currency-circle-dollar" aria-hidden="true"></i><span>نرخی فرۆشراوەکان</span><strong id="reports-summary-revenue">0 دینار</strong></div>
-              <div class="reports-summary-row"><i class="reports-summary-icon ph-duotone ph-chart-line-up" aria-hidden="true"></i><span>قازانجی گشتی پێش خەرجی</span><strong id="reports-summary-profit">0 دینار</strong></div>
-              <div class="reports-summary-row"><i class="reports-summary-icon ph-duotone ph-trash" aria-hidden="true"></i><span>زیانی کاڵای بەفیڕۆچوو</span><strong id="reports-summary-waste">0 دینار</strong></div>
-              <div class="reports-summary-row"><i class="reports-summary-icon ph-duotone ph-receipt" aria-hidden="true"></i><span>کۆی خەرجییەکان</span><strong id="reports-summary-expenses">0 دینار</strong></div>
-              <div class="reports-summary-row"><i class="reports-summary-icon ph-duotone ph-chart-pie-slice" aria-hidden="true"></i><span>قازانجی خاوێن دوای خەرجی</span><strong id="reports-summary-net-profit">0 دینار</strong></div>
+              <div class="reports-summary-row"><div class="reports-summary-header"><span>ژمارەی کاڵای فرۆشراو</span><i class="reports-summary-icon ph-duotone ph-package" aria-hidden="true"></i></div><strong id="reports-summary-quantity">0</strong></div>
+              <div class="reports-summary-row"><div class="reports-summary-header"><span>کۆی فرۆشراوەکان</span><i class="reports-summary-icon ph-duotone ph-currency-circle-dollar" aria-hidden="true"></i></div><strong id="reports-summary-revenue">0 دینار</strong></div>
+              <div class="reports-summary-row"><div class="reports-summary-header"><span>قازانجی گشتی پێش خەرجی</span><i class="reports-summary-icon ph-duotone ph-chart-line-up" aria-hidden="true"></i></div><strong id="reports-summary-profit">0 دینار</strong></div>
+              <div class="reports-summary-row"><div class="reports-summary-header"><span>کۆی کاڵای بەفیڕۆچوو</span><i class="reports-summary-icon ph-duotone ph-trash" aria-hidden="true"></i></div><strong id="reports-summary-waste">0 دینار</strong></div>
+              <div class="reports-summary-row"><div class="reports-summary-header"><span>کۆی خەرجییەکان</span><i class="reports-summary-icon ph-duotone ph-receipt" aria-hidden="true"></i></div><strong id="reports-summary-expenses">0 دینار</strong></div>
+              <div class="reports-summary-row"><div class="reports-summary-header"><span>قازانجی خاوێن دوای خەرجی</span><i class="reports-summary-icon ph-duotone ph-chart-pie-slice" aria-hidden="true"></i></div><strong id="reports-summary-net-profit">0 دینار</strong></div>
             </section>
             <div class="reports-breakdown-grid">
               <section class="reports-breakdown-section expense-report-section" aria-labelledby="reports-expense-breakdown-title">

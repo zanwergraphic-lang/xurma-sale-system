@@ -6,7 +6,8 @@ const DESKTOP_SCREEN_IDS = new Set([
   "screen-delivery-cities", "screen-store-settings", "screen-activities", "screen-tutorials",
   "screen-inventory", "screen-pos", "screen-sales", "screen-reports", "screen-backup",
   "screen-language", "screen-app-settings", "screen-subscriptions", "screen-online-store",
-  "screen-faq", "screen-feedback", "screen-terms", "screen-about-app", "screen-about-dev"
+  "screen-faq", "screen-feedback", "screen-terms", "screen-about-app", "screen-about-dev",
+  "screen-super-admin"
 ]);
 const AUTH_SCREEN_IDS = new Set(["login-screen", "signup-screen", "verify-otp-screen", "reset-password-screen"]);
 const SCREEN_TITLES = {

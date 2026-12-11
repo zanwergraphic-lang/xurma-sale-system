@@ -20,11 +20,15 @@
     { key: "deliveryCities", label: "شارەکانی گەیاندن", open: ["delivery-cities"], bottom: [], screens: ["delivery-cities"] },
     { key: "activities", label: "چالاکییەکان", open: ["activities"], bottom: [], screens: ["activities"] },
     { key: "storeSettings", label: "ڕێکخستنی فرۆشگا", open: ["store-settings"], bottom: [], screens: ["store-settings"] },
-    { key: "tutorials", label: "فێرکارییەکان", open: ["tutorials"], bottom: [], screens: ["tutorials"] }
+    { key: "tutorials", label: "فێرکارییەکان", open: ["tutorials"], bottom: [], screens: ["tutorials"] },
+    { key: "backup", label: "پاراستنی داتاکان", open: [], drawer: ["backup"], bottom: [], screens: ["backup"] },
+    { key: "faq", label: "پرسیارە باوەکان", open: [], drawer: ["faq"], bottom: [], screens: ["faq"] },
+    { key: "staff", label: "هەژماری زیاتر", open: [], elements: ["staff"], bottom: [], screens: [] }
   ];
 
   const FREE_MODULE_KEYS = [
-    "pos", "sales", "inventory", "addProduct", "categories", "customers", "reports", "storeSettings", "tutorials"
+    "pos", "sales", "inventory", "addProduct", "categories", "customers", "reports",
+    "storeSettings", "tutorials", "backup", "faq"
   ];
   const MONTHLY_MODULE_KEYS = [...FREE_MODULE_KEYS, "safe", "expenses", "debts", "installments", "purchases"];
   const modulesForPlan = (enabledKeys) => {
@@ -38,7 +42,7 @@
   const PLAN_MODULE_DEFAULTS = {
     free: modulesForPlan(FREE_MODULE_KEYS),
     monthly: modulesForPlan(MONTHLY_MODULE_KEYS),
-    trial: modulesForPlan(ALL_MODULE_KEYS),
+    trial: modulesForPlan(FREE_MODULE_KEYS),
     semiannual: modulesForPlan(ALL_MODULE_KEYS),
     annual: modulesForPlan(ALL_MODULE_KEYS)
   };
@@ -134,24 +138,27 @@
           <i class="ph-bold ph-arrow-right" aria-hidden="true"></i>
         </button>
         <h1>بەڕێوەبەری گشتی</h1>
-        <button class="module-header-action" id="sa-refresh" type="button" aria-label="نوێکردنەوە">
-          <i class="ph-duotone ph-arrows-clockwise" aria-hidden="true"></i>
-        </button>
+        <span class="module-header-spacer" aria-hidden="true"></span>
       </header>
       <div class="module-scroll sa-scroll">
         <div class="sa-content">
           <div class="sa-stats-grid" id="sa-stats"></div>
-          <div class="sa-toolbar">
-            <label class="module-search">
-              <i class="ph-duotone ph-magnifying-glass" aria-hidden="true"></i>
-              <input id="sa-search" type="search" placeholder="گەڕان بە ناوی دوکان، ئیمەیڵ، مۆبایل، پیشە...">
-            </label>
-          </div>
-          <div class="sa-filters" id="sa-filters" role="group" aria-label="پاڵاوتنی بەکارهێنەران">
-            <button type="button" class="sa-filter-chip is-active" data-sa-filter="all">هەمووی</button>
-            <button type="button" class="sa-filter-chip" data-sa-filter="active">چالاک</button>
-            <button type="button" class="sa-filter-chip" data-sa-filter="trial">تاقیکردنەوە</button>
-            <button type="button" class="sa-filter-chip" data-sa-filter="blocked">بەسەرچوو / ڕاگیراو</button>
+          <div class="sa-control-bar">
+            <div class="sa-toolbar">
+              <button class="sa-refresh-button" id="sa-refresh" type="button" aria-label="نوێکردنەوە">
+                <i class="ph-duotone ph-arrows-clockwise" aria-hidden="true"></i>
+              </button>
+              <label class="module-search">
+                <i class="ph-duotone ph-magnifying-glass" aria-hidden="true"></i>
+                <input id="sa-search" type="search" placeholder="گەڕان بە ناوی دوکان، ئیمەیڵ، مۆبایل، پیشە...">
+              </label>
+            </div>
+            <div class="sa-filters" id="sa-filters" role="group" aria-label="پاڵاوتنی بەکارهێنەران">
+              <button type="button" class="sa-filter-chip is-active" data-sa-filter="all">هەمووی</button>
+              <button type="button" class="sa-filter-chip" data-sa-filter="active">چالاک</button>
+              <button type="button" class="sa-filter-chip" data-sa-filter="trial">تاقیکردنەوە</button>
+              <button type="button" class="sa-filter-chip" data-sa-filter="blocked">بەسەرچوو / ڕاگیراو</button>
+            </div>
           </div>
           <div class="sa-user-list" id="sa-user-list" aria-live="polite"></div>
         </div>
@@ -202,8 +209,9 @@
             <div class="sa-modules-head">
               <h3>بەشە چالاکەکان</h3>
               <div class="sa-preset-row">
-                <button type="button" class="sa-preset-btn" id="sa-preset-all">هەمووی</button>
-                <button type="button" class="sa-preset-btn" id="sa-preset-installments">تەنها قیست و قەرز</button>
+                <button type="button" class="sa-preset-btn" data-sa-plan="free">سەرەتایی</button>
+                <button type="button" class="sa-preset-btn" data-sa-plan="monthly">مانگانە</button>
+                <button type="button" class="sa-preset-btn" data-sa-plan="semiannual">٦ مانگی / ساڵانە</button>
               </div>
             </div>
             <div class="sa-modules-grid" id="sa-modules-grid"></div>
@@ -216,7 +224,9 @@
       </form>
     `;
 
-    app.append(screen, sheet);
+    const appFrame = app.querySelector(".app-frame") || app;
+    appFrame.append(screen);
+    app.append(sheet);
     uiInjected = true;
 
     document.getElementById("sa-back").addEventListener("click", closeSuperAdminScreen);
@@ -250,23 +260,21 @@
       });
     });
 
-    document.getElementById("sa-preset-all").addEventListener("click", () => {
-      document.querySelectorAll("#sa-modules-grid input[type='checkbox']").forEach((cb) => {
-        cb.checked = true;
-      });
-    });
-
-    document.getElementById("sa-edit-plan").addEventListener("change", (event) => {
-      const defaults = moduleDefaultsForPlan(event.currentTarget.value);
+    const applyPlanPreset = (plan) => {
+      document.getElementById("sa-edit-plan").value = plan;
+      const defaults = moduleDefaultsForPlan(plan);
       document.querySelectorAll("#sa-modules-grid input[type='checkbox']").forEach((checkbox) => {
         checkbox.checked = defaults[checkbox.dataset.moduleKey] === true;
       });
+    };
+
+    document.getElementById("sa-edit-plan").addEventListener("change", (event) => {
+      applyPlanPreset(event.currentTarget.value);
     });
 
-    document.getElementById("sa-preset-installments").addEventListener("click", () => {
-      const allowed = new Set(["customers", "installments", "debts", "safe"]);
-      document.querySelectorAll("#sa-modules-grid input[type='checkbox']").forEach((cb) => {
-        cb.checked = allowed.has(cb.dataset.moduleKey);
+    document.querySelectorAll("[data-sa-plan]").forEach((button) => {
+      button.addEventListener("click", () => {
+        applyPlanPreset(button.dataset.saPlan);
       });
     });
 
@@ -440,7 +448,11 @@
     const hasExplicitModules = user.enabled_modules !== null &&
       typeof user.enabled_modules === "object" &&
       !Array.isArray(user.enabled_modules);
-    const userMods = hasExplicitModules ? user.enabled_modules : moduleDefaultsForPlan(planSelect.value);
+    const planDefaults = moduleDefaultsForPlan(planSelect.value);
+    const userMods = Object.fromEntries(ALL_MODULE_KEYS.map((key) => [
+      key,
+      planDefaults[key] === true && (!hasExplicitModules || user.enabled_modules[key] !== false)
+    ]));
     MODULES.forEach((mod) => {
       const enabled = userMods[mod.key] !== false;
       const label = document.createElement("label");
@@ -498,12 +510,24 @@
 
   function applyEnabledModules(profile) {
     const isAdmin = profile && profile.is_admin === true;
+    const status = String(profile && profile.subscription_status || "").toLowerCase();
+    const expiresAt = profile && profile.expires_at ? Date.parse(profile.expires_at) : NaN;
+    const subscriptionBlocked = !isAdmin && (
+      status === "expired" ||
+      status === "suspended" ||
+      (Number.isFinite(expiresAt) && expiresAt <= Date.now())
+    );
     const profileModules = profile && profile.enabled_modules;
     const hasExplicitModules = profileModules !== null &&
       typeof profileModules === "object" &&
       !Array.isArray(profileModules);
     const planDefaults = moduleDefaultsForPlan(profile && profile.plan_type);
-    currentEnabledModules = isAdmin ? null : hasExplicitModules ? profileModules : planDefaults;
+    currentEnabledModules = isAdmin || subscriptionBlocked
+      ? (isAdmin ? null : Object.fromEntries(ALL_MODULE_KEYS.map((key) => [key, false])))
+      : Object.fromEntries(ALL_MODULE_KEYS.map((key) => [
+        key,
+        planDefaults[key] === true && (!hasExplicitModules || profileModules[key] !== false)
+      ]));
 
     const updateModuleElement = (element, locked, addBadge) => {
       element.classList.toggle("is-module-locked", locked);
@@ -524,6 +548,20 @@
       mod.open.forEach((screenName) => {
         document.querySelectorAll(`[data-open-screen="${screenName}"]`).forEach((el) => {
           updateModuleElement(el, !allowed, true);
+        });
+      });
+      (mod.drawer || []).forEach((screenName) => {
+        document.querySelectorAll(`[data-drawer-screen="${screenName}"]`).forEach((el) => {
+          updateModuleElement(el, !allowed, true);
+        });
+      });
+      (mod.elements || []).forEach((elementName) => {
+        document.querySelectorAll(`[data-module-key="${elementName}"]`).forEach((el) => {
+          updateModuleElement(el, !allowed, true);
+          if (elementName === "staff") {
+            el.inert = !allowed;
+            el.setAttribute("aria-disabled", String(!allowed));
+          }
         });
       });
       mod.bottom.forEach((tabName) => {
