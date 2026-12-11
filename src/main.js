@@ -43,5 +43,11 @@ mountAuthScreens();
 // The legacy controllers are loaded only after the complete DOM has been mounted.
 // Their behavior remains the compatibility boundary while individual controllers move
 // into the page modules above.
-await import("./pages/appController.js");
-await import("./pages/superAdminController.js");
+async function initializeLegacyControllers() {
+  await import("./pages/appController.js");
+  await import("./pages/superAdminController.js");
+}
+
+initializeLegacyControllers().catch((error) => {
+  console.error("XURMA SALE legacy controller initialization failed:", error);
+});
