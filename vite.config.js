@@ -8,6 +8,7 @@ export default defineConfig({
       registerType: "autoUpdate",
       cleanupOutdatedCaches: true,
       workbox: {
+          cacheId: "xurma-sale-v3",
           globPatterns: ["**/*.{js,css,html,ico,png,svg,webp,webmanifest}"],
           cleanupOutdatedCaches: true,
           clientsClaim: true,

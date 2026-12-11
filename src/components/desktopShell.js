@@ -33,6 +33,52 @@ const createUtilityBar = (root) => {
   root.prepend(bar);
 };
 
+const createAuthUtility = (root) => {
+  if (root.querySelector(".desktop-auth-utility")) return;
+  const utility = document.createElement("div");
+  utility.className = "desktop-auth-utility";
+  utility.dataset.desktopAuthUtility = "true";
+  utility.setAttribute("aria-label", "Display and language settings");
+  utility.innerHTML = `
+    <button class="icon-button" type="button" data-auth-theme-toggle aria-label="Toggle theme" aria-pressed="false">
+      <i class="ph-duotone ph-moon-stars" data-theme-icon aria-hidden="true"></i>
+    </button>
+    <div class="desktop-auth-languages" role="group" aria-label="Language">
+      <button type="button" data-auth-language="ku" aria-pressed="false">KU</button>
+      <button type="button" data-auth-language="en" aria-pressed="false">EN</button>
+      <button type="button" data-auth-language="ar" aria-pressed="false">AR</button>
+    </div>`;
+  const syncThemeButton = () => {
+    const isDark = document.documentElement.dataset.theme === "dark";
+    const button = utility.querySelector("[data-auth-theme-toggle]");
+    button?.setAttribute("aria-pressed", String(isDark));
+    if (button) button.querySelector("[data-theme-icon]").className = `ph-duotone ${isDark ? "ph-sun" : "ph-moon-stars"}`;
+  };
+  utility.querySelector("[data-auth-theme-toggle]").addEventListener("click", () => {
+    // The legacy controller owns persistence, logos, preferences, and all theme state.
+    root.querySelector("[data-theme-toggle]")?.click();
+    syncThemeButton();
+  });
+  utility.querySelectorAll("[data-auth-language]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const language = button.dataset.authLanguage;
+      if (typeof window.setAppLanguage === "function") {
+        window.setAppLanguage(language, { notify: false });
+      }
+      document.documentElement.lang = language;
+      document.documentElement.dir = language === "en" ? "ltr" : "rtl";
+      utility.querySelectorAll("[data-auth-language]").forEach((option) => {
+        option.setAttribute("aria-pressed", String(option.dataset.authLanguage === language));
+      });
+    });
+  });
+  syncThemeButton();
+  utility.querySelectorAll("[data-auth-language]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.authLanguage === document.documentElement.lang));
+  });
+  root.prepend(utility);
+};
+
 const syncUtilityBar = (root) => {
   const active = Array.from(root.querySelectorAll(":scope > .screen:not([hidden])")).find((screen) => !screen.matches("#splash-screen"));
   const title = root.querySelector("[data-desktop-page-title]");
@@ -47,6 +93,7 @@ export function mountDesktopShell(root = document) {
     if (media.matches) {
       app.dataset.desktopUtility = "true";
       createUtilityBar(app);
+      createAuthUtility(app);
       syncUtilityBar(app);
     } else {
       delete app.dataset.desktopUtility;

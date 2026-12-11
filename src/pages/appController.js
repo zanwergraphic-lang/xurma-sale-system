@@ -138,6 +138,7 @@
   ]);
   const I18N = {
     ku: {
+      copy_store_link: "کۆپیکردنی بەستەری فرۆشگا",
       home: "سەرەکی", pos: "فرۆشتن (POS)", inventory: "کۆگا", sales: "فرۆشتنەکان", reports: "ڕاپۆرتەکان",
       backup: "پاراستنی داتاکان لە فەوتان", language: "زمانی بەرنامە", settings: "ڕێکخستنەکان",
       faq: "پرسیارە باوەکان", feedback: "پێشنیار", share: "ناردن بۆ هاوڕێیان",
@@ -288,6 +289,7 @@
       languageSaveError: "زمان پاشەکەوت نەکرا. دووبارە هەوڵ بدە."
     },
     en: {
+      copy_store_link: "Copy Store Link",
       home: "Home", pos: "Point of Sale", inventory: "Inventory", sales: "Sales", reports: "Reports",
       backup: "Backup & Restore", language: "App Language", settings: "Settings",
       faq: "Frequently Asked Questions", feedback: "Feedback", share: "Share with Friends",
@@ -438,6 +440,7 @@
       languageSaveError: "Could not save the language. Please try again."
     },
     ar: {
+      copy_store_link: "نسخ رابط المتجر",
       home: "الرئيسية", pos: "نقطة البيع", inventory: "المخزون", sales: "المبيعات", reports: "التقارير",
       backup: "النسخ الاحتياطي والاستعادة", language: "لغة التطبيق", settings: "الإعدادات",
       faq: "الأسئلة الشائعة", feedback: "اقتراح", share: "شارك مع الأصدقاء",
@@ -942,7 +945,13 @@
     document.body.classList.toggle("dir-rtl", supported !== "en");
     document.querySelectorAll("[data-i18n]").forEach((element) => {
       const value = translations[element.dataset.i18n];
-      if (value !== undefined) element.textContent = value;
+      if (value === undefined) return;
+      const textNode = Array.from(element.childNodes).find((node) => node.nodeType === Node.TEXT_NODE);
+      if (textNode) {
+        textNode.textContent = ` ${value}`;
+      } else {
+        element.textContent = value;
+      }
     });
     document.querySelectorAll("[data-i18n-placeholder]").forEach((element) => {
       const value = translations[element.dataset.i18nPlaceholder];
@@ -1241,11 +1250,22 @@
   let currentTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
   function syncAuthNavigation() {
     const isAuthenticated = activeSupabaseSession;
+    const loggedOutDrawerItems = [
+      "[data-owner-only]",
+      "[data-drawer-screen=\"backup\"]",
+      ".drawer-pro-open",
+      ".drawer-active-user",
+      ".account-switcher",
+      "[data-session-switch-open]"
+    ];
     document.querySelectorAll(".session-logout-control").forEach((button) => {
       button.hidden = !isAuthenticated;
     });
     document.querySelectorAll(".session-login-control").forEach((button) => {
       button.hidden = isAuthenticated;
+    });
+    document.querySelectorAll(loggedOutDrawerItems.join(",")).forEach((element) => {
+      element.hidden = !isAuthenticated || (element.hasAttribute("data-owner-only") && currentAuthProfile?.role === "staff");
     });
   }
   syncAuthNavigation();
@@ -1830,6 +1850,10 @@
   }
 
   function openDrawer() {
+    if (!activeSupabaseSession && !currentAuthUser && !cloudAccountReady) {
+      closeDrawer(false);
+      return;
+    }
     drawerReturnFocus = document.activeElement;
     accountDropdown.hidden = true;
     accountSwitcher.setAttribute("aria-expanded", "false");
@@ -10997,7 +11021,7 @@
       const amount = numberFrom(byId("expense-amount").value);
       const date = validISODate(byId("expense-date").value);
       const deductFromSafe = byId("expense-deduct-from-safe").checked;
-      if (!title || !category || !Number.isInteger(amount) || amount <= 0 || !date) {
+      if (!title || !category || !Number.isFinite(amount) || amount <= 0 || !date) {
         showToast("ناونیشان، جۆر، بڕ و بەروار بە دروستی پڕبکەرەوە.");
         return;
       }

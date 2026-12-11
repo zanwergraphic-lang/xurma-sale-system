@@ -2947,6 +2947,884 @@
   }
 }
 
+/* Final precedence layer for the desktop auth screens. */
+@media (min-width: 1024px) {
+  .desktop-auth-utility { position: fixed; top: 20px; left: 24px; right: auto; z-index: 50; }
+  html[dir="rtl"] .desktop-auth-utility { left: 24px; right: auto; }
+  #login-screen, #signup-screen { height: 100dvh; min-height: 100dvh; overflow: hidden; }
+  #login-screen .auth-shell, #signup-screen .auth-shell {
+    display: grid; width: 100%; height: 100dvh; min-height: 100dvh; max-height: 100dvh;
+    grid-template-columns: minmax(440px, 46%) minmax(420px, 54%); grid-template-rows: minmax(0, 1fr) auto;
+    overflow: hidden; direction: ltr;
+  }
+  #login-screen .auth-brand, #signup-screen .auth-brand { display: none; }
+  #login-screen .auth-card, #signup-screen .auth-card {
+    display: flex; width: 100%; max-width: 440px; min-height: 0; grid-column: 1; grid-row: 1;
+    align-self: stretch; justify-self: center; position: static; flex-direction: column; justify-content: center;
+    gap: 14px; margin: 0; padding: 68px 32px 28px; overflow-y: auto; border: 0; border-radius: 0;
+    color: var(--text-primary); background: var(--bg-app); box-shadow: none;
+  }
+  html[dir="rtl"] #login-screen .auth-card, html[dir="rtl"] #signup-screen .auth-card { direction: rtl; }
+  html[dir="ltr"] #login-screen .auth-card, html[dir="ltr"] #signup-screen .auth-card { direction: ltr; }
+  #login-screen .auth-card h1, #signup-screen .auth-card h1, #login-screen .auth-intro, #signup-screen .auth-intro,
+  #login-screen .auth-message, #signup-screen .auth-message, #login-screen .auth-switch-button, #signup-screen .auth-switch-button { margin: 0; }
+  #login-screen .auth-form, #signup-screen .auth-form { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+  #login-screen .auth-form label, #signup-screen .auth-form label { margin: 0; }
+  #login-screen .auth-form input, #signup-screen .auth-form input { min-height: 50px; }
+  #login-screen .auth-primary-button, #signup-screen .auth-primary-button { min-height: 52px; margin: 0; }
+  #login-screen .auth-showcase, #signup-screen .auth-showcase {
+    position: sticky; top: 0; z-index: 1; display: flex; width: 100%; height: 100dvh; min-height: 100dvh;
+    grid-column: 2; grid-row: 1 / -1; flex-direction: column; justify-content: space-between; gap: 18px;
+    overflow: hidden; padding: 32px 44px;
+  }
+  #login-screen .auth-showcase-brand, #signup-screen .auth-showcase-brand { position: relative; z-index: 2; }
+  #login-screen .auth-showcase-logo, #signup-screen .auth-showcase-logo {
+    position: relative; z-index: 2; display: block; width: auto; height: 44px; max-width: 220px; object-fit: contain;
+  }
+  #login-screen .auth-legal-footer, #signup-screen .auth-legal-footer {
+    display: flex; width: 100%; max-width: 440px; grid-column: 1; grid-row: 2; align-self: start;
+    justify-self: center; position: static; flex-wrap: wrap; justify-content: center; gap: 7px 16px;
+    margin: 20px 0 0; padding: 0 32px 28px; text-align: center;
+  }
+  #sheet-forgot-password .module-modal-form { display: grid; gap: 14px; }
+}
+
+/* Absolute final desktop auth geometry. */
+@media (min-width: 1024px) {
+  .desktop-auth-utility { position: fixed; top: 20px; left: 24px; right: auto; z-index: 50; }
+  html[dir="rtl"] .desktop-auth-utility { left: 24px; right: auto; }
+
+  #login-screen, #signup-screen { height: 100dvh; min-height: 100dvh; overflow: hidden; }
+  #login-screen .auth-shell, #signup-screen .auth-shell {
+    display: grid; width: 100%; height: 100dvh; min-height: 100dvh; max-height: 100dvh;
+    grid-template-columns: minmax(440px, 46%) minmax(420px, 54%);
+    grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; direction: ltr;
+  }
+  #login-screen .auth-brand, #signup-screen .auth-brand { display: none; }
+  #login-screen .auth-card, #signup-screen .auth-card {
+    display: flex; width: 100%; max-width: 440px; min-height: 0; grid-column: 1; grid-row: 1;
+    align-self: stretch; justify-self: center; position: static; flex-direction: column;
+    justify-content: center; gap: 14px; margin: 0; padding: 68px 32px 28px; overflow-y: auto;
+    border: 0; border-radius: 0; color: var(--text-primary); background: var(--bg-app); box-shadow: none;
+  }
+  html[dir="rtl"] #login-screen .auth-card, html[dir="rtl"] #signup-screen .auth-card { direction: rtl; }
+  html[dir="ltr"] #login-screen .auth-card, html[dir="ltr"] #signup-screen .auth-card { direction: ltr; }
+  #login-screen .auth-card h1, #signup-screen .auth-card h1,
+  #login-screen .auth-intro, #signup-screen .auth-intro,
+  #login-screen .auth-message, #signup-screen .auth-message,
+  #login-screen .auth-switch-button, #signup-screen .auth-switch-button { margin: 0; }
+  #login-screen .auth-form, #signup-screen .auth-form {
+    display: flex; flex-direction: column; gap: 14px; margin: 0;
+  }
+  #login-screen .auth-form label, #signup-screen .auth-form label { margin: 0; }
+  #login-screen .auth-form input, #signup-screen .auth-form input { min-height: 50px; }
+  #login-screen .auth-primary-button, #signup-screen .auth-primary-button { min-height: 52px; margin: 0; }
+  #login-screen .auth-showcase, #signup-screen .auth-showcase {
+    position: sticky; top: 0; z-index: 1; display: flex; width: 100%; height: 100dvh; min-height: 100dvh;
+    grid-column: 2; grid-row: 1 / -1; flex-direction: column; justify-content: space-between;
+    gap: 18px; overflow: hidden; padding: 32px 44px;
+  }
+  #login-screen .auth-showcase-brand, #signup-screen .auth-showcase-brand { position: relative; z-index: 2; }
+  #login-screen .auth-showcase-logo, #signup-screen .auth-showcase-logo {
+    position: relative; z-index: 2; display: block; width: auto; height: 44px; max-width: 220px; object-fit: contain;
+  }
+  #login-screen .auth-legal-footer, #signup-screen .auth-legal-footer {
+    display: flex; width: 100%; max-width: 440px; grid-column: 1; grid-row: 2; align-self: start;
+    justify-self: center; position: static; flex-wrap: wrap; justify-content: center; gap: 7px 16px;
+    margin: 20px 0 0; padding: 0 32px 28px; text-align: center;
+  }
+  #sheet-forgot-password .module-modal-form { display: grid; gap: 14px; }
+}
+
+@media (min-width: 1024px) {
+  /* Splash and authentication are intentionally independent of the logged-in shell. */
+  .app-frame:not([data-desktop-shell="true"]) .desktop-sidebar,
+  .app-frame:not([data-desktop-shell="true"]) .desktop-utility-bar {
+    display: none !important;
+  }
+
+  .desktop-auth-utility {
+    position: fixed;
+    z-index: 140;
+    inset-block-start: 20px;
+    inset-inline-end: 20px;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 6px;
+    border: 1px solid rgb(255 255 255 / 14%);
+    border-radius: 999px;
+    background: rgb(18 16 14 / 82%);
+    box-shadow: 0 12px 30px rgb(0 0 0 / 18%);
+    backdrop-filter: blur(16px);
+  }
+
+  html[dir="rtl"] .desktop-auth-utility {
+    inset-inline-start: 20px;
+    inset-inline-end: auto;
+  }
+
+  #app[data-desktop-shell="auth"] .desktop-auth-utility,
+  #app:has(#splash-screen:not([hidden])) .desktop-auth-utility {
+    display: flex;
+  }
+
+  .desktop-auth-utility .icon-button {
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 50%;
+    color: #fff;
+    background: rgb(255 255 255 / 10%);
+  }
+
+  .desktop-auth-languages {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .desktop-auth-languages button {
+    min-width: 34px;
+    height: 30px;
+    padding: 0 7px;
+    border: 0;
+    border-radius: 999px;
+    color: #cfc3bb;
+    background: transparent;
+    cursor: pointer;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 800;
+  }
+
+  .desktop-auth-languages button:hover,
+  .desktop-auth-languages button[aria-pressed="true"] {
+    color: #fff;
+    background: #f97316;
+  }
+
+  #login-screen .auth-shell,
+  #signup-screen .auth-shell,
+  #verify-otp-screen .auth-shell,
+  #reset-password-screen .auth-shell {
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden;
+    background: #12100e;
+  }
+
+  #login-screen .auth-showcase,
+  #signup-screen .auth-showcase {
+    height: 100dvh;
+    min-height: 100dvh;
+    gap: 18px;
+    padding: 28px 44px;
+  }
+
+  #login-screen .auth-showcase-logo,
+  #signup-screen .auth-showcase-logo,
+  #login-screen .auth-showcase-brand .header-logo,
+  #signup-screen .auth-showcase-brand .header-logo,
+  #verify-otp-screen .auth-brand .header-logo,
+  #reset-password-screen .auth-brand .header-logo {
+    display: block;
+    width: auto;
+    height: 46px;
+    max-width: 220px;
+    object-fit: contain;
+  }
+
+  #login-screen .auth-showcase-brand svg,
+  #signup-screen .auth-showcase-brand svg,
+  #verify-otp-screen .auth-brand svg,
+  #reset-password-screen .auth-brand svg {
+    width: auto;
+    height: 46px;
+  }
+
+  #login-screen .auth-showcase-copy h2,
+  #signup-screen .auth-showcase-copy h2 {
+    font-size: clamp(28px, 2.7vw, 42px);
+    line-height: 1.28;
+  }
+
+  #login-screen .auth-showcase-copy p,
+  #signup-screen .auth-showcase-copy p {
+    margin-top: 10px;
+    line-height: 1.65;
+  }
+
+  #login-screen .auth-showcase-kicker,
+  #signup-screen .auth-showcase-kicker {
+    margin-bottom: 9px;
+  }
+
+  #login-screen .auth-showcase-features,
+  #signup-screen .auth-showcase-features {
+    gap: 8px;
+  }
+
+  #login-screen .auth-showcase-features > div,
+  #signup-screen .auth-showcase-features > div {
+    min-height: 46px;
+    padding: 7px 11px;
+  }
+
+  #login-screen .auth-showcase-footnote,
+  #signup-screen .auth-showcase-footnote {
+    margin-top: 2px;
+  }
+
+  #login-screen .auth-card,
+  #signup-screen .auth-card,
+  #verify-otp-screen .auth-card,
+  #reset-password-screen .auth-card {
+    align-self: center;
+    padding: 28px 44px;
+    border: 0;
+    border-radius: 0;
+    color: #f7f3ef;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  #login-screen .auth-card h1,
+  #signup-screen .auth-card h1,
+  #verify-otp-screen .auth-card h1,
+  #reset-password-screen .auth-card h1 {
+    margin-block: 5px 8px;
+    color: #fff8f2;
+    line-height: 1.25;
+  }
+
+  #login-screen .auth-intro,
+  #signup-screen .auth-intro,
+  #verify-otp-screen .auth-intro,
+  #reset-password-screen .auth-intro {
+    margin-block: 0 14px;
+    color: #b6a99f;
+    line-height: 1.6;
+  }
+
+  #login-screen .auth-form,
+  #signup-screen .auth-form,
+  #verify-otp-screen .auth-form,
+  #reset-password-screen .auth-form {
+    gap: 8px;
+  }
+
+  #login-screen .auth-form label,
+  #signup-screen .auth-form label,
+  #verify-otp-screen .auth-form label,
+  #reset-password-screen .auth-form label {
+    color: #e8ded6;
+  }
+
+  #login-screen .auth-form input,
+  #signup-screen .auth-form input,
+  #verify-otp-screen .auth-form input,
+  #reset-password-screen .auth-form input {
+    min-height: 46px;
+    color: #fff;
+    background: #211d19;
+  }
+
+  #login-screen .auth-primary-button,
+  #signup-screen .auth-primary-button,
+  #verify-otp-screen .auth-primary-button,
+  #reset-password-screen .auth-primary-button {
+    min-height: 48px;
+    margin-top: 5px;
+  }
+
+  #login-screen .auth-switch-button,
+  #signup-screen .auth-switch-button,
+  #verify-otp-screen .auth-switch-button,
+  #reset-password-screen .auth-switch-button,
+  #login-screen .auth-message,
+  #signup-screen .auth-message,
+  #verify-otp-screen .auth-message,
+  #reset-password-screen .auth-message {
+    color: #cdbfb6;
+  }
+
+  #login-screen .auth-legal-footer,
+  #signup-screen .auth-legal-footer {
+    margin-top: 8px;
+    color: #86796f;
+  }
+}
+
+@media (min-width: 1024px) and (max-height: 679px) {
+  #login-screen .auth-shell,
+  #signup-screen .auth-shell,
+  #verify-otp-screen .auth-shell,
+  #reset-password-screen .auth-shell {
+    overflow-y: auto;
+  }
+}
+
+/* Last desktop-auth precedence layer. */
+@media (min-width: 1024px) {
+  :root[data-theme="light"] { color-scheme: light; --surface-card: #fff; }
+  :root[data-theme="dark"] { color-scheme: dark; --surface-card: #191613; }
+
+  #login-screen, #signup-screen {
+    width: 100vw !important;
+    min-width: 100vw;
+    margin-inline: 0 !important;
+    background: var(--bg-app) !important;
+  }
+
+  #login-screen .auth-shell, #signup-screen .auth-shell,
+  html[dir="ltr"] #login-screen .auth-shell,
+  html[dir="ltr"] #signup-screen .auth-shell {
+    width: 100vw !important;
+    max-width: 100vw;
+    grid-template-columns: 1fr 1fr;
+    overflow: hidden;
+    background: var(--bg-app);
+  }
+
+  #login-screen .auth-card, #signup-screen .auth-card {
+    color: var(--text-primary);
+    background: var(--bg-app);
+  }
+
+  #login-screen .auth-card h1, #signup-screen .auth-card h1,
+  #login-screen .auth-form label, #signup-screen .auth-form label { color: var(--text-primary); }
+  #login-screen .auth-intro, #signup-screen .auth-intro,
+  #login-screen .auth-message, #signup-screen .auth-message { color: var(--text-secondary); }
+  #login-screen .auth-form input, #signup-screen .auth-form input {
+    color: var(--text-primary);
+    background: var(--desktop-control-bg);
+    border-color: var(--desktop-border);
+  }
+
+  #login-screen .auth-showcase-logo, #signup-screen .auth-showcase-logo {
+    display: block !important;
+    width: auto !important;
+    height: 44px !important;
+    max-width: 220px !important;
+    object-fit: contain;
+  }
+
+  #login-screen .auth-showcase-features > div > i,
+  #signup-screen .auth-showcase-features > div > i,
+  #login-screen .auth-showcase-features .action-icon,
+  #signup-screen .auth-showcase-features .action-icon,
+  #login-screen .auth-card .icon-badge,
+  #signup-screen .auth-card .icon-badge {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    position: relative !important;
+  }
+
+  #login-screen .auth-showcase-features > div > i > svg,
+  #signup-screen .auth-showcase-features > div > i > svg,
+  #login-screen .auth-showcase-features .action-icon > i,
+  #signup-screen .auth-showcase-features .action-icon > i,
+  #login-screen .auth-card .icon-badge > i,
+  #signup-screen .auth-card .icon-badge > i {
+    position: static !important;
+    transform: none !important;
+    margin: 0 !important;
+    inset: auto !important;
+  }
+
+  .desktop-auth-utility {
+    color: var(--text-primary);
+    background: var(--surface-card);
+    border-color: var(--desktop-border);
+  }
+  .desktop-auth-utility .icon-button { color: var(--text-primary); background: var(--desktop-control-bg); }
+  .desktop-auth-languages button { color: var(--text-secondary); }
+}
+
+/* Auth desktop corrections: keep these after every legacy desktop rule. */
+@media (min-width: 1024px) {
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg-app: #f6f5f3;
+    --surface-card: #ffffff;
+    --text-primary: #181512;
+    --text-secondary: #5c554e;
+    --desktop-border: rgba(0, 0, 0, .08);
+    --desktop-control-bg: #f5f3f0;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --surface-card: #191613;
+  }
+
+  #login-screen,
+  #signup-screen {
+    width: 100vw !important;
+    min-width: 100vw;
+    margin-inline: 0 !important;
+    background: var(--bg-app) !important;
+  }
+
+  #login-screen .auth-shell,
+  #signup-screen .auth-shell {
+    width: 100vw !important;
+    max-width: 100vw;
+    grid-template-columns: 1fr 1fr;
+    overflow: hidden;
+    background: var(--bg-app);
+  }
+
+  html[dir="ltr"] #login-screen .auth-shell,
+  html[dir="ltr"] #signup-screen .auth-shell {
+    width: 100vw !important;
+    grid-template-columns: 1fr 1fr;
+    direction: ltr;
+  }
+
+  #login-screen .auth-card,
+  #signup-screen .auth-card {
+    color: var(--text-primary);
+    background: var(--bg-app);
+  }
+
+  #login-screen .auth-card h1,
+  #signup-screen .auth-card h1,
+  #login-screen .auth-form label,
+  #signup-screen .auth-form label {
+    color: var(--text-primary);
+  }
+
+  #login-screen .auth-intro,
+  #signup-screen .auth-intro,
+  #login-screen .auth-message,
+  #signup-screen .auth-message {
+    color: var(--text-secondary);
+  }
+
+  #login-screen .auth-form input,
+  #signup-screen .auth-form input {
+    color: var(--text-primary);
+    background: var(--desktop-control-bg);
+    border-color: var(--desktop-border);
+  }
+
+  #login-screen .auth-showcase,
+  #signup-screen .auth-showcase {
+    grid-column: 2;
+    color: #fff7f0;
+    background:
+      radial-gradient(ellipse at 78% 16%, rgba(249, 115, 22, .25), transparent 38%),
+      linear-gradient(145deg, #211a15, #14110f 72%);
+  }
+
+  #login-screen .auth-showcase-logo,
+  #signup-screen .auth-showcase-logo {
+    display: block !important;
+    width: auto !important;
+    height: 44px !important;
+    max-width: 220px !important;
+    object-fit: contain;
+  }
+
+  #login-screen .auth-showcase-features > div > i,
+  #signup-screen .auth-showcase-features > div > i,
+  #login-screen .auth-showcase-features .action-icon,
+  #signup-screen .auth-showcase-features .action-icon,
+  #login-screen .auth-card .icon-badge,
+  #signup-screen .auth-card .icon-badge {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    position: relative !important;
+  }
+
+  #login-screen .auth-showcase-features > div > i,
+  #signup-screen .auth-showcase-features > div > i {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+  }
+
+  #login-screen .auth-showcase-features > div > i > svg,
+  #signup-screen .auth-showcase-features > div > i > svg,
+  #login-screen .auth-showcase-features .action-icon > i,
+  #signup-screen .auth-showcase-features .action-icon > i,
+  #login-screen .auth-card .icon-badge > i,
+  #signup-screen .auth-card .icon-badge > i {
+    position: static !important;
+    transform: none !important;
+    margin: 0 !important;
+    inset: auto !important;
+  }
+
+  .desktop-auth-utility {
+    color: var(--text-primary);
+    background: color-mix(in srgb, var(--surface-card) 88%, transparent);
+    border-color: var(--desktop-border);
+  }
+
+  .desktop-auth-utility .icon-button {
+    color: var(--text-primary);
+    background: var(--desktop-control-bg);
+  }
+
+  .desktop-auth-languages button { color: var(--text-secondary); }
+  .desktop-auth-languages button:hover,
+  .desktop-auth-languages button[aria-pressed="true"] { color: #fff; background: var(--brand-primary); }
+}
+
+/* Keep these auth rules last: they define the physical desktop geometry. */
+@media (min-width: 1024px) {
+  .desktop-auth-utility {
+    position: fixed;
+    top: 20px;
+    left: 24px;
+    right: auto;
+    z-index: 50;
+  }
+
+  html[dir="rtl"] .desktop-auth-utility {
+    left: 24px;
+    right: auto;
+  }
+
+  #login-screen,
+  #signup-screen {
+    height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden;
+  }
+
+  #login-screen .auth-shell,
+  #signup-screen .auth-shell {
+    display: grid;
+    width: 100%;
+    height: 100dvh;
+    min-height: 100dvh;
+    max-height: 100dvh;
+    grid-template-columns: minmax(440px, 46%) minmax(420px, 54%);
+    grid-template-rows: minmax(0, 1fr) auto;
+    overflow: hidden;
+    direction: ltr;
+  }
+
+  #login-screen .auth-brand,
+  #signup-screen .auth-brand {
+    display: none;
+  }
+
+  #login-screen .auth-card,
+  #signup-screen .auth-card {
+    display: flex;
+    width: 100%;
+    max-width: 440px;
+    min-height: 0;
+    grid-column: 1;
+    grid-row: 1;
+    align-self: stretch;
+    justify-self: center;
+    position: static;
+    flex-direction: column;
+    justify-content: center;
+    gap: 14px;
+    margin: 0;
+    padding: 68px 32px 28px;
+    overflow-y: auto;
+    border: 0;
+    border-radius: 0;
+    color: var(--text-primary);
+    background: var(--bg-app);
+    box-shadow: none;
+  }
+
+  html[dir="rtl"] #login-screen .auth-card,
+  html[dir="rtl"] #signup-screen .auth-card {
+    direction: rtl;
+  }
+
+  html[dir="ltr"] #login-screen .auth-card,
+  html[dir="ltr"] #signup-screen .auth-card {
+    direction: ltr;
+  }
+
+  #login-screen .auth-card h1,
+  #signup-screen .auth-card h1,
+  #login-screen .auth-intro,
+  #signup-screen .auth-intro,
+  #login-screen .auth-message,
+  #signup-screen .auth-message,
+  #login-screen .auth-switch-button {
+    margin: 0;
+  }
+
+  #login-screen .auth-form,
+  #signup-screen .auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 0;
+  }
+
+  #login-screen .auth-form label,
+  #signup-screen .auth-form label {
+    margin: 0;
+  }
+
+  #login-screen .auth-form input,
+  #signup-screen .auth-form input {
+    min-height: 50px;
+  }
+
+  #login-screen .auth-primary-button,
+  #signup-screen .auth-primary-button {
+    min-height: 52px;
+    margin: 0;
+  }
+
+  #login-screen .auth-showcase,
+  #signup-screen .auth-showcase {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    width: 100%;
+    height: 100dvh;
+    min-height: 100dvh;
+    grid-column: 2;
+    grid-row: 1 / -1;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 18px;
+    overflow: hidden;
+    padding: 32px 44px;
+  }
+
+  #login-screen .auth-showcase-brand,
+  #signup-screen .auth-showcase-brand {
+    position: relative;
+    z-index: 2;
+  }
+
+  #login-screen .auth-showcase-logo,
+  #signup-screen .auth-showcase-logo {
+    position: relative;
+    z-index: 2;
+    display: block;
+    width: auto;
+    height: 44px;
+    max-width: 220px;
+    object-fit: contain;
+  }
+
+  #login-screen .auth-legal-footer,
+  #signup-screen .auth-legal-footer {
+    display: flex;
+    width: 100%;
+    max-width: 440px;
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+    justify-self: center;
+    position: static;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px 16px;
+    margin: 20px 0 0;
+    padding: 0 32px 28px;
+    text-align: center;
+  }
+
+  #sheet-forgot-password .module-modal-form {
+    display: grid;
+    gap: 14px;
+  }
+}
+
+/* Final desktop authentication layout: physical left form, physical right showcase. */
+@media (min-width: 1024px) {
+  .desktop-auth-utility,
+  #app[data-desktop-shell="auth"] .desktop-auth-utility,
+  #app:has(#splash-screen:not([hidden])) .desktop-auth-utility {
+    position: fixed;
+    top: 20px;
+    left: 24px;
+    right: auto;
+    z-index: 50;
+  }
+
+  html[dir="rtl"] .desktop-auth-utility {
+    left: 24px;
+    right: auto;
+  }
+
+  #login-screen,
+  #signup-screen {
+    min-height: 100dvh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  #login-screen .auth-shell,
+  #signup-screen .auth-shell {
+    display: grid;
+    width: 100%;
+    height: 100dvh;
+    min-height: 100dvh;
+    max-height: 100dvh;
+    grid-template-columns: minmax(440px, 46%) minmax(420px, 54%);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 0;
+    overflow: hidden;
+    direction: ltr;
+  }
+
+  #login-screen .auth-brand,
+  #signup-screen .auth-brand {
+    display: none;
+  }
+
+  #login-screen .auth-card,
+  #signup-screen .auth-card {
+    display: flex;
+    width: 100%;
+    max-width: 440px;
+    min-height: 0;
+    grid-column: 1;
+    grid-row: 1;
+    align-self: stretch;
+    justify-self: center;
+    position: static;
+    flex-direction: column;
+    justify-content: center;
+    gap: 14px;
+    margin: 0;
+    padding: 68px 32px 28px;
+    overflow-y: auto;
+    border: 0;
+    border-radius: 0;
+    color: var(--text-primary);
+    background: var(--bg-app);
+    box-shadow: none;
+  }
+
+  html[dir="rtl"] #login-screen .auth-card,
+  html[dir="rtl"] #signup-screen .auth-card {
+    direction: rtl;
+  }
+
+  html[dir="ltr"] #login-screen .auth-card,
+  html[dir="ltr"] #signup-screen .auth-card {
+    direction: ltr;
+  }
+
+  #login-screen .auth-card h1,
+  #signup-screen .auth-card h1 {
+    margin: 0;
+    color: var(--text-primary);
+    line-height: 1.25;
+  }
+
+  #login-screen .auth-intro,
+  #signup-screen .auth-intro {
+    margin: 0;
+    color: var(--text-secondary);
+    line-height: 1.6;
+  }
+
+  #login-screen .auth-form,
+  #signup-screen .auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 0;
+  }
+
+  #login-screen .auth-form label,
+  #signup-screen .auth-form label {
+    margin: 0;
+  }
+
+  #login-screen .auth-form input,
+  #signup-screen .auth-form input {
+    min-height: 50px;
+  }
+
+  #login-screen .auth-primary-button,
+  #signup-screen .auth-primary-button {
+    min-height: 52px;
+    margin: 0;
+  }
+
+  #login-screen .auth-switch-button,
+  #signup-screen .auth-switch-button,
+  #login-screen .auth-message,
+  #signup-screen .auth-message {
+    margin: 0;
+  }
+
+  #login-screen .auth-showcase,
+  #signup-screen .auth-showcase {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    width: 100%;
+    height: 100dvh;
+    min-height: 100dvh;
+    grid-column: 2;
+    grid-row: 1 / -1;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 18px;
+    overflow: hidden;
+    padding: 32px 44px;
+  }
+
+  #login-screen .auth-showcase-brand,
+  #signup-screen .auth-showcase-brand {
+    position: relative;
+    z-index: 2;
+  }
+
+  #login-screen .auth-showcase-logo,
+  #signup-screen .auth-showcase-logo {
+    position: relative;
+    z-index: 2;
+    display: block;
+    width: auto;
+    height: 44px;
+    max-width: 220px;
+    object-fit: contain;
+  }
+
+  #login-screen .auth-legal-footer,
+  #signup-screen .auth-legal-footer {
+    display: flex;
+    width: 100%;
+    max-width: 440px;
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+    justify-self: center;
+    position: static;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px 16px;
+    margin: 20px 0 0;
+    padding: 0 32px 28px;
+    text-align: center;
+  }
+
+  #sheet-forgot-password .module-modal-form {
+    display: grid;
+    gap: 14px;
+  }
+}
+
 @media (min-width: 1024px) {
   html,
   body {
@@ -3289,6 +4167,460 @@
 
   .bottom-nav,
   .drawer-trigger {
+    display: none !important;
+  }
+}
+
+/* Final auth/splash overrides: kept last so the logged-in desktop layer cannot win. */
+@media (min-width: 1024px) {
+  #app:not([data-desktop-shell="true"]) .desktop-sidebar,
+  #app:not([data-desktop-shell="true"]) .desktop-utility-bar {
+    display: none !important;
+  }
+
+  #app[data-desktop-shell="auth"] .desktop-auth-utility,
+  #app:has(#splash-screen:not([hidden])) .desktop-auth-utility {
+    display: flex;
+  }
+
+  #login-screen .auth-shell,
+  #signup-screen .auth-shell,
+  #verify-otp-screen .auth-shell,
+  #reset-password-screen .auth-shell {
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden;
+  }
+
+  #login-screen .auth-showcase,
+  #signup-screen .auth-showcase {
+    height: 100dvh;
+    min-height: 100dvh;
+    gap: 18px;
+    padding: 28px 44px;
+  }
+
+  #login-screen .auth-showcase-logo,
+  #signup-screen .auth-showcase-logo,
+  #login-screen .auth-showcase-brand .header-logo,
+  #signup-screen .auth-showcase-brand .header-logo,
+  #verify-otp-screen .auth-brand .header-logo,
+  #reset-password-screen .auth-brand .header-logo {
+    display: block;
+    width: auto;
+    height: 46px;
+    max-width: 220px;
+    object-fit: contain;
+  }
+
+  #login-screen .auth-showcase-brand svg,
+  #signup-screen .auth-showcase-brand svg,
+  #verify-otp-screen .auth-brand svg,
+  #reset-password-screen .auth-brand svg {
+    width: auto;
+    height: 46px;
+  }
+
+  #login-screen .auth-showcase-copy h2,
+  #signup-screen .auth-showcase-copy h2 {
+    font-size: clamp(28px, 2.7vw, 42px);
+    line-height: 1.28;
+  }
+
+  #login-screen .auth-showcase-copy p,
+  #signup-screen .auth-showcase-copy p {
+    margin-top: 10px;
+    line-height: 1.65;
+  }
+
+  #login-screen .auth-showcase-features,
+  #signup-screen .auth-showcase-features {
+    gap: 8px;
+  }
+
+  #login-screen .auth-showcase-features > div,
+  #signup-screen .auth-showcase-features > div {
+    min-height: 46px;
+    padding: 7px 11px;
+  }
+
+  #login-screen .auth-card,
+  #signup-screen .auth-card,
+  #verify-otp-screen .auth-card,
+  #reset-password-screen .auth-card {
+    align-self: center;
+    padding: 28px 44px;
+    border: 0;
+    border-radius: 0;
+    color: #f7f3ef;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  #login-screen .auth-card h1,
+  #signup-screen .auth-card h1,
+  #verify-otp-screen .auth-card h1,
+  #reset-password-screen .auth-card h1 {
+    margin-block: 5px 8px;
+    color: #fff8f2;
+    line-height: 1.25;
+  }
+
+  #login-screen .auth-intro,
+  #signup-screen .auth-intro,
+  #verify-otp-screen .auth-intro,
+  #reset-password-screen .auth-intro {
+    margin-block: 0 14px;
+    color: #b6a99f;
+    line-height: 1.6;
+  }
+
+  #login-screen .auth-form,
+  #signup-screen .auth-form,
+  #verify-otp-screen .auth-form,
+  #reset-password-screen .auth-form {
+    gap: 8px;
+  }
+
+  #login-screen .auth-form input,
+  #signup-screen .auth-form input,
+  #verify-otp-screen .auth-form input,
+  #reset-password-screen .auth-form input {
+    min-height: 46px;
+    color: #fff;
+    background: #211d19;
+  }
+
+  #login-screen .auth-primary-button,
+  #signup-screen .auth-primary-button,
+  #verify-otp-screen .auth-primary-button,
+  #reset-password-screen .auth-primary-button {
+    min-height: 48px;
+    margin-top: 5px;
+  }
+
+  /* Physical desktop auth layout must win over the legacy grid rules above. */
+  .desktop-auth-utility {
+    position: fixed;
+    top: 20px;
+    left: 24px;
+    right: auto;
+    z-index: 50;
+  }
+
+  html[dir="rtl"] .desktop-auth-utility {
+    left: 24px;
+    right: auto;
+  }
+
+  #login-screen,
+  #signup-screen {
+    height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden;
+  }
+
+  #login-screen .auth-shell,
+  #signup-screen .auth-shell {
+    display: grid;
+    width: 100%;
+    height: 100dvh;
+    min-height: 100dvh;
+    max-height: 100dvh;
+    grid-template-columns: minmax(440px, 46%) minmax(420px, 54%);
+    grid-template-rows: minmax(0, 1fr) auto;
+    overflow: hidden !important;
+    direction: ltr;
+  }
+
+  #login-screen .auth-brand,
+  #signup-screen .auth-brand {
+    display: none;
+  }
+
+  #login-screen .auth-card,
+  #signup-screen .auth-card {
+    display: flex;
+    width: 100%;
+    max-width: 440px;
+    min-height: 0;
+    grid-column: 1;
+    grid-row: 1;
+    align-self: stretch;
+    justify-self: center;
+    position: static;
+    flex-direction: column;
+    justify-content: center;
+    gap: 14px;
+    margin: 0;
+    padding: 68px 32px 28px;
+    overflow-y: auto;
+    border: 0;
+    border-radius: 0;
+    color: var(--text-primary);
+    background: var(--bg-app);
+    box-shadow: none;
+  }
+
+  html[dir="rtl"] #login-screen .auth-card,
+  html[dir="rtl"] #signup-screen .auth-card { direction: rtl; }
+
+  html[dir="ltr"] #login-screen .auth-card,
+  html[dir="ltr"] #signup-screen .auth-card { direction: ltr; }
+
+  #login-screen .auth-card h1,
+  #signup-screen .auth-card h1,
+  #login-screen .auth-intro,
+  #signup-screen .auth-intro,
+  #login-screen .auth-message,
+  #signup-screen .auth-message,
+  #login-screen .auth-switch-button,
+  #signup-screen .auth-switch-button { margin: 0; }
+
+  #login-screen .auth-form,
+  #signup-screen .auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 0;
+  }
+
+  #login-screen .auth-form label,
+  #signup-screen .auth-form label { margin: 0; }
+
+  #login-screen .auth-form input,
+  #signup-screen .auth-form input { min-height: 50px; }
+
+  #login-screen .auth-primary-button,
+  #signup-screen .auth-primary-button { min-height: 52px; margin: 0; }
+
+  #login-screen .auth-showcase,
+  #signup-screen .auth-showcase {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    width: 100%;
+    height: 100dvh;
+    min-height: 100dvh;
+    grid-column: 2;
+    grid-row: 1 / -1;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 18px;
+    overflow: hidden;
+    padding: 32px 44px;
+  }
+
+  #login-screen .auth-showcase-brand,
+  #signup-screen .auth-showcase-brand { position: relative; z-index: 2; }
+
+  #login-screen .auth-showcase-logo,
+  #signup-screen .auth-showcase-logo {
+    position: relative;
+    z-index: 2;
+    display: block;
+    width: auto;
+    height: 44px;
+    max-width: 220px;
+    object-fit: contain;
+  }
+
+  #login-screen .auth-legal-footer,
+  #signup-screen .auth-legal-footer {
+    display: flex;
+    width: 100%;
+    max-width: 440px;
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+    justify-self: center;
+    position: static;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px 16px;
+    margin: 20px 0 0;
+    padding: 0 32px 28px;
+    text-align: center;
+  }
+
+  #sheet-forgot-password .module-modal-form {
+    display: grid;
+    gap: 14px;
+  }
+}
+
+@media (min-width: 1024px) and (max-height: 679px) {
+  #login-screen .auth-shell,
+  #signup-screen .auth-shell,
+  #verify-otp-screen .auth-shell,
+  #reset-password-screen .auth-shell {
+    overflow-y: auto;
+  }
+}
+/* Last desktop-auth precedence layer. */
+@media (min-width: 1024px) {
+  :root[data-theme="light"] { color-scheme: light; --surface-card: #fff; }
+  :root[data-theme="dark"] { color-scheme: dark; --surface-card: #191613; }
+  #login-screen, #signup-screen { width: 100vw !important; min-width: 100vw; margin-inline: 0 !important; background: var(--bg-app) !important; }
+  #login-screen .auth-shell, #signup-screen .auth-shell,
+  html[dir="ltr"] #login-screen .auth-shell, html[dir="ltr"] #signup-screen .auth-shell {
+    width: 100vw !important; max-width: 100vw; grid-template-columns: 1fr 1fr; overflow: hidden; background: var(--bg-app);
+  }
+  #login-screen .auth-card, #signup-screen .auth-card { color: var(--text-primary); background: var(--bg-app); }
+  #login-screen .auth-card h1, #signup-screen .auth-card h1,
+  #login-screen .auth-form label, #signup-screen .auth-form label { color: var(--text-primary); }
+  #login-screen .auth-intro, #signup-screen .auth-intro,
+  #login-screen .auth-message, #signup-screen .auth-message { color: var(--text-secondary); }
+  #login-screen .auth-form input, #signup-screen .auth-form input { color: var(--text-primary); background: var(--desktop-control-bg); border-color: var(--desktop-border); }
+  #login-screen .auth-showcase-logo, #signup-screen .auth-showcase-logo { display: block !important; width: auto !important; height: 44px !important; max-width: 220px !important; object-fit: contain; }
+  #login-screen .auth-showcase-features > div > i, #signup-screen .auth-showcase-features > div > i,
+  #login-screen .auth-showcase-features .action-icon, #signup-screen .auth-showcase-features .action-icon,
+  #login-screen .auth-card .icon-badge, #signup-screen .auth-card .icon-badge {
+    display: inline-flex !important; align-items: center !important; justify-content: center !important; position: relative !important;
+  }
+  #login-screen .auth-showcase-features > div > i > svg, #signup-screen .auth-showcase-features > div > i > svg,
+  #login-screen .auth-showcase-features .action-icon > i, #signup-screen .auth-showcase-features .action-icon > i,
+  #login-screen .auth-card .icon-badge > i, #signup-screen .auth-card .icon-badge > i {
+    position: static !important; transform: none !important; margin: 0 !important; inset: auto !important;
+  }
+  .desktop-auth-utility { color: var(--text-primary); background: var(--surface-card); border-color: var(--desktop-border); }
+  .desktop-auth-utility .icon-button { color: var(--text-primary); background: var(--desktop-control-bg); }
+  .desktop-auth-languages button { color: var(--text-secondary); }
+}
+/* Consolidated desktop layout corrections. */
+@media (min-width: 1024px) {
+  .screen .dashboard-header { display: none !important; }
+
+  #verify-otp-screen .auth-shell,
+  #reset-password-screen .auth-shell {
+    grid-template-columns: minmax(0, 480px);
+    justify-content: center;
+    align-content: center;
+  }
+
+  .dashboard-content {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    align-items: start;
+  }
+
+  .dashboard-content > * {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .dashboard-content > .action-section[aria-labelledby="stock-actions-title"],
+  .dashboard-content > .settings-section {
+    grid-column: span 1;
+    width: 100%;
+  }
+}
+/* Final auth visibility, icon, logo, and toolbar fixes. */
+@media (min-width: 1024px) {
+  #login-screen .auth-showcase-logo,
+  #signup-screen .auth-showcase-logo {
+    display: block !important;
+    width: auto !important;
+    height: 40px !important;
+    max-width: 220px !important;
+    object-fit: contain !important;
+    object-position: center;
+  }
+
+  #login-screen .auth-showcase-features > div > i,
+  #signup-screen .auth-showcase-features > div > i,
+  #login-screen .auth-showcase-features > div > svg,
+  #signup-screen .auth-showcase-features > div > svg,
+  .side-drawer .drawer-link-icon,
+  .side-drawer .profile-avatar,
+  .side-drawer .drawer-theme-toggle,
+  .side-drawer .drawer-settings,
+  .side-drawer .pro-badge,
+  .side-drawer .drawer-modal-icon {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    position: relative !important;
+  }
+
+  #login-screen .auth-showcase-features > div > i,
+  #signup-screen .auth-showcase-features > div > i {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+  }
+
+  #login-screen .auth-showcase svg,
+  #signup-screen .auth-showcase svg,
+  #login-screen .auth-showcase-features > div > i,
+  #signup-screen .auth-showcase-features > div > i,
+  .side-drawer svg,
+  .side-drawer .ph-duotone,
+  .side-drawer .ph-bold {
+    position: static !important;
+    inset: auto !important;
+    margin: 0 !important;
+    transform: none !important;
+  }
+
+  .desktop-auth-utility,
+  #app[data-desktop-shell="auth"] .desktop-auth-utility,
+  #app:has(#splash-screen:not([hidden])) .desktop-auth-utility {
+    display: inline-flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    width: max-content;
+    min-height: 48px;
+    padding: 6px !important;
+    border: 1px solid var(--desktop-border) !important;
+    border-radius: 999px !important;
+    background: var(--desktop-card-bg) !important;
+    box-shadow: var(--desktop-shadow);
+    box-sizing: border-box;
+  }
+
+  .desktop-auth-utility .icon-button,
+  .desktop-auth-languages,
+  .desktop-auth-languages button {
+    flex: 0 0 auto;
+  }
+
+  .desktop-auth-utility .icon-button {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+  }
+
+  .desktop-auth-languages {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    white-space: nowrap;
+  }
+
+  .desktop-auth-languages button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 30px;
+    margin: 0;
+    line-height: 1;
+  }
+
+  #app[data-desktop-shell="auth"] #side-drawer,
+  #app[data-desktop-shell="auth"] #drawer-backdrop,
+  #login-screen ~ #side-drawer,
+  #signup-screen ~ #side-drawer {
     display: none !important;
   }
 }
