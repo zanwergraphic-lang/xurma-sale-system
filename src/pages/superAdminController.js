@@ -1,3 +1,4 @@
+/* Legacy super-admin behavior controller retained during page-by-page extraction. */
 (() => {
   const MODULES = [
     { key: "pos", label: "فرۆشتن (POS)", open: [], bottom: ["pos"], screens: ["pos"] },

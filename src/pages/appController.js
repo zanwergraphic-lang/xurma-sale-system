@@ -1,3 +1,4 @@
+/* Legacy behavior controller retained during page-by-page extraction. */
 (() => {
   const IRAQ_TIME_ZONE = "Asia/Baghdad";
   function parseIraqDateInput(dateInput) {
