@@ -431,12 +431,12 @@
   }
 
   .desktop-utility-logo {
-    width: auto;
-    height: 82px;
-    max-width: 180px;
+    width: auto !important;
+    height: 76px !important;
+    max-width: 170px !important;
     flex: 0 0 auto;
-    margin-block: -24px;
-    object-fit: contain;
+    margin-block: -20px !important;
+    object-fit: contain !important;
   }
 
   .desktop-utility-title {
@@ -1386,33 +1386,37 @@
   }
 
   .dashboard-content > .hero-card .hero-metric {
-    display: grid;
-    grid-template-columns: 48px minmax(0, 1fr);
-    align-items: center;
-    gap: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
     padding: 18px 22px;
   }
 
   .dashboard-content > .hero-card .hero-metric > i {
     display: grid;
-    width: 48px;
-    height: 48px;
-    grid-row: 1 / span 2;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
     place-items: center;
-    border-radius: 14px;
+    border-radius: 13px;
     color: var(--brand-primary);
-    background: color-mix(in srgb, var(--brand-primary) 16%, transparent);
-    font-size: 26px;
+    background: color-mix(in srgb, #b8562b 24%, transparent);
+    font-size: 24px;
   }
 
   .dashboard-content > .hero-card .hero-metric > span {
-    align-self: end;
+    align-self: flex-start;
+    color: var(--text-secondary);
+    font-size: 14px;
     white-space: nowrap;
   }
 
   .dashboard-content > .hero-card .hero-metric > strong {
-    align-self: start;
-    font-size: 24px;
+    align-self: flex-start;
+    font-size: 28px;
+    line-height: 1;
   }
 
   .dashboard-content .action-container {
