@@ -2840,7 +2840,7 @@
     const posCustomerCard = byId("pos-customer-open");
     const posHeader = posScreen.querySelector(".pos-header");
     const posWhatsappButton = byId("pos-whatsapp");
-    const desktopSidebarFooter = document.querySelector(".desktop-sidebar-footer");
+    const desktopUtilityActions = document.querySelector("[data-desktop-whatsapp]");
     const accountSwitcherWrap = accountSwitcher.closest(".account-switcher-wrap");
     const drawerAccount = accountSwitcher.closest(".drawer-account");
     const drawerThemeToggle = drawerAccount.querySelector("[data-theme-toggle]");
@@ -2872,8 +2872,8 @@
         if (posCustomerCard.parentElement !== posCheckoutForm) {
           posCheckoutForm.insertBefore(posCustomerCard, byId("pos-checkout-lines"));
         }
-        if (posWhatsappButton.parentElement !== desktopSidebarFooter) {
-          desktopSidebarFooter.append(posWhatsappButton);
+        if (posWhatsappButton.parentElement !== desktopUtilityActions) {
+          desktopUtilityActions.append(posWhatsappButton);
         }
         posCheckoutForm.classList.add("is-desktop-inline");
         posCheckoutForm.setAttribute("role", "region");
