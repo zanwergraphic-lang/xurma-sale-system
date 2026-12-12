@@ -1,14 +1,12 @@
 /* Legacy behavior controller retained during page-by-page extraction. */
 import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
-import { supabase as bundledSupabase } from "../core/supabase.js";
+import { supabase as bundledSupabase, SUPABASE_URL, SUPABASE_ANON_KEY } from "../core/supabase.js";
 import { createIcons, icons } from "lucide";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { createClient as createSecondarySupabaseClient } from "@supabase/supabase-js";
+import { enqueueMutation, getMutationOutbox, ackMutation } from "../core/storage.js";
+import { exchangeSnapshot, toIqdMinor, multiplyMinor, minorToNumber, subtractMinor } from "../core/accounting.js";
 
-window.supabase = {
-  createClient: createSupabaseClient,
-  client: bundledSupabase
-};
 window.lucide = {
   createIcons: (options = {}) => createIcons({
     icons,
@@ -120,6 +118,50 @@ window.lucide = {
   let passwordRecoveryActive = false;
   let pendingRecoveryEmail = "";
   let activeSession = { role: "owner", name: "خاوەن کار" };
+  let crossTabChannel = null;
+  try {
+    if ("BroadcastChannel" in window) {
+      crossTabChannel = new BroadcastChannel("xurma-sale-security");
+      crossTabChannel.addEventListener("message", (event) => {
+        if (!event.data || !["logout", "lock", "account-switch"].includes(event.data.type)) return;
+        wipeDeviceForAccountChange(false);
+        window.location.reload();
+      });
+    }
+  } catch (error) {
+    console.error("XURMA SALE cross-tab security channel unavailable:", error);
+  }
+  window.addEventListener("storage", (event) => {
+    if (event.key === "xurma_security_event") {
+      wipeDeviceForAccountChange(false);
+      window.location.reload();
+    }
+  });
+
+  function wipeDeviceForAccountChange(broadcast = true) {
+    activeSession = { role: "owner", name: "خاوەن کار" };
+    try {
+      sessionStorage.clear();
+    } catch {}
+    try {
+      localStorage.clear();
+    } catch {}
+    ["xurma_sale_db", "xurma-sale-local-mirror", "xurma-sale-pending-images"].forEach((name) => {
+      try {
+        indexedDB.deleteDatabase(name);
+      } catch {}
+    });
+    if (broadcast) {
+      const event = { type: "account-switch", at: Date.now() };
+      try {
+        crossTabChannel?.postMessage(event);
+      } catch {}
+      try {
+        localStorage.setItem("xurma_security_event", JSON.stringify(event));
+        localStorage.removeItem("xurma_security_event");
+      } catch {}
+    }
+  }
   const staffPermissionByScreen = {
     pos: "pos",
     customers: "customers",
@@ -2194,7 +2236,6 @@ window.lucide = {
       expenses: [],
       expenseCategories: [],
       staffUsers: [],
-      deleteMasterPassword: { salt: "", hash: "" },
       suppliers: [],
       waste: [],
       deliveryCities: [],
@@ -2255,16 +2296,12 @@ window.lucide = {
     function normalizeStaffUsers(rows) {
       return (Array.isArray(rows) ? rows : []).filter((staff) =>
         staff && typeof staff === "object" && typeof staff.id === "string" && staff.id &&
-        typeof staff.name === "string" && staff.name.trim() &&
-        (staff.deleted === true || (
-          typeof staff.passwordHash === "string" && /^[\da-f]{64}$/i.test(staff.passwordHash) &&
-          typeof staff.passwordSalt === "string" && /^[\da-f]{32}$/i.test(staff.passwordSalt)
-        ))
+        typeof staff.name === "string" && staff.name.trim()
       ).map((staff) => ({
         id: staff.id,
         name: staff.name.trim(),
-        passwordHash: staff.passwordHash,
-        passwordSalt: staff.passwordSalt,
+        authUserId: typeof staff.authUserId === "string" ? staff.authUserId : null,
+        authEmail: typeof staff.authEmail === "string" ? staff.authEmail : "",
         active: staff.active !== false,
         deleted: staff.deleted === true,
         permissions: Object.fromEntries(["pos", "customers", "expenses", "debts", "installments"].map((key) =>
@@ -2528,6 +2565,18 @@ window.lucide = {
         mirrorStorageValues({ [key]: JSON.stringify(nextValue) });
         moduleState[stateKey] = nextValue;
         syncActiveStoreProfileData();
+        if (currentAuthUser) {
+          const idempotencyKey = makeId("mutation");
+          enqueueMutation({
+            idempotencyKey,
+            ownerId: currentAuthUser.id,
+            operation: "collection_update",
+            payload: collectCloudStorePayload(),
+            createdAt: getIraqNow().toISOString()
+          }).catch((error) => {
+            console.error("XURMA SALE mutation outbox write failed:", error);
+          });
+        }
         queueCloudSync();
         return true;
       } catch (error) {
@@ -2547,6 +2596,18 @@ window.lucide = {
         });
         mirrorStorageValues(values);
         syncActiveStoreProfileData();
+        if (currentAuthUser) {
+          const idempotencyKey = makeId("mutation");
+          enqueueMutation({
+            idempotencyKey,
+            ownerId: currentAuthUser.id,
+            operation: "snapshot_update",
+            payload: collectCloudStorePayload(),
+            createdAt: getIraqNow().toISOString()
+          }).catch((error) => {
+            console.error("XURMA SALE mutation outbox write failed:", error);
+          });
+        }
         queueCloudSync();
         return true;
       } catch (error) {
@@ -2576,8 +2637,7 @@ window.lucide = {
     const criticalKeysForMirror = new Set([
       ...criticalArrayStorageKeys,
       "xurma_safe_balance",
-      "xurma_store_settings",
-      "xurma_delete_master_password"
+      "xurma_store_settings"
     ]);
 
     function isValidCriticalStorageValue(key, value) {
@@ -2590,16 +2650,6 @@ window.lucide = {
         try {
           const settings = JSON.parse(value);
           return Boolean(settings && typeof settings === "object" && !Array.isArray(settings));
-        } catch (error) {
-          return false;
-        }
-      }
-      if (key === "xurma_delete_master_password") {
-        try {
-          const verifier = JSON.parse(value);
-          return Boolean(verifier && typeof verifier === "object" && !Array.isArray(verifier) &&
-            ((verifier.hash === "" && verifier.salt === "") ||
-              (/^[\da-f]{64}$/i.test(verifier.hash || "") && /^[\da-f]{32}$/i.test(verifier.salt || ""))));
         } catch (error) {
           return false;
         }
@@ -2623,9 +2673,6 @@ window.lucide = {
       if (key === "xurma_store_settings") {
         return Object.keys(JSON.parse(value)).length === 0;
       }
-      if (key === "xurma_delete_master_password") {
-        return !JSON.parse(value).hash;
-      }
       return false;
     }
 
@@ -2633,8 +2680,7 @@ window.lucide = {
       const criticalKeys = new Set([
         ...criticalArrayStorageKeys,
         "xurma_safe_balance",
-        "xurma_store_settings",
-        "xurma_delete_master_password"
+        "xurma_store_settings"
       ]);
       try {
         const database = await openLocalMirror();
@@ -2746,29 +2792,6 @@ window.lucide = {
     moduleState.staffUsers = normalizeStaffUsers(storedStaffUsers);
     if (JSON.stringify(storedStaffUsers) !== JSON.stringify(moduleState.staffUsers)) {
       saveCollection("xurma_staff_users", moduleState.staffUsers);
-    }
-    const emptyDeletePasswordVerifier = { salt: "", hash: "" };
-    try {
-      const savedVerifier = localStorage.getItem("xurma_delete_master_password");
-      if (savedVerifier) {
-        const parsedVerifier = JSON.parse(savedVerifier);
-        if (parsedVerifier && typeof parsedVerifier === "object" &&
-            /^[\da-f]{64}$/i.test(parsedVerifier.hash || "") &&
-            /^[\da-f]{32}$/i.test(parsedVerifier.salt || "")) {
-          moduleState.deleteMasterPassword = { hash: parsedVerifier.hash, salt: parsedVerifier.salt };
-        } else if (!parsedVerifier || (typeof parsedVerifier === "object" &&
-            !parsedVerifier.hash && !parsedVerifier.salt)) {
-          moduleState.deleteMasterPassword = { ...emptyDeletePasswordVerifier };
-        } else {
-          throw new TypeError("xurma_delete_master_password does not contain a valid verifier.");
-        }
-      } else {
-        moduleState.deleteMasterPassword = { ...emptyDeletePasswordVerifier };
-        localStorage.setItem("xurma_delete_master_password", JSON.stringify(emptyDeletePasswordVerifier));
-      }
-    } catch (error) {
-      moduleState.deleteMasterPassword = { ...emptyDeletePasswordVerifier };
-      console.error("XURMA SALE delete-password verifier could not be loaded:", error);
     }
     try {
       const savedSession = JSON.parse(sessionStorage.getItem("xurma_active_session") || "null");
@@ -3238,88 +3261,6 @@ window.lucide = {
       return `${prefix}-${token}`;
     }
 
-    function bytesToHex(bytes) {
-      return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-    }
-
-    function hexToBytes(value) {
-      return new Uint8Array(value.match(/.{2}/g).map((part) => parseInt(part, 16)));
-    }
-
-    async function derivePasswordHash(password, saltHex) {
-      if (!window.crypto || !window.crypto.subtle || typeof TextEncoder !== "function") {
-        throw new Error("Secure password hashing is unavailable in this browser context.");
-      }
-      const key = await window.crypto.subtle.importKey(
-        "raw",
-        new TextEncoder().encode(password),
-        "PBKDF2",
-        false,
-        ["deriveBits"]
-      );
-      const bits = await window.crypto.subtle.deriveBits({
-        name: "PBKDF2",
-        salt: hexToBytes(saltHex),
-        iterations: 310000,
-        hash: "SHA-256"
-      }, key, 256);
-      return bytesToHex(new Uint8Array(bits));
-    }
-
-    async function createPasswordVerifier(password) {
-      if (!window.crypto || typeof window.crypto.getRandomValues !== "function") {
-        throw new Error("Secure random generation is unavailable.");
-      }
-      const salt = bytesToHex(window.crypto.getRandomValues(new Uint8Array(16)));
-      return { salt, hash: await derivePasswordHash(password, salt) };
-    }
-
-    async function passwordMatches(password, verifier) {
-      if (!verifier || !/^[\da-f]{32}$/i.test(verifier.salt || "") ||
-          !/^[\da-f]{64}$/i.test(verifier.hash || "")) return false;
-      const candidate = await derivePasswordHash(password, verifier.salt);
-      const expected = verifier.hash.toLowerCase();
-      let difference = 0;
-      for (let index = 0; index < candidate.length; index += 1) {
-        difference |= candidate.charCodeAt(index) ^ expected.charCodeAt(index);
-      }
-      return difference === 0;
-    }
-
-    function staffPinLockoutKey(staffId) {
-      return `xurma_staff_pin_lockout:${staffId}`;
-    }
-
-    function getStaffPinLockout(staffId) {
-      try {
-        const state = JSON.parse(localStorage.getItem(staffPinLockoutKey(staffId)) || "{}");
-        return {
-          failures: Number.isInteger(state.failures) && state.failures > 0 ? state.failures : 0,
-          lockedUntil: Number.isFinite(state.lockedUntil) ? state.lockedUntil : 0
-        };
-      } catch {
-        return { failures: 0, lockedUntil: 0 };
-      }
-    }
-
-    function resetStaffPinLockout(staffId) {
-      localStorage.removeItem(staffPinLockoutKey(staffId));
-    }
-
-    function registerStaffPinFailure(staffId) {
-      const previous = getStaffPinLockout(staffId);
-      const failures = previous.failures + 1;
-      const backoffSeconds = failures <= 3
-        ? 0
-        : Math.min(1800, 30 * (2 ** (failures - 3)));
-      const state = {
-        failures,
-        lockedUntil: backoffSeconds > 0 ? Date.now() + (backoffSeconds * 1000) : 0
-      };
-      localStorage.setItem(staffPinLockoutKey(staffId), JSON.stringify(state));
-      return state;
-    }
-
     function getDeviceIdentifier() {
       const key = "xurma_device_id";
       const existing = localStorage.getItem(key);
@@ -3426,7 +3367,6 @@ window.lucide = {
       moduleState.expenses = [];
       moduleState.expenseCategories = clone(expenseCategoryDefaults);
       moduleState.staffUsers = [];
-      moduleState.deleteMasterPassword = { salt: "", hash: "" };
       moduleState.suppliers = [];
       moduleState.waste = [];
       moduleState.deliveryCities = [];
@@ -3791,7 +3731,6 @@ window.lucide = {
             xurma_expenses: "[]",
             xurma_expense_categories: JSON.stringify(expenseCategoryDefaults),
             xurma_staff_users: "[]",
-            xurma_delete_master_password: JSON.stringify({ salt: "", hash: "" }),
             xurma_suppliers: "[]",
             xurma_waste: "[]",
             xurma_delivery_cities: "[]",
@@ -3914,6 +3853,8 @@ window.lucide = {
     function collectCloudStorePayload() {
       return {
         user_id: currentAuthUser.id,
+        store_id: "default",
+        revision: 1,
         updated_at: getIraqNow().toISOString(),
         products: moduleState.products,
         sales: moduleState.invoices,
@@ -3928,7 +3869,6 @@ window.lucide = {
             expenses: moduleState.expenses,
             expenseCategories: moduleState.expenseCategories,
             staffUsers: moduleState.staffUsers,
-            deleteMasterPassword: moduleState.deleteMasterPassword,
             suppliers: moduleState.suppliers,
             waste: moduleState.waste,
             deliveryCities: moduleState.deliveryCities,
@@ -4050,15 +3990,6 @@ window.lucide = {
       ].forEach((key) => {
         mergedExtras[key] = mergeCloudCollection(baseExtras[key], localExtras[key], remoteExtras[key], localTimestamp, remoteTimestamp);
       });
-      const localMasterVerifierChanged = cloudRecordChanged(localExtras.deleteMasterPassword, baseExtras.deleteMasterPassword);
-      const remoteMasterVerifierChanged = cloudRecordChanged(remoteExtras.deleteMasterPassword, baseExtras.deleteMasterPassword);
-      if (localMasterVerifierChanged && !remoteMasterVerifierChanged) {
-        mergedExtras.deleteMasterPassword = localExtras.deleteMasterPassword;
-      } else if (localMasterVerifierChanged && remoteMasterVerifierChanged &&
-          (parseUtcTimestamp(localTimestamp || "").getTime() || 0) > (parseUtcTimestamp(remoteTimestamp || "").getTime() || 0)) {
-        mergedExtras.deleteMasterPassword = localExtras.deleteMasterPassword;
-      }
-
       const localBalance = Number(localExtras.safeBalance);
       const remoteBalance = Number(remoteExtras.safeBalance);
       if (Number.isFinite(localBalance) && Number.isFinite(remoteBalance)) {
@@ -4124,6 +4055,16 @@ window.lucide = {
           return false;
         }
         const userId = currentAuthUser.id;
+        const mutations = await getMutationOutbox(userId);
+        for (const mutation of mutations) {
+          const { error: mutationError } = await supabaseClient.rpc("apply_store_mutation", {
+            mutation_idempotency_key: mutation.idempotencyKey,
+            mutation_operation: mutation.operation,
+            mutation_payload: mutation.payload
+          });
+          if (mutationError) throw mutationError;
+          await ackMutation(mutation.idempotencyKey);
+        }
         const baseline = await readCloudSyncBaseline(userId);
         const { data: remoteRow, error: fetchError } = await supabaseClient
           .from("store_data")
@@ -4151,7 +4092,7 @@ window.lucide = {
         }
         const { error } = await supabaseClient
           .from("store_data")
-          .upsert(payload, { onConflict: "user_id" });
+          .upsert({ ...payload, store_id: "default" }, { onConflict: "user_id,store_id" });
         if (error) {
           markCloudSyncPending();
           setCloudSyncStatus("error", formatCloudError(error));
@@ -4211,11 +4152,6 @@ window.lucide = {
         ? extras.expenseCategories
         : expenseCategoryDefaults;
       const staffUsers = normalizeStaffUsers(extras.staffUsers);
-      const deleteMasterPassword = extras.deleteMasterPassword && typeof extras.deleteMasterPassword === "object" &&
-        /^[\da-f]{64}$/i.test(extras.deleteMasterPassword.hash || "") &&
-        /^[\da-f]{32}$/i.test(extras.deleteMasterPassword.salt || "")
-        ? { hash: extras.deleteMasterPassword.hash, salt: extras.deleteMasterPassword.salt }
-        : { hash: "", salt: "" };
       const safeBalance = Number(extras.safeBalance);
       const currency = extras.currency === "USD" ? "USD" : "IQD";
       settings.displayCurrency = cloudSettings.displayCurrency === "USD" || cloudSettings.displayCurrency === "IQD"
@@ -4235,7 +4171,6 @@ window.lucide = {
         xurma_expenses: arrayJSON(extras.expenses),
         xurma_expense_categories: arrayJSON(expenseCategories, expenseCategoryDefaults),
         xurma_staff_users: arrayJSON(staffUsers),
-        xurma_delete_master_password: JSON.stringify(deleteMasterPassword),
         xurma_suppliers: arrayJSON(extras.suppliers),
         xurma_waste: arrayJSON(extras.waste),
         xurma_delivery_cities: arrayJSON(extras.deliveryCities),
@@ -4260,7 +4195,6 @@ window.lucide = {
         moduleState.expenses = JSON.parse(values.xurma_expenses);
         moduleState.expenseCategories = JSON.parse(values.xurma_expense_categories);
         moduleState.staffUsers = staffUsers;
-        moduleState.deleteMasterPassword = deleteMasterPassword;
         if (activeSession.role === "staff") {
           const currentStaff = staffUsers.find((staff) => staff.id === activeSession.staffId && staff.active && !staff.deleted);
           setActiveSession(currentStaff
@@ -4679,7 +4613,7 @@ window.lucide = {
           }
           initializeStoreProfiles();
           refreshSubscriptionAccess(profile);
-          window.xurmaAdminBridge = { supabase: supabaseClient, showScreen, showToast, closeDrawer, getProfile: () => currentAuthProfile, getUser: () => currentAuthUser };
+          window.xurmaAdminBridge = { showScreen, showToast, closeDrawer, getProfile: () => currentAuthProfile, getUser: () => currentAuthUser };
           if (typeof window.xurmaSyncSuperAdminUI === "function") window.xurmaSyncSuperAdminUI(currentAuthProfile);
           cloudAccountReady = true;
           if (!useLocalCache) subscribeToStoreChanges(user.id);
@@ -4719,6 +4653,7 @@ window.lucide = {
     }
 
     function resetAuthenticatedState() {
+      wipeDeviceForAccountChange(false);
       closeDrawer(false);
       drawerModalBackdrop.hidden = true;
       document.body.style.overflow = "";
@@ -5080,6 +5015,7 @@ window.lucide = {
           if (!supabaseClient) throw new Error("پەیوەندی بە هەوری Supabase بەردەست نییە.");
           const { error } = await supabaseClient.auth.signOut();
           if (error) throw error;
+          wipeDeviceForAccountChange(true);
           clearSavedActiveView();
           clearStartupSplashSeen();
           resetAuthenticatedState();
@@ -5107,15 +5043,17 @@ window.lucide = {
         while (cloudSyncInFlight) {
           await new Promise((resolve) => window.setTimeout(resolve, 50));
         }
-        const { error: storeError } = await supabaseClient.from("store_data").delete().eq("user_id", userId);
-        if (storeError) throw storeError;
-        const { error: profileError } = await supabaseClient.from("profiles").delete().eq("id", userId);
-        if (profileError) throw profileError;
+        const { data: deleted, error: deleteError } = await supabaseClient.rpc("delete_owner_account", {
+          candidate_pin: verifiedActionPin
+        });
+        if (deleteError) throw deleteError;
+        if (deleted !== true) throw new Error("Account deletion PIN could not be verified.");
         if (!clearLocalStoreData()) {
           throw new Error("داتای فرۆشگا نەتوانرا لەسەر ئەم ئامێرە پاک بکرێتەوە.");
         }
         const { error: signOutError } = await supabaseClient.auth.signOut();
         if (signOutError) throw signOutError;
+        wipeDeviceForAccountChange(true);
         resetAuthenticatedState();
         showScreen("login");
         showToast("هەژمارەکەت و هەموو داتاکانت بە یەکجاری سڕدرانەوە.");
@@ -5444,7 +5382,6 @@ window.lucide = {
           xurma_expenses: "[]",
           xurma_expense_categories: JSON.stringify(expenseCategoryDefaults),
           xurma_staff_users: "[]",
-          xurma_delete_master_password: JSON.stringify({ salt: "", hash: "" }),
           xurma_suppliers: "[]",
           xurma_waste: "[]",
           xurma_delivery_cities: "[]",
@@ -6704,10 +6641,19 @@ window.lucide = {
       }
       const tax = window.xurmaCalculateTax(subtotal - discount);
       const cost = moduleState.cart.reduce((sum, item) => sum + item.costPrice * item.quantity, 0);
+      const costMinor = moduleState.cart.reduce(
+        (sum, item) => sum + multiplyMinor(item.quantity, toIqdMinor(item.costPrice)),
+        0n
+      );
       const now = getIraqNow();
       const invoiceNumber = `XS-${getIraqDateString(now).replace(/-/g, "")}-${getDeviceIdentifier()}-${Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, "0")}`;
       const invoice = {
         id: makeId("invoice"),
+        exchangeRateSnapshot: exchangeSnapshot(moduleState.storeSettings, moduleState.currency),
+        currencySnapshot: moduleState.currency,
+        subtotalMinor: minorToNumber(toIqdMinor(subtotal), 0),
+        discountMinor: minorToNumber(toIqdMinor(discount), 0),
+        taxMinor: minorToNumber(toIqdMinor(tax.taxAmount), 0),
         invoiceNumber,
         number: invoiceNumber,
         customerId: customer ? customer.id : null,
@@ -6726,7 +6672,13 @@ window.lucide = {
         discount,
         taxAmount: tax.taxAmount,
         total: tax.total,
-        profit: subtotal - discount - cost,
+        profit: minorToNumber(
+          subtractMinor(
+            subtractMinor(toIqdMinor(subtotal), toIqdMinor(discount)),
+            costMinor
+          ),
+          0
+        ),
         paymentMethod,
         date: todayISO(),
         timestamp: now.toISOString(),
@@ -6745,6 +6697,8 @@ window.lucide = {
       if (paymentMethod === "credit" && customer) {
         nextDebtsLedger = [{
           id: makeId("debt-ledger"),
+          exchangeRateSnapshot: exchangeSnapshot(moduleState.storeSettings, moduleState.currency),
+          currencySnapshot: moduleState.currency,
           customerId: customer.id,
           action: "invoice",
           amount: invoice.total,
@@ -6779,6 +6733,8 @@ window.lucide = {
         nextBalance += invoice.total;
         nextTransactions = [{
           id: makeId("safe-transaction"),
+          exchangeRateSnapshot: exchangeSnapshot(moduleState.storeSettings, moduleState.currency),
+          currencySnapshot: moduleState.currency,
           type: "deposit",
           amount: invoice.total,
           note: `فرۆشتن ${invoiceNumber}`,
@@ -6792,6 +6748,14 @@ window.lucide = {
       }
       if (!persistValuesAtomically(nextValues, "فرۆشتنەکە پاشەکەوت نەکرا؛ هیچ گۆڕانکارییەک لە کۆگا و حسابدا نەکرا.")) {
         return;
+      }
+      if (navigator.onLine && supabaseClient) {
+        supabaseClient.rpc("record_atomic_sale", {
+          idempotency_key: invoice.id,
+          sale_payload: invoice
+        }).catch((error) => {
+          console.error("XURMA SALE atomic sale sync failed:", error);
+        });
       }
       moduleState.products = nextProducts;
       moduleState.invoices = nextInvoices;
@@ -7651,6 +7615,8 @@ window.lucide = {
       if (method !== "cash" && invoice.customerId) {
         nextDebtsLedger = [{
           id: makeId("debt-ledger"),
+          exchangeRateSnapshot: exchangeSnapshot(moduleState.storeSettings, moduleState.currency),
+          currencySnapshot: moduleState.currency,
           customerId: invoice.customerId,
           action: "return",
           amount: Number(invoice.total) || 0,
@@ -7667,6 +7633,8 @@ window.lucide = {
         nextBalance -= Number(invoice.total);
         nextTransactions = [{
           id: makeId("safe-transaction"),
+          exchangeRateSnapshot: exchangeSnapshot(moduleState.storeSettings, moduleState.currency),
+          currencySnapshot: moduleState.currency,
           type: "withdraw",
           amount: Number(invoice.total),
           note: `گەڕاندنەوەی فرۆشتن ${invoice.invoiceNumber || invoice.number || ""}`,
@@ -7697,6 +7665,18 @@ window.lucide = {
       }
       if (!persistValuesAtomically(values, "گەڕاندنەوەی فرۆشتن پاشەکەوت نەکرا؛ داتاکان وەک خۆیان ماونەتەوە.")) {
         return;
+      }
+      if (navigator.onLine && supabaseClient) {
+        supabaseClient.rpc("record_atomic_return", {
+          idempotency_key: `return:${invoice.id}`,
+          return_payload: {
+            saleId: invoice.id,
+            timestamp: now
+          },
+          candidate_pin: verifiedActionPin
+        }).catch((error) => {
+          console.error("XURMA SALE atomic return sync failed:", error);
+        });
       }
       moduleState.products = nextProducts;
       moduleState.invoices = nextInvoices;
@@ -8284,6 +8264,7 @@ window.lucide = {
     }
 
     let deletePasswordRequestResolve = null;
+    let verifiedActionPin = "";
     function finishDeletePasswordRequest(accepted) {
       const resolve = deletePasswordRequestResolve;
       deletePasswordRequestResolve = null;
@@ -8294,7 +8275,6 @@ window.lucide = {
     }
 
     function requireDeletePassword() {
-      if (!moduleState.deleteMasterPassword.hash) return Promise.resolve(true);
       if (deletePasswordRequestResolve) return Promise.resolve(false);
       byId("delete-master-password-input").value = "";
       openModal("modal-delete-master-password");
@@ -8332,7 +8312,12 @@ window.lucide = {
       event.preventDefault();
       const password = byId("delete-master-password-input").value;
       try {
-        const valid = await passwordMatches(password, moduleState.deleteMasterPassword);
+        const { data, error } = await supabaseClient.rpc("verify_action_pin", {
+          candidate_pin: password
+        });
+        if (error) throw error;
+        const valid = data === true;
+        verifiedActionPin = valid ? password : "";
         if (!valid) showToast("پاسوۆردی سڕینەوە هەڵەیە!");
         finishDeletePasswordRequest(valid);
       } catch (error) {
@@ -8350,11 +8335,10 @@ window.lucide = {
         return;
       }
       try {
-        const verifier = await createPasswordVerifier(password);
-        if (!persistValuesAtomically({
-          xurma_delete_master_password: JSON.stringify(verifier)
-        }, "پاسوۆردی سڕینەوە پاشەکەوت نەکرا.")) return;
-        moduleState.deleteMasterPassword = verifier;
+        const { error } = await supabaseClient.rpc("set_action_pin", {
+          candidate_pin: password
+        });
+        if (error) throw error;
         byId("master-delete-password").value = "";
         showToast("پاسوۆردی سڕینەوە پاشەکەوت کرا.");
       } catch (error) {
@@ -8363,17 +8347,7 @@ window.lucide = {
       }
     });
     byId("master-delete-clear").addEventListener("click", async () => {
-      if (!moduleState.deleteMasterPassword.hash) {
-        showToast("پاسوۆردی سڕینەوە دانەنراوە.");
-        return;
-      }
-      if (!(await requireDeletePassword())) return;
-      const emptyVerifier = { salt: "", hash: "" };
-      if (!persistValuesAtomically({
-        xurma_delete_master_password: JSON.stringify(emptyVerifier)
-      }, "پاسوۆردی سڕینەوە نەتوانرا لاببرێت.")) return;
-      moduleState.deleteMasterPassword = emptyVerifier;
-      showToast("پاسوۆردی سڕینەوە لابرا.");
+      showToast("پاسوۆردی سڕینەوە تەنها لە ڕێگەی هەژماری خاوەنەوە دووبارە دانان دەکرێت.");
     });
 
     byId("staff-save").addEventListener("click", async () => {
@@ -8399,22 +8373,50 @@ window.lucide = {
         return;
       }
       try {
-        const verifier = password ? await createPasswordVerifier(password) : null;
         const now = getIraqNow().toISOString();
         const staff = {
           id: editing ? editing.id : makeId("staff"),
           name,
-          passwordHash: verifier ? verifier.hash : editing.passwordHash,
-          passwordSalt: verifier ? verifier.salt : editing.passwordSalt,
+          authUserId: editing ? editing.authUserId || null : null,
+          authEmail: editing ? editing.authEmail || "" : "",
           active: editing ? editing.active : true,
           deleted: false,
           permissions,
           createdAt: editing ? editing.createdAt : now,
           updatedAt: now
         };
+        if (!editing && password) {
+          const authEmail = `${staff.id.toLowerCase()}@staff.xurma-sale.local`;
+          const secondaryAuth = createSecondarySupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+          });
+          const { data: staffAuth, error: signUpError } = await secondaryAuth.auth.signUp({
+            email: authEmail,
+            password,
+            options: { data: { role: "staff", staff_id: staff.id, owner_id: currentAuthUser.id } }
+          });
+          if (signUpError) throw signUpError;
+          staff.authEmail = authEmail;
+          staff.authUserId = staffAuth.user?.id || null;
+        }
         const nextUsers = editing
           ? moduleState.staffUsers.map((entry) => entry.id === editing.id ? staff : entry)
           : [...moduleState.staffUsers, staff];
+        const { error: staffError } = await supabaseClient.rpc("manage_staff", {
+          staff_id: staff.id,
+          auth_identity: staff.authUserId,
+          display_name: staff.name,
+          permissions,
+          active_state: staff.active
+        });
+        if (staffError) throw staffError;
+        if (password) {
+          const { error: pinError } = await supabaseClient.rpc("set_staff_pin", {
+            staff_id: staff.id,
+            candidate_pin: password
+          });
+          if (pinError) throw pinError;
+        }
         if (!persistStaffUsers(nextUsers, "زانیارییەکانی کارمەند پاشەکەوت نەکران.")) return;
         resetStaffEditor();
         window.logXurmaActivity(editing ? "هەژماری کارمەند نوێکرایەوە" : "هەژماری کارمەند زیاد کرا", name, "settings");
@@ -8447,7 +8449,19 @@ window.lucide = {
         if (!staff) return;
         const updated = { ...staff, active: !staff.active, updatedAt: getIraqNow().toISOString() };
         const nextUsers = moduleState.staffUsers.map((entry) => entry.id === staff.id ? updated : entry);
-        persistStaffUsers(nextUsers, "دۆخی کارمەند نەتوانرا بگۆڕدرێت.");
+        supabaseClient.rpc("manage_staff", {
+          staff_id: staff.id,
+          auth_identity: staff.authUserId || null,
+          display_name: staff.name,
+          permissions: staff.permissions,
+          active_state: updated.active
+        }).then(({ error }) => {
+          if (error) throw error;
+          persistStaffUsers(nextUsers, "دۆخی کارمەند نەتوانرا بگۆڕدرێت.");
+        }).catch((error) => {
+          console.error("XURMA SALE staff status update failed:", error);
+          showToast("دۆخی کارمەند نەتوانرا بگۆڕدرێت.");
+        });
         return;
       }
       const deleteButton = event.target.closest("[data-staff-delete]");
@@ -8459,12 +8473,21 @@ window.lucide = {
         ...staff,
         active: false,
         deleted: true,
-        passwordHash: "",
-        passwordSalt: "",
         permissions: { pos: false, customers: false, expenses: false, debts: false, installments: false },
         updatedAt: getIraqNow().toISOString()
       };
       const nextUsers = moduleState.staffUsers.map((entry) => entry.id === staff.id ? tombstone : entry);
+      const { error: staffError } = await supabaseClient.rpc("manage_staff", {
+        staff_id: staff.id,
+        auth_identity: null,
+        display_name: staff.name,
+        permissions: {},
+        active_state: false
+      });
+      if (staffError) {
+        showToast("هەژماری کارمەند نەتوانرا بسڕدرێتەوە.");
+        return;
+      }
       if (persistStaffUsers(nextUsers, "هەژماری کارمەند نەتوانرا بسڕدرێتەوە.")) {
         window.logXurmaActivity("هەژماری کارمەند سڕدرایەوە", staff.name, "settings");
         showToast("هەژماری کارمەند سڕدرایەوە.");
@@ -8490,26 +8513,26 @@ window.lucide = {
         return;
       }
       try {
-        const lockout = getStaffPinLockout(staff.id);
-        if (lockout.lockedUntil > Date.now()) {
-          const remainingSeconds = Math.ceil((lockout.lockedUntil - Date.now()) / 1000);
-          showToast(`هەوڵەکان زۆر بوون. دوای ${remainingSeconds} چرکە دووبارە هەوڵ بدە.`);
+        const { data: pinValid, error: pinError } = await supabaseClient.rpc("verify_staff_pin", {
+          staff_id: staff.id,
+          candidate_pin: byId("staff-login-password").value
+        });
+        if (pinError) throw pinError;
+        if (pinValid !== true) {
+          showToast("ناوی کارمەند یان وشەی نهێنی هەڵەیە.");
           return;
         }
-        if (!await passwordMatches(byId("staff-login-password").value, {
-          salt: staff.passwordSalt,
-          hash: staff.passwordHash
-        })) {
-          const failed = registerStaffPinFailure(staff.id);
-          if (failed.lockedUntil > Date.now()) {
-            const remainingSeconds = Math.ceil((failed.lockedUntil - Date.now()) / 1000);
-            showToast(`هەوڵی هەڵە. کەیی ئارامکردن: ${remainingSeconds} چرکە.`);
-          } else {
-            showToast("ناوی کارمەند یان وشەی نهێنی هەڵەیە.");
-          }
-          return;
+        if (staff.authEmail) {
+          await supabaseClient.auth.signOut({ scope: "local" });
+          const secondaryAuth = createSecondarySupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+          });
+          const { error: staffSignInError } = await secondaryAuth.auth.signInWithPassword({
+            email: staff.authEmail,
+            password: byId("staff-login-password").value
+          });
+          if (staffSignInError) throw staffSignInError;
         }
-        resetStaffPinLockout(staff.id);
         closeModal(byId("modal-staff-switch"));
         setActiveSession({
           role: "staff",
@@ -10881,6 +10904,8 @@ window.lucide = {
       const now = getIraqNow().toISOString();
       const purchase = {
         id: makeId("purchase"),
+        exchangeRateSnapshot: exchangeSnapshot(moduleState.storeSettings, moduleState.currency),
+        currencySnapshot: moduleState.currency,
         number: `PUR-${String(moduleState.purchases.length + 1).padStart(4, "0")}`,
         supplierId,
         itemName: matchingProduct ? matchingProduct.name : itemName,
@@ -10923,6 +10948,14 @@ window.lucide = {
         values.xurma_safe_transactions = JSON.stringify(nextTransactions);
       }
       if (persistValuesAtomically(values, "کڕینەکە پاشەکەوت نەکرا.")) {
+        if (navigator.onLine && supabaseClient) {
+          supabaseClient.rpc("record_atomic_purchase", {
+            idempotency_key: purchase.id,
+            purchase_payload: purchase
+          }).catch((error) => {
+            console.error("XURMA SALE atomic purchase sync failed:", error);
+          });
+        }
         moduleState.purchases = nextPurchases;
         if (matchingProduct) {
           moduleState.products = nextProducts;
