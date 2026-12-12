@@ -283,7 +283,10 @@
 
   function openSuperAdminScreen() {
     const b = bridge();
-    if (!b || !b.getProfile()?.is_admin || document.body.dataset.userRole === "staff") return;
+    if (!b
+      || !b.getProfile()?.is_admin
+      || !b.getProfile()?.is_super_admin
+      || document.body.dataset.userRole === "staff") return;
     ensureAdminUI();
     b.closeDrawer(false);
     document.querySelectorAll("#app > .screen").forEach((el) => {
@@ -509,7 +512,9 @@
   }
 
   function applyEnabledModules(profile) {
-    const isAdmin = profile && profile.is_admin === true;
+    const isAdmin = profile
+      && profile.is_admin === true
+      && profile.is_super_admin === true;
     const status = String(profile && profile.subscription_status || "").toLowerCase();
     const expiresAt = profile && profile.expires_at ? Date.parse(profile.expires_at) : NaN;
     const subscriptionBlocked = !isAdmin && (
@@ -581,7 +586,12 @@
 
   window.xurmaSyncSuperAdminUI = (profile) => {
     ensureAdminUI();
-    const isAdmin = Boolean(profile && profile.is_admin === true && document.body.dataset.userRole !== "staff");
+    const isAdmin = Boolean(
+      profile
+      && profile.is_admin === true
+      && profile.is_super_admin === true
+      && document.body.dataset.userRole !== "staff"
+    );
     [document.getElementById("drawer-super-admin-btn"), document.getElementById("desktop-super-admin-btn")]
       .filter(Boolean)
       .forEach((button) => {

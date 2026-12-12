@@ -1,5 +1,20 @@
 /* Legacy behavior controller retained during page-by-page extraction. */
 import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
+import { supabase as bundledSupabase } from "../core/supabase.js";
+import { createIcons, icons } from "lucide";
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+
+window.supabase = {
+  createClient: createSupabaseClient,
+  client: bundledSupabase
+};
+window.lucide = {
+  createIcons: (options = {}) => createIcons({
+    icons,
+    root: options.root || document
+  })
+};
 (() => {
   const IRAQ_TIME_ZONE = "Asia/Baghdad";
   function parseIraqDateInput(dateInput) {
@@ -93,13 +108,7 @@ import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
   window.formatIraqTime = formatIraqTime;
 
   const STORAGE_KEY = "xurma-sale-onboarding-complete";
-  const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
-    || "https://qgrdsjisxfmgphcgwrld.supabase.co";
-  const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
-    || "sb_publishable_8iCpQrSoQu_TpzB_N_H5FQ_RfvAecS5";
-  const supabaseClient = window.supabase && typeof window.supabase.createClient === "function"
-    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
-    : null;
+  const supabaseClient = bundledSupabase;
   let currentAuthUser = null;
   let currentAuthProfile = null;
   let cloudAccountReady = false;
@@ -1372,10 +1381,8 @@ import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
       : showDesktopAuthShell ? "auth" : "false";
   }
 
-  function icons(root = document) {
-    if (window.lucide) {
-      window.lucide.createIcons({ root });
-    }
+  function renderIcons(root = document) {
+    createIcons({ icons, root });
   }
 
   function getSavedActiveView() {
@@ -1511,7 +1518,7 @@ import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
     if (name === "dashboard" && typeof window.xurmaRenderDashboardReport === "function") {
       window.xurmaRenderDashboardReport();
     }
-    icons(activeScreen);
+    renderIcons(activeScreen);
     if (name === "pos") focusPosBarcodeInput();
     if (name === "dashboard") {
       if (typeof window.xurmaCheckDailyEodSummary === "function") { window.xurmaCheckDailyEodSummary(); }
@@ -1709,19 +1716,19 @@ import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
     if (generation !== cameraScannerGeneration) {
       return false;
     }
-    if (typeof window.Html5Qrcode !== "function" || !window.Html5QrcodeSupportedFormats) {
+    if (typeof Html5Qrcode !== "function" || !Html5QrcodeSupportedFormats) {
       console.error("html5-qrcode is unavailable; camera scanning cannot start.");
       showToast("مۆڵەتی کامێرا نەدرا یان کامێرا لەسەر ئەم ئامێرە بەردەست نییە.");
       return false;
     }
 
-    const supportedFormats = window.Html5QrcodeSupportedFormats;
+    const supportedFormats = Html5QrcodeSupportedFormats;
     const formats = cameraScannerFormats
       .filter((format) => Object.prototype.hasOwnProperty.call(supportedFormats, format))
       .map((format) => supportedFormats[format]);
     let scanner;
     try {
-      scanner = new window.Html5Qrcode(containerId, {
+      scanner = new Html5Qrcode(containerId, {
         formatsToSupport: formats,
         experimentalFeatures: { useBarCodeDetectorIfSupported: true },
         verbose: false
@@ -2985,7 +2992,9 @@ import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
         element.hidden = isStaff;
       });
       document.querySelectorAll("[data-super-admin-only]").forEach((element) => {
-        element.hidden = isStaff || currentAuthProfile?.is_admin !== true;
+        element.hidden = isStaff
+          || currentAuthProfile?.is_admin !== true
+          || currentAuthProfile?.is_super_admin !== true;
       });
       const customerReportTab = document.querySelector('[data-customer-tab="reports"]');
       if (customerReportTab) customerReportTab.hidden = isStaff;
@@ -3275,6 +3284,40 @@ import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
         difference |= candidate.charCodeAt(index) ^ expected.charCodeAt(index);
       }
       return difference === 0;
+    }
+
+    function staffPinLockoutKey(staffId) {
+      return `xurma_staff_pin_lockout:${staffId}`;
+    }
+
+    function getStaffPinLockout(staffId) {
+      try {
+        const state = JSON.parse(localStorage.getItem(staffPinLockoutKey(staffId)) || "{}");
+        return {
+          failures: Number.isInteger(state.failures) && state.failures > 0 ? state.failures : 0,
+          lockedUntil: Number.isFinite(state.lockedUntil) ? state.lockedUntil : 0
+        };
+      } catch {
+        return { failures: 0, lockedUntil: 0 };
+      }
+    }
+
+    function resetStaffPinLockout(staffId) {
+      localStorage.removeItem(staffPinLockoutKey(staffId));
+    }
+
+    function registerStaffPinFailure(staffId) {
+      const previous = getStaffPinLockout(staffId);
+      const failures = previous.failures + 1;
+      const backoffSeconds = failures <= 3
+        ? 0
+        : Math.min(1800, 30 * (2 ** (failures - 3)));
+      const state = {
+        failures,
+        lockedUntil: backoffSeconds > 0 ? Date.now() + (backoffSeconds * 1000) : 0
+      };
+      localStorage.setItem(staffPinLockoutKey(staffId), JSON.stringify(state));
+      return state;
     }
 
     function getDeviceIdentifier() {
@@ -4255,7 +4298,7 @@ import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
       for (let attempt = 0; attempt < 3; attempt += 1) {
         let { data, error } = await supabaseClient
           .from("profiles")
-          .select("shop_name, business_type, profession_name, enabled_modules, phone, plan_type, subscription_status, expires_at, is_admin")
+          .select("shop_name, business_type, profession_name, enabled_modules, phone, plan_type, subscription_status, expires_at, is_admin, is_super_admin")
           .eq("id", userId)
           .maybeSingle();
         const errorMessage = error ? formatCloudError(error) : "";
@@ -4265,7 +4308,7 @@ import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
         if (missingBusinessDetailsColumn) {
           ({ data, error } = await supabaseClient
             .from("profiles")
-            .select("shop_name, phone, plan_type, subscription_status, expires_at, is_admin")
+            .select("shop_name, phone, plan_type, subscription_status, expires_at, is_admin, is_super_admin")
             .eq("id", userId)
             .maybeSingle());
           if (!error && data) data = { ...data, business_type: "", profession_name: "", enabled_modules: null };
@@ -4292,7 +4335,7 @@ import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
       let { data, error } = await supabaseClient
         .from("profiles")
         .upsert(defaultProfile, { onConflict: "id", ignoreDuplicates: true })
-        .select("shop_name, business_type, profession_name, enabled_modules, phone, plan_type, subscription_status, expires_at, is_admin")
+        .select("shop_name, business_type, profession_name, enabled_modules, phone, plan_type, subscription_status, expires_at, is_admin, is_super_admin")
         .maybeSingle();
       const errorMessage = error ? formatCloudError(error) : "";
       const missingBusinessDetailsColumn = error &&
@@ -4307,7 +4350,7 @@ import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
             phone: defaultProfile.phone,
             plan_type: "trial"
           }, { onConflict: "id", ignoreDuplicates: true })
-          .select("shop_name, phone, plan_type, subscription_status, expires_at, is_admin")
+          .select("shop_name, phone, plan_type, subscription_status, expires_at, is_admin, is_super_admin")
           .maybeSingle());
         if (!error && data) {
           data = {
@@ -4364,7 +4407,7 @@ import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
 
     function refreshSubscriptionAccess(profile) {
       const planKey = getSubscriptionPlanKey(profile);
-      const isAdmin = profile.is_admin === true;
+      const isAdmin = profile.is_admin === true && profile.is_super_admin === true;
       const expiresAt = profile.expires_at ? parseUtcTimestamp(profile.expires_at).getTime() : NaN;
       const remainingDays = Number.isFinite(expiresAt)
         ? Math.max(0, Math.ceil((expiresAt - Date.now()) / 86400000))
@@ -4918,8 +4961,9 @@ import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
         const { data, error } = await supabaseClient.auth.verifyOtp({
           email: pendingRecoveryEmail,
           token: code,
-          type: "recovery"
-        }, { captchaToken });
+          type: "recovery",
+          options: { captchaToken }
+        });
         if (error) throw error;
         if (!data.user || !data.session) throw new Error("کۆدەکە پشتڕاست نەکرایەوە. تکایە دووبارە هەوڵ بدە.");
         passwordRecoveryActive = true;
@@ -5641,6 +5685,7 @@ import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
 
     function renderSubscriptionPlans() {
       const currentPlanLabel = currentAuthProfile?.is_admin === true
+        && currentAuthProfile?.is_super_admin === true
         ? translate("systemAdmin")
         : localizedPlanName(currentAuthProfile ? getSubscriptionPlanKey(currentAuthProfile) : moduleState.plan);
       const currentExpiry = currentAuthProfile?.expires_at
@@ -5676,7 +5721,8 @@ import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
       byId("subscription-health-track").setAttribute("aria-valuetext", daysLabel);
       const toggle = byId("drawer-pro-toggle");
       if (toggle) {
-        toggle.hidden = currentAuthProfile?.is_admin !== true;
+        toggle.hidden = currentAuthProfile?.is_admin !== true
+          || currentAuthProfile?.is_super_admin !== true;
         const shortLabels = { free: "FREE", trial: "TRIAL", monthly: "1M", semiannual: "6M", annual: "12M" };
         toggle.setAttribute("aria-pressed", String(moduleState.plan !== "free"));
         toggle.setAttribute("aria-label", `${translate("changePlan")} ${localizedPlanName(moduleState.plan)}`);
@@ -7677,10 +7723,10 @@ import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
       const objectPath = `${userId}/${folder}/${Date.now()}-${safeName}`;
       try {
         const { error } = await supabaseClient.storage
-          .from("xurma-media")
+          .from("xurma-catalog")
           .upload(objectPath, file, { contentType: file.type, upsert: true });
         if (error) throw error;
-        const { data } = supabaseClient.storage.from("xurma-media").getPublicUrl(objectPath);
+        const { data } = supabaseClient.storage.from("xurma-catalog").getPublicUrl(objectPath);
         if (!data || typeof data.publicUrl !== "string" || !/^https:\/\//i.test(data.publicUrl)) {
           throw new Error("Supabase Storage did not return an HTTPS public URL.");
         }
@@ -8444,13 +8490,26 @@ import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
         return;
       }
       try {
+        const lockout = getStaffPinLockout(staff.id);
+        if (lockout.lockedUntil > Date.now()) {
+          const remainingSeconds = Math.ceil((lockout.lockedUntil - Date.now()) / 1000);
+          showToast(`هەوڵەکان زۆر بوون. دوای ${remainingSeconds} چرکە دووبارە هەوڵ بدە.`);
+          return;
+        }
         if (!await passwordMatches(byId("staff-login-password").value, {
           salt: staff.passwordSalt,
           hash: staff.passwordHash
         })) {
-          showToast("ناوی کارمەند یان وشەی نهێنی هەڵەیە.");
+          const failed = registerStaffPinFailure(staff.id);
+          if (failed.lockedUntil > Date.now()) {
+            const remainingSeconds = Math.ceil((failed.lockedUntil - Date.now()) / 1000);
+            showToast(`هەوڵی هەڵە. کەیی ئارامکردن: ${remainingSeconds} چرکە.`);
+          } else {
+            showToast("ناوی کارمەند یان وشەی نهێنی هەڵەیە.");
+          }
           return;
         }
+        resetStaffPinLockout(staff.id);
         closeModal(byId("modal-staff-switch"));
         setActiveSession({
           role: "staff",
@@ -9077,7 +9136,8 @@ import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
     const csvTrigger = byId("csv-trigger");
     const proToggle = byId("drawer-pro-toggle");
     function updateProControl() {
-      proToggle.hidden = currentAuthProfile?.is_admin !== true;
+      proToggle.hidden = currentAuthProfile?.is_admin !== true
+        || currentAuthProfile?.is_super_admin !== true;
       const shortLabels = { free: "FREE", trial: "TRIAL", monthly: "1M", semiannual: "6M", annual: "12M" };
       proToggle.setAttribute("aria-pressed", String(moduleState.plan !== "free"));
       proToggle.setAttribute("aria-label", `${translate("changePlan")} ${localizedPlanName(moduleState.plan)}`);
@@ -9086,7 +9146,8 @@ import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
 
     updateProControl();
     proToggle.addEventListener("click", () => {
-      if (currentAuthProfile?.is_admin !== true) {
+      if (currentAuthProfile?.is_admin !== true
+        || currentAuthProfile?.is_super_admin !== true) {
         proToggle.hidden = true;
         return;
       }
@@ -11871,7 +11932,7 @@ import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
     applyLanguage(initialLanguage);
     syncLanguageControls(initialLanguage);
     applyTheme(currentTheme, false);
-    icons();
+    renderIcons();
     startSplash();
   }
 

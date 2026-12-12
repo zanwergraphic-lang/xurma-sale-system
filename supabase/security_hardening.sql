@@ -12,13 +12,15 @@ alter table public.profiles
   add column if not exists plan_type text,
   add column if not exists subscription_status text,
   add column if not exists expires_at timestamptz,
-  add column if not exists role text not null default 'user',
+  add column if not exists role text not null default 'owner',
   add column if not exists is_admin boolean not null default false,
   add column if not exists subscription_plan text not null default 'free',
   add column if not exists enabled_modules jsonb,
   add column if not exists subscription_blocked boolean not null default false,
   add column if not exists is_super_admin boolean not null default false,
   add column if not exists updated_at timestamptz default now();
+
+alter table public.profiles alter column role set default 'owner';
 
 -- 1. Enable and force RLS on every application table.
 alter table public.profiles enable row level security;
@@ -58,7 +60,7 @@ create policy profiles_insert_own
   to authenticated
   with check (
     id = auth.uid()
-    and coalesce(role, 'user') = 'user'
+    and coalesce(role, 'owner') = 'owner'
     and coalesce(is_admin, false) = false
     and coalesce(is_super_admin, false) = false
     and coalesce(subscription_blocked, false) = false
@@ -127,7 +129,6 @@ security invoker
 set search_path = public, pg_temp
 as $$
 declare
-  is_verified_super_admin boolean;
   sensitive_key text;
   profile_key text;
   old_value jsonb;
@@ -142,20 +143,21 @@ declare
     'expires_at', 'enabled_modules', 'allowed_modules'
   ];
 begin
-  select exists (
-    select 1
-    from public.profiles p
-    where p.id = auth.uid()
-      and p.is_admin = true
-  )
-  into is_verified_super_admin;
-
-  if coalesce(is_verified_super_admin, false) then
-    return new;
-  end if;
-
   old_value := to_jsonb(old);
   new_value := to_jsonb(new);
+
+  if coalesce(current_setting('app.xurma_privileged_profile_update', true), '') = 'on'
+     and auth.uid() is not null
+     and exists (
+       select 1
+       from public.profiles p
+       where p.id = auth.uid()
+         and p.is_admin = true
+         and p.is_super_admin = true
+     )
+  then
+    return new;
+  end if;
 
   foreach sensitive_key in array sensitive_keys
   loop
@@ -222,6 +224,7 @@ begin
        select 1
        from public.profiles p
        where p.id = auth.uid()
+         and p.is_super_admin = true
          and p.is_admin = true
      )
   then
@@ -256,6 +259,7 @@ begin
        select 1
        from public.profiles p
        where p.id = auth.uid()
+         and p.is_super_admin = true
          and p.is_admin = true
      )
   then
@@ -265,6 +269,8 @@ begin
   if target_user_id is null then
     raise exception 'Invalid target user';
   end if;
+
+  perform set_config('app.xurma_privileged_profile_update', 'on', true);
 
   update public.profiles p
   set
@@ -295,17 +301,66 @@ grant execute on function public.admin_update_user(uuid, text, text, timestamptz
 
 -- 5. Harden the xurma-media storage bucket and object policies.
 insert into storage.buckets (id, name, public)
-values ('xurma-media', 'xurma-media', true)
+values ('xurma-media', 'xurma-media', false)
 on conflict (id) do update
 set name = excluded.name,
     public = excluded.public;
 
 drop policy if exists "xurma_media_public_read" on storage.objects;
-create policy "xurma_media_public_read"
+insert into storage.buckets (id, name, public)
+values ('xurma-catalog', 'xurma-catalog', true)
+on conflict (id) do update
+set name = excluded.name,
+    public = excluded.public;
+
+drop policy if exists "xurma_catalog_public_read" on storage.objects;
+create policy "xurma_catalog_public_read"
   on storage.objects
   for select
   to public
-  using (bucket_id = 'xurma-media');
+  using (
+    bucket_id = 'xurma-catalog'
+  );
+
+drop policy if exists "xurma_catalog_insert_own_user_folder" on storage.objects;
+create policy "xurma_catalog_insert_own_user_folder"
+  on storage.objects
+  for insert
+  to authenticated
+  with check (
+    bucket_id = 'xurma-catalog'
+    and auth.uid()::text = (storage.foldername(name))[1]
+    and coalesce(metadata->>'mimetype', '') in (
+      'image/jpeg', 'image/png', 'image/webp', 'image/gif'
+    )
+  );
+
+drop policy if exists "xurma_catalog_update_own_user_folder" on storage.objects;
+create policy "xurma_catalog_update_own_user_folder"
+  on storage.objects
+  for update
+  to authenticated
+  using (
+    bucket_id = 'xurma-catalog'
+    and auth.uid()::text = (storage.foldername(name))[1]
+  )
+  with check (
+    bucket_id = 'xurma-catalog'
+    and auth.uid()::text = (storage.foldername(name))[1]
+    and coalesce(metadata->>'mimetype', '') in (
+      'image/jpeg', 'image/png', 'image/webp', 'image/gif'
+    )
+  );
+
+drop policy if exists "xurma_catalog_delete_own_user_folder" on storage.objects;
+create policy "xurma_catalog_delete_own_user_folder"
+  on storage.objects
+  for delete
+  to authenticated
+  using (
+    bucket_id = 'xurma-catalog'
+    and auth.uid()::text = (storage.foldername(name))[1]
+  );
 
 drop policy if exists "xurma_media_insert_own_user_folder" on storage.objects;
 create policy "xurma_media_insert_own_user_folder"
@@ -346,26 +401,5 @@ create policy "xurma_media_delete_own_user_folder"
     bucket_id = 'xurma-media'
     and auth.uid()::text = (storage.foldername(name))[1]
   );
-
--- Permanently ensure both owner accounts are verified Super Admins.
-drop trigger if exists prevent_profile_privilege_escalation on public.profiles;
-
-update public.profiles p
-set
-  role = 'super_admin',
-  is_admin = true,
-  is_super_admin = true,
-  updated_at = now()
-from auth.users u
-where p.id = u.id
-  and lower(u.email) in (
-    'zanwer89jaza@gmail.com',
-    'zanwergraphic@gmail.com'
-  );
-
-create trigger prevent_profile_privilege_escalation
-  before update on public.profiles
-  for each row
-  execute function public.prevent_profile_privilege_escalation();
 
 commit;

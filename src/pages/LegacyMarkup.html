@@ -7,40 +7,6 @@
     <meta name="theme-color" content="#f8f7f5">
     <meta name="description" content="XURMA SALE — سیستەمی زیرەکی فرۆشتن و بەڕێوەبردنی فرۆشگا.">
     <title>XURMA SALE - سیستەمی فرۆشتن</title>
-    <script>
-      let savedTheme = "light";
-      let savedLanguage = "ku";
-      try {
-        savedTheme = localStorage.getItem("xurma-theme") || "light";
-        savedLanguage = localStorage.getItem("xurma_language") || "ku";
-        const savedPreferences = localStorage.getItem("xurma_app_prefs");
-        if (savedPreferences) {
-          try {
-            const preferences = JSON.parse(savedPreferences);
-            if (preferences && typeof preferences.darkMode === "boolean") {
-              savedTheme = preferences.darkMode ? "dark" : "light";
-            }
-          } catch (error) {
-            console.warn("XURMA SALE could not parse saved theme preferences:", error);
-          }
-        }
-      } catch (error) {
-        console.warn("XURMA SALE could not load saved theme settings:", error);
-      }
-      const theme = savedTheme === "dark" ? "dark" : "light";
-      const language = ["ku", "en", "ar"].includes(savedLanguage) ? savedLanguage : "ku";
-      document.documentElement.dataset.theme = theme;
-      document.documentElement.lang = language;
-      document.documentElement.dir = language === "en" ? "ltr" : "rtl";
-      document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#12100e" : "#f8f7f5";
-      try {
-        if (sessionStorage.getItem("xurma_splash_seen") === "1") {
-          document.documentElement.dataset.skipSplash = "true";
-        }
-      } catch (error) {
-        console.warn("XURMA SALE could not read the startup splash preference:", error);
-      }
-    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="/assets/icons/duotone.css">
@@ -52,9 +18,6 @@
     <link rel="stylesheet" href="/src/styles/ltr.css">
     <link rel="stylesheet" href="/src/styles/super-admin.css">
     <link rel="stylesheet" href="/src/styles/print.css" media="print">
-    <script src="https://unpkg.com/lucide@latest" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
     <script type="module" src="/src/main.js"></script>
   </head>
   <body>

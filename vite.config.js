@@ -17,26 +17,10 @@ export default defineConfig({
           navigateFallback: "/index.html",
           runtimeCaching: [
               {
-                  urlPattern: /^https:\/\/unpkg\.com\/.*$/i,
-                  handler: "CacheFirst",
-                  options: {
-                      cacheName: "unpkg-cdn",
-                      cacheableResponse: { statuses: [0, 200] }
-                  }
-              },
-              {
-                  urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/.*$/i,
-                  handler: "CacheFirst",
-                  options: {
-                      cacheName: "jsdelivr-cdn",
-                      cacheableResponse: { statuses: [0, 200] }
-                  }
-              },
-              {
-                  urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*$/i,
+                  urlPattern: /^https:\/\/[^.]+\.supabase\.co\/storage\/v1\/object\/public\/.*$/i,
                   handler: "StaleWhileRevalidate",
                   options: {
-                      cacheName: "google-fonts",
+                      cacheName: "supabase-public-catalog",
                       cacheableResponse: { statuses: [0, 200] }
                   }
               }

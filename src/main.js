@@ -53,4 +53,12 @@ async function initializeLegacyControllers() {
 
 initializeLegacyControllers().catch((error) => {
   console.error("XURMA SALE legacy controller initialization failed:", error);
+  const appRoot = document.querySelector("#app");
+  if (appRoot) {
+    appRoot.setAttribute("data-init-error", "true");
+  }
+});
+
+window.addEventListener("unhandledrejection", (event) => {
+  console.error("XURMA SALE unhandled promise rejection:", event.reason);
 });
