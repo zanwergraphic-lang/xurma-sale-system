@@ -10919,6 +10919,17 @@ body[data-user-role="staff"] .bottom-nav .staff-bottom-tab:not([hidden]) {
   max-width: 440px;
 }
 
+.staff-login-error {
+  margin: 0;
+  color: #b42318;
+  background: rgba(180, 35, 24, 0.08);
+  border: 1px solid rgba(180, 35, 24, 0.28);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .staff-switch-modal > form,
 .staff-owner-unlock form {
   display: grid;

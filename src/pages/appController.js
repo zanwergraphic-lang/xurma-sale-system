@@ -232,6 +232,29 @@ window.lucide = {
   function effectiveCloudUserId() {
     return staffCloudOwnerId || currentAuthUser?.id || "";
   }
+  function getActiveCloudOwnerId() {
+    if (staffCloudOwnerId) return staffCloudOwnerId;
+    if (currentAuthUser?.id && /^[0-9a-f-]{36}$/i.test(currentAuthUser.id)) {
+      return currentAuthUser.id;
+    }
+    return "";
+  }
+  function readTerminalStaffSession() {
+    try {
+      const parsed = JSON.parse(sessionStorage.getItem("xurma_terminal_staff_session") || "null");
+      if (!parsed || parsed.role !== "staff" || typeof parsed.name !== "string") return null;
+      return {
+        role: "staff",
+        id: typeof parsed.id === "string" ? parsed.id : "",
+        staffId: typeof parsed.id === "string" ? parsed.id : "",
+        name: parsed.name,
+        permissions: parsed.permissions && typeof parsed.permissions === "object" ? { ...parsed.permissions } : {}
+      };
+    } catch (error) {
+      console.error("XURMA SALE terminal staff session could not be restored:", error);
+      return null;
+    }
+  }
   async function resolveStaffOwnerForUser(user) {
     if (!supabaseClient || !user) return null;
     const metadata = user.user_metadata && typeof user.user_metadata === "object"
@@ -2311,6 +2334,13 @@ window.lucide = {
       try {
         const { data } = await supabaseClient.auth.getSession();
         if (data?.session?.user) {
+          const terminalStaff = readTerminalStaffSession();
+          if (terminalStaff) {
+            currentAuthUser = data.session.user;
+            staffCloudOwnerId = "";
+            activeSupabaseSession = true;
+            setActiveSession(terminalStaff);
+          }
           await resolveStaffOwnerForUser(data.session.user);
           if (staffCloudOwnerId) {
             activeSupabaseSession = true;
@@ -3071,7 +3101,7 @@ window.lucide = {
       activeSession = nextSession.role === "staff"
         ? {
           role: "staff",
-          staffId: nextSession.staffId,
+          staffId: nextSession.staffId || nextSession.id || "",
           name: nextSession.name,
           permissions: { ...nextSession.permissions }
         }
@@ -3094,6 +3124,10 @@ window.lucide = {
 
     function applySessionAccess() {
       const isStaff = activeSession.role === "staff";
+      const terminalSwitchBack = byId("staff-switch-back-owner");
+      if (terminalSwitchBack) {
+        terminalSwitchBack.hidden = !(isStaff && !staffCloudOwnerId && Boolean(currentAuthUser));
+      }
       const canAccessCustomers = !isStaff || Boolean(activeSession.permissions.customers);
       document.body.dataset.userRole = activeSession.role;
       document.querySelectorAll("[data-active-session-name]").forEach((label) => {
@@ -4387,20 +4421,25 @@ window.lucide = {
         moduleState.expenseCategories = JSON.parse(values.xurma_expense_categories);
         moduleState.staffUsers = staffUsers;
         if (activeSession.role === "staff") {
-          const currentStaff = staffUsers.find((staff) =>
-            staff.id === activeSession.staffId && staff.active && !staff.deleted
-          );
-          if (currentStaff) {
-            setActiveSession({
-              role: "staff",
-              staffId: activeSession.staffId,
-              name: activeSession.name || currentStaff.name,
-              permissions: activeSession.permissions && Object.keys(activeSession.permissions).length
-                ? activeSession.permissions
-                : currentStaff.permissions
-            });
+          const terminalStaff = readTerminalStaffSession();
+          if (terminalStaff && !staffCloudOwnerId) {
+            setActiveSession(terminalStaff);
           } else {
-            setActiveSession(activeSession);
+            const currentStaff = staffUsers.find((staff) =>
+            staff.id === activeSession.staffId && staff.active && !staff.deleted
+            );
+            if (currentStaff) {
+              setActiveSession({
+                role: "staff",
+                staffId: activeSession.staffId,
+                name: activeSession.name || currentStaff.name,
+                permissions: activeSession.permissions && Object.keys(activeSession.permissions).length
+                  ? activeSession.permissions
+                  : currentStaff.permissions
+              });
+            } else {
+              setActiveSession(activeSession);
+            }
           }
           const visibleScreen = Object.entries(screens).find(([, screen]) => !screen.hidden);
           if (visibleScreen && !canActiveSessionOpenScreen(visibleScreen[0])) {
@@ -4686,6 +4725,10 @@ window.lucide = {
       authLoadPromise = (async () => {
         try {
           await resolveStaffOwnerForUser(user);
+          const terminalStaff = readTerminalStaffSession();
+          if (terminalStaff && !staffCloudOwnerId) {
+            setActiveSession(terminalStaff);
+          }
           const cloudUserId = effectiveCloudUserId();
           let lastAuthUserId;
           let pendingUserId;
@@ -8731,19 +8774,66 @@ window.lucide = {
         openModal("modal-staff-switch");
       });
     }
+    const staffSwitchBackOwner = byId("staff-switch-back-owner");
+    if (staffSwitchBackOwner) {
+      staffSwitchBackOwner.addEventListener("click", () => {
+        sessionStorage.removeItem("xurma_terminal_staff_session");
+        staffCloudOwnerId = "";
+        setActiveSession({ id: "owner", name: "خاوەن کار", role: "owner", permissions: {} });
+        applySessionAccess();
+        closeModal(byId("modal-staff-switch"));
+        showScreen("dashboard");
+        showToast("گەڕانەوە بۆ هەژماری خاوەن کار.");
+      });
+    }
     byId("staff-login-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
       const turnstileContainer = form?.querySelector("[data-turnstile]");
       const submit = form?.querySelector('[type="submit"]');
+      const errorElement = byId("staff-login-error");
+      if (errorElement) {
+        errorElement.hidden = true;
+        errorElement.textContent = "";
+      }
       if (submit) submit.disabled = true;
       try {
         const staffName = byId("staff-login-name").value.trim();
         const staffPassword = byId("staff-login-password").value;
         if (!staffName || !staffPassword) {
-          showToast("ناوی کارمەند و وشەی نهێنی / PIN پێویستن.");
+          const message = "ناوی کارمەند و وشەی نهێنی / PIN پێویستن.";
+          if (errorElement) {
+            errorElement.textContent = message;
+            errorElement.hidden = false;
+          }
           return;
         }
+
+        const ownerId = getActiveCloudOwnerId();
+        if (currentAuthUser && ownerId) {
+          const { data, error } = await supabaseClient.rpc("verify_staff_switch", {
+            p_owner_id: ownerId,
+            p_staff_name: staffName,
+            p_password: staffPassword
+          });
+          if (error) throw new Error(error.message || "ناوی کارمەند یان وشەی نهێنی هەڵەیە.");
+          if (!data?.ok) throw new Error(data?.error || "ناوی کارمەند یان وشەی نهێنی هەڵەیە.");
+          const switchedStaff = {
+            id: data.id,
+            staffId: data.id,
+            role: "staff",
+            name: data.name,
+            permissions: data.permissions || {}
+          };
+          sessionStorage.setItem("xurma_terminal_staff_session", JSON.stringify(switchedStaff));
+          setActiveSession(switchedStaff);
+          closeModal(byId("modal-staff-switch"));
+          applySessionAccess();
+          showScreen(firstPermittedStaffScreen());
+          showToast(`بەکارهێنەری کارمەند گۆڕدرا بۆ ${data.name}.`);
+          return;
+        }
+
         const { data: authenticatedStaff, error: authLookupError } = await supabaseClient.rpc("authenticate_staff_account", {
           p_staff_name: staffName,
           p_password: staffPassword
@@ -8801,7 +8891,14 @@ window.lucide = {
         showToast(`بەخێربێیت ${authenticatedStaff.name || staffName}.`);
       } catch (error) {
         console.error("XURMA SALE staff authentication failed:", error);
-        showToast(error?.message || "پشکنینی وشەی نهێنی سەرکەوتوو نەبوو.");
+        const message = error?.message || "پشکنینی وشەی نهێنی سەرکەوتوو نەبوو.";
+        const errorElement = byId("staff-login-error");
+        if (errorElement) {
+          errorElement.textContent = message;
+          errorElement.hidden = false;
+        } else {
+          showToast(message);
+        }
       } finally {
         suppressStaffAuthStateChange = false;
         if (submit) submit.disabled = false;

@@ -1690,8 +1690,11 @@
           <form id="staff-login-form">
             <div class="form-field"><label for="staff-login-name">ناوی کارمەند</label><input id="staff-login-name" name="staff_name" maxlength="80" autocomplete="off" required></div>
             <div class="form-field"><label for="staff-login-password">وشەی نهێنی / PIN</label><input id="staff-login-password" name="staff_password" type="password" autocomplete="off" dir="ltr" required></div>
+            <p class="staff-login-error" id="staff-login-error" role="alert" hidden></p>
+            <div class="turnstile-container" data-turnstile aria-label="Cloudflare CAPTCHA"></div>
             <button class="module-primary-button" type="submit">چوونەژوورەوە وەک کارمەند</button>
           </form>
+          <button class="module-primary-button" id="staff-switch-back-owner" type="button" hidden>گەڕانەوە بۆ هەژماری خاوەن کار</button>
           <div class="staff-owner-unlock">
             <h3>گەڕانەوە بۆ خاوەن کار</h3>
             <p>وشەی نهێنی هەژماری Supabase بنووسە بۆ پشتڕاستکردنەوە.</p>

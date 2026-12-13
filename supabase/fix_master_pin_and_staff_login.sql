@@ -810,5 +810,85 @@ grant execute on function public.set_staff_account_active(text, boolean) to auth
 revoke execute on function public.delete_staff_member(text) from public, anon;
 grant execute on function public.delete_staff_member(text) to authenticated;
 
+drop function if exists public.verify_staff_switch(uuid, text, text);
+create or replace function public.verify_staff_switch(
+  p_owner_id uuid,
+  p_staff_name text,
+  p_password text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth, extensions
+as $$
+declare
+  v_actor uuid := auth.uid();
+  v_owner uuid := p_owner_id;
+  v_name text := btrim(coalesce(p_staff_name, ''));
+  v_password text := coalesce(p_password, '');
+  v_staff public.staff_members%rowtype;
+begin
+  if v_actor is null then
+    return jsonb_build_object('ok', false, 'error', 'تۆکۆتەوەی هەژمار پێویستە.');
+  end if;
+  if v_owner is null or v_owner <> v_actor then
+    return jsonb_build_object('ok', false, 'error', 'تەنها خاوەن فرۆشگا دەتوانێت کارمەند بگۆڕێت.');
+  end if;
+  if exists (
+    select 1 from public.staff_members s
+    where s.auth_user_id = v_actor
+  ) then
+    return jsonb_build_object('ok', false, 'error', 'تەنها خاوەن فرۆشگا دەتوانێت کارمەند بگۆڕێت.');
+  end if;
+  if v_name = '' or v_password = '' then
+    return jsonb_build_object('ok', false, 'error', 'ناوی کارمەند و PIN پێویستن.');
+  end if;
+
+  select *
+  into v_staff
+  from public.staff_members s
+  where s.owner_id = v_owner
+    and s.active = true
+    and lower(btrim(s.display_name)) = lower(v_name)
+  order by s.updated_at desc
+  limit 1;
+
+  if v_staff.id is null then
+    return jsonb_build_object('ok', false, 'error', 'کارمەند نەدۆزرایەوە یان ناچالاکە.');
+  end if;
+  if v_staff.locked_until is not null and v_staff.locked_until > now() then
+    return jsonb_build_object('ok', false, 'error', 'ئەژماری کارمەند قفڵکراوە.');
+  end if;
+  if v_staff.pin_hash is null or v_staff.pin_salt is null
+     or crypt(v_password, v_staff.pin_salt) <> v_staff.pin_hash then
+    update public.staff_members
+    set failed_attempts = failed_attempts + 1,
+        locked_until = case
+          when failed_attempts + 1 >= 5 then now() + interval '15 minutes'
+          else locked_until
+        end,
+        updated_at = now()
+    where id = v_staff.id;
+    return jsonb_build_object('ok', false, 'error', 'ناوی کارمەند یان PIN هەڵەیە.');
+  end if;
+
+  update public.staff_members
+  set failed_attempts = 0,
+      locked_until = null,
+      updated_at = now()
+  where id = v_staff.id;
+
+  return jsonb_build_object(
+    'ok', true,
+    'id', v_staff.id,
+    'name', v_staff.display_name,
+    'permissions', v_staff.permissions
+  );
+end;
+$$;
+
+revoke execute on function public.verify_staff_switch(uuid, text, text) from public, anon;
+grant execute on function public.verify_staff_switch(uuid, text, text) to authenticated;
+
 notify pgrst, 'reload schema';
 commit;
