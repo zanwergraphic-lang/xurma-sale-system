@@ -1,0 +1,59 @@
+import { describe, expect, it, vi } from "vitest";
+import { authenticateStaffAccount, verifyStaffSwitch } from "../src/core/staffAuth.js";
+
+describe("staff authentication", () => {
+  it("verifies a terminal switch without changing the Supabase session", async () => {
+    const data = { ok: true, id: "staff-id", name: "Staff", permissions: { pos: true } };
+    const client = {
+      rpc: vi.fn().mockResolvedValue({ data, error: null }),
+      auth: { signOut: vi.fn(), signInWithPassword: vi.fn() }
+    };
+
+    await expect(verifyStaffSwitch(client, "owner-id", " Staff ", "1234")).resolves.toEqual(data);
+    expect(client.rpc).toHaveBeenCalledWith("verify_staff_switch", {
+      p_owner_id: "owner-id", p_staff_name: "Staff", p_password: "1234"
+    });
+    expect(client.auth.signOut).not.toHaveBeenCalled();
+    expect(client.auth.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it("rejects unsuccessful or incomplete switch responses", async () => {
+    const client = { rpc: vi.fn().mockResolvedValueOnce({ data: { ok: false }, error: null })
+      .mockResolvedValueOnce({ data: { ok: true }, error: null }) };
+    await expect(verifyStaffSwitch(client, "owner", "staff", "pin")).rejects.toThrow();
+    await expect(verifyStaffSwitch(client, "owner", "staff", "pin")).rejects.toThrow();
+  });
+
+  it("signs in using the RPC email and CAPTCHA without signing out", async () => {
+    const user = { id: "auth-id" };
+    const client = {
+      rpc: vi.fn().mockResolvedValue({ data: { ok: true, email: "staff@example.test" }, error: null }),
+      auth: {
+        signOut: vi.fn(),
+        signInWithPassword: vi.fn().mockResolvedValue({ data: { session: { user } }, error: null })
+      }
+    };
+    await expect(authenticateStaffAccount(client, " Staff ", "1234", async () => "captcha"))
+      .resolves.toEqual(user);
+    expect(client.rpc).toHaveBeenCalledWith("authenticate_staff_account", {
+      p_staff_name: "Staff", p_password: "1234"
+    });
+    expect(client.auth.signInWithPassword).toHaveBeenCalledWith({
+      email: "staff@example.test", password: "1234", options: { captchaToken: "captcha" }
+    });
+    expect(client.auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it("does not sign in when the RPC or CAPTCHA fails", async () => {
+    const client = {
+      rpc: vi.fn().mockResolvedValueOnce({ data: null, error: new Error("RPC failed") })
+        .mockResolvedValueOnce({ data: { ok: true, email: "staff@example.test" }, error: null }),
+      auth: { signInWithPassword: vi.fn() }
+    };
+    await expect(authenticateStaffAccount(client, "staff", "pin", async () => ""))
+      .rejects.toThrow("RPC failed");
+    await expect(authenticateStaffAccount(client, "staff", "pin", async () => { throw new Error("CAPTCHA"); }))
+      .rejects.toThrow("CAPTCHA");
+    expect(client.auth.signInWithPassword).not.toHaveBeenCalled();
+  });
+});

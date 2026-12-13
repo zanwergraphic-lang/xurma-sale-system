@@ -1,5 +1,6 @@
 /* Legacy behavior controller retained during page-by-page extraction. */
-import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
+import { getTurnstileSiteKey, mountTurnstile, requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
+import { authenticateStaffAccount, verifyStaffSwitch } from "../core/staffAuth.js";
 import { supabase as bundledSupabase } from "../core/supabase.js";
 import { createIcons, icons } from "lucide";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
@@ -226,7 +227,10 @@ window.lucide = {
     return Boolean(permission && activeSession.permissions && activeSession.permissions[permission] === true);
   }
   function firstPermittedStaffScreen() {
-    const screen = staffScreenOrder.find((name) => canActiveSessionOpenScreen(name));
+    const screen = staffScreenOrder.find((name) =>
+      canActiveSessionOpenScreen(name) &&
+      (typeof window.xurmaIsModuleAllowed !== "function" || window.xurmaIsModuleAllowed(name))
+    );
     return screen || "login";
   }
   function effectiveCloudUserId() {
@@ -261,6 +265,8 @@ window.lucide = {
     try {
       const parsed = JSON.parse(sessionStorage.getItem("xurma_terminal_staff_session") || "null");
       if (!parsed || parsed.role !== "staff" || typeof parsed.name !== "string") return null;
+      const ownerId = parsed.ownerId || localStorage.getItem("xurma_last_auth_user_id");
+      if (!currentAuthUser?.id || ownerId !== currentAuthUser.id) return null;
       return {
         role: "staff",
         id: typeof parsed.id === "string" ? parsed.id : "",
@@ -278,35 +284,26 @@ window.lucide = {
     const metadata = user.user_metadata && typeof user.user_metadata === "object"
       ? user.user_metadata
       : {};
-    const appMetadata = user.app_metadata && typeof user.app_metadata === "object"
-      ? user.app_metadata
-      : {};
-    const likelyStaff = metadata.role === "staff" ||
-      appMetadata.role === "staff";
-    try {
-      const { data, error } = await supabaseClient
-        .from("staff_members")
-        .select("*")
-        .eq("auth_user_id", user.id)
-        .maybeSingle();
-      if (error) {
-        console.error("XURMA SALE staff owner lookup failed:", error);
-        return likelyStaff && typeof metadata.owner_id === "string" ? metadata.owner_id : null;
-      }
-      if (data?.owner_id && isStaffRowActive(data)) {
-        staffCloudOwnerId = data.owner_id;
-        activeSession = {
-          role: "staff",
-          staffId: data.id,
-          name: getStaffDisplayName(data),
-          permissions: data.permissions || {}
-        };
-        return data.owner_id;
-      }
-    } catch (error) {
-      console.error("XURMA SALE staff owner lookup threw:", error);
+    const likelyStaff = metadata.role === "staff" || user.app_metadata?.role === "staff";
+    const { data, error } = await supabaseClient
+      .from("staff_members")
+      .select("*")
+      .eq("auth_user_id", user.id)
+      .maybeSingle();
+    if (error) throw error;
+    if (data?.owner_id && isStaffRowActive(data)) {
+      staffCloudOwnerId = data.owner_id;
+      activeSession = {
+        role: "staff",
+        staffId: data.id,
+        name: getStaffDisplayName(data),
+        permissions: data.permissions || {}
+      };
+      return data.owner_id;
     }
-    return likelyStaff && typeof metadata.owner_id === "string" ? metadata.owner_id : null;
+    if (data || likelyStaff) throw new Error("هەژماری کارمەند ناچالاکە یان زانیارییەکانی بەردەست نین.");
+    staffCloudOwnerId = "";
+    return null;
   }
   const authenticatedScreens = new Set([
     "dashboard", "addProduct", "customers", "customerDetails", "installments", "debts",
@@ -1713,12 +1710,12 @@ window.lucide = {
       return;
     }
     if (screens.splash.hidden && !startupSplashSkipped) return;
-    if (currentAuthUser || cloudAccountReady || activeSupabaseSession) {
-      restoreActiveViewOrDashboard();
-      return;
-    }
     if (authInitializationPending) {
       splashTransitionPending = true;
+      return;
+    }
+    if (currentAuthUser || cloudAccountReady || activeSupabaseSession) {
+      restoreActiveViewOrDashboard();
       return;
     }
     showScreen("login");
@@ -2348,30 +2345,6 @@ window.lucide = {
   });
 
   async function initModules() {
-    if (supabaseClient) {
-      try {
-        const { data } = await supabaseClient.auth.getSession();
-        if (data?.session?.user) {
-          const terminalStaff = readTerminalStaffSession();
-          if (terminalStaff) {
-            currentAuthUser = data.session.user;
-            staffCloudOwnerId = "";
-            activeSupabaseSession = true;
-            setActiveSession(terminalStaff);
-          }
-          await resolveStaffOwnerForUser(data.session.user);
-          if (staffCloudOwnerId) {
-            activeSupabaseSession = true;
-            currentAuthUser = data.session.user;
-            setActiveSession(activeSession.role === "staff"
-              ? activeSession
-              : { role: "staff", staffId: "", name: "کارمەند", permissions: {} });
-          }
-        }
-      } catch (error) {
-        console.error("XURMA SALE staff session hydration at startup failed:", error);
-      }
-    }
     let storeProfiles = [];
     let activeStoreProfileId = "";
     let modalStackZIndex = 35;
@@ -2957,19 +2930,6 @@ window.lucide = {
       saveCollection("xurma_staff_users", moduleState.staffUsers);
     }
     try {
-      const savedSession = JSON.parse(sessionStorage.getItem("xurma_active_session") || "null");
-      const staff = savedSession && savedSession.role === "staff"
-        ? moduleState.staffUsers.find((entry) => entry.id === savedSession.staffId && entry.active)
-        : null;
-      activeSession = staff
-        ? { role: "staff", staffId: staff.id, name: staff.name, permissions: { ...staff.permissions } }
-        : { role: "owner", name: "خاوەن کار" };
-      if (!staff) sessionStorage.removeItem("xurma_active_session");
-    } catch (error) {
-      console.error("XURMA SALE active staff session could not be restored:", error);
-      activeSession = { role: "owner", name: "خاوەن کار" };
-    }
-    try {
       const storedBalance = localStorage.getItem("xurma_safe_balance");
       if (storedBalance === null) {
         localStorage.setItem("xurma_safe_balance", "0");
@@ -3146,6 +3106,8 @@ window.lucide = {
       if (terminalSwitchBack) {
         terminalSwitchBack.hidden = !(isStaff && !staffCloudOwnerId && Boolean(currentAuthUser));
       }
+      const staffCaptcha = byId("staff-login-form")?.querySelector("[data-turnstile]");
+      if (staffCaptcha) staffCaptcha.hidden = Boolean(currentAuthUser) || !getTurnstileSiteKey();
       const canAccessCustomers = !isStaff || Boolean(activeSession.permissions.customers);
       document.body.dataset.userRole = activeSession.role;
       document.querySelectorAll("[data-active-session-name]").forEach((label) => {
@@ -4440,25 +4402,7 @@ window.lucide = {
         moduleState.staffUsers = staffUsers;
         if (activeSession.role === "staff") {
           const terminalStaff = readTerminalStaffSession();
-          if (terminalStaff && !staffCloudOwnerId) {
-            setActiveSession(terminalStaff);
-          } else {
-            const currentStaff = staffUsers.find((staff) =>
-            staff.id === activeSession.staffId && staff.active && !staff.deleted
-            );
-            if (currentStaff) {
-              setActiveSession({
-                role: "staff",
-                staffId: activeSession.staffId,
-                name: activeSession.name || currentStaff.name,
-                permissions: activeSession.permissions && Object.keys(activeSession.permissions).length
-                  ? activeSession.permissions
-                  : currentStaff.permissions
-              });
-            } else {
-              setActiveSession(activeSession);
-            }
-          }
+          setActiveSession(terminalStaff && !staffCloudOwnerId ? terminalStaff : activeSession);
           const visibleScreen = Object.entries(screens).find(([, screen]) => !screen.hidden);
           if (visibleScreen && !canActiveSessionOpenScreen(visibleScreen[0])) {
             showScreen(firstPermittedStaffScreen());
@@ -4738,11 +4682,23 @@ window.lucide = {
       if (authLoadUserId === user.id && authLoadPromise) return authLoadPromise;
       const generation = ++authLoadGeneration;
       authLoadUserId = user.id;
+      if (currentAuthUser?.id !== user.id) {
+        staffCloudOwnerId = "";
+        activeSession = { role: "owner", name: "خاوەن کار" };
+      }
       currentAuthUser = user;
       cloudAccountReady = false;
       authLoadPromise = (async () => {
         try {
-          await resolveStaffOwnerForUser(user);
+          try {
+            await resolveStaffOwnerForUser(user);
+          } catch (error) {
+            const isStaff = user.user_metadata?.role === "staff" || user.app_metadata?.role === "staff";
+            if (!isCloudNetworkError(error) || isStaff ||
+                localStorage.getItem("xurma_last_auth_user_id") !== user.id ||
+                !readCachedCloudProfile(user.id)) throw error;
+            console.warn("XURMA SALE staff lookup unavailable; restoring cached owner session:", error);
+          }
           const terminalStaff = readTerminalStaffSession();
           if (terminalStaff && !staffCloudOwnerId) {
             setActiveSession(terminalStaff);
@@ -4766,6 +4722,10 @@ window.lucide = {
             }
           } catch (error) {
             throw new Error(`Local account state could not be read: ${formatCloudError(error)}`);
+          }
+          if ((pendingUserId && pendingUserId !== cloudUserId) ||
+              (pendingSyncUserId && pendingSyncUserId !== cloudUserId)) {
+            throw new Error("داتای هەژمارێکی تر هێشتا هاوکات نەکراوە؛ پێش گۆڕینی هەژمار هاوکاتی بکە.");
           }
           if (lastAuthUserId !== cloudUserId && pendingUserId !== cloudUserId && pendingSyncUserId !== cloudUserId) {
             if (!clearLocalStoreData()) {
@@ -5033,7 +4993,6 @@ window.lucide = {
                 (cloudAccountReady && currentAuthUser?.id === session.user.id)) {
               return;
             }
-            await resolveStaffOwnerForUser(session.user);
             loadAuthenticatedUser(session.user).catch((error) => {
               console.error("XURMA SALE staff/owner session bootstrap failed:", error);
             });
@@ -5050,7 +5009,6 @@ window.lucide = {
       activeSupabaseSession = Boolean(data.session?.user);
       syncAuthNavigation();
       if (data.session?.user && !passwordRecoveryActive) {
-        await resolveStaffOwnerForUser(data.session.user);
         await loadAuthenticatedUser(data.session.user);
       }
     }
@@ -8773,23 +8731,30 @@ window.lucide = {
       }
     });
 
+    function openStaffSwitch() {
+      renderStaffLoginOptions();
+      byId("staff-login-name").value = "";
+      byId("staff-login-password").value = "";
+      byId("owner-unlock-password").value = "";
+      const errorElement = byId("staff-login-error");
+      errorElement.hidden = true;
+      errorElement.textContent = "";
+      const captcha = byId("staff-login-form").querySelector("[data-turnstile]");
+      applySessionAccess();
+      openModal("modal-staff-switch");
+      if (!currentAuthUser) void mountTurnstile(captcha);
+    }
+
     document.querySelectorAll("[data-session-switch-open]").forEach((button) => {
       button.addEventListener("click", () => {
         if (button.closest("#side-drawer")) closeDrawer(false);
-        renderStaffLoginOptions();
-        if (byId("staff-login-name")) byId("staff-login-name").value = "";
-        byId("staff-login-password").value = "";
-        byId("owner-unlock-password").value = "";
-        openModal("modal-staff-switch");
+        openStaffSwitch();
       });
     });
     const loginStaffSwitchOpen = byId("login-staff-switch-open");
     if (loginStaffSwitchOpen) {
       loginStaffSwitchOpen.addEventListener("click", () => {
-        renderStaffLoginOptions();
-        if (byId("staff-login-name")) byId("staff-login-name").value = "";
-        byId("staff-login-password").value = "";
-        openModal("modal-staff-switch");
+        openStaffSwitch();
       });
     }
     const staffSwitchBackOwner = byId("staff-switch-back-owner");
@@ -8810,6 +8775,7 @@ window.lucide = {
       const turnstileContainer = form?.querySelector("[data-turnstile]");
       const submit = form?.querySelector('[type="submit"]');
       const errorElement = byId("staff-login-error");
+      let signedInStaff = false;
       if (errorElement) {
         errorElement.hidden = true;
         errorElement.textContent = "";
@@ -8827,67 +8793,45 @@ window.lucide = {
           return;
         }
 
-        const ownerId = getActiveCloudOwnerId();
-        if (currentAuthUser && ownerId) {
-          const { data, error } = await supabaseClient.rpc("verify_staff_switch", {
-            p_owner_id: ownerId,
-            p_staff_name: staffName,
-            p_password: staffPassword
-          });
-          if (error) throw new Error(error.message || "ناوی کارمەند یان وشەی نهێنی هەڵەیە.");
-          if (!data?.ok) throw new Error(data?.error || "ناوی کارمەند یان وشەی نهێنی هەڵەیە.");
+        if (currentAuthUser) {
+          if (!cloudAccountReady) throw new Error("هەژمار هێشتا ئامادە نییە؛ تکایە دووبارە هەوڵ بدەرەوە.");
+          const ownerId = getActiveCloudOwnerId() || currentAuthUser.id;
+          const data = await verifyStaffSwitch(supabaseClient, ownerId, staffName, staffPassword);
+          const permissions = data.permissions && typeof data.permissions === "object" ? data.permissions : {};
+          const hasScreen = staffScreenOrder.some((name) =>
+            permissions[staffPermissionByScreen[name]] === true &&
+            (typeof window.xurmaIsModuleAllowed !== "function" || window.xurmaIsModuleAllowed(name))
+          );
+          if (!hasScreen) throw new Error("هیچ بەشێکی ڕێپێدراو بۆ ئەم کارمەندە بەردەست نییە.");
           const switchedStaff = {
             id: data.id,
-            staffId: data.id,
+            ownerId,
             role: "staff",
             name: data.name,
-            permissions: data.permissions || {}
+            permissions
           };
           sessionStorage.setItem("xurma_terminal_staff_session", JSON.stringify(switchedStaff));
           setActiveSession(switchedStaff);
           closeModal(byId("modal-staff-switch"));
-          applySessionAccess();
           showScreen(firstPermittedStaffScreen());
           showToast(`بەکارهێنەری کارمەند گۆڕدرا بۆ ${data.name}.`);
           return;
         }
 
-        const { data: authenticatedStaff, error: authLookupError } = await supabaseClient.rpc("authenticate_staff_account", {
-          p_staff_name: staffName,
-          p_password: staffPassword
-        });
-        if (authLookupError) throw new Error(authLookupError.message || "ناوی کارمەند یان وشەی نهێنی هەڵەیە.");
-        if (!authenticatedStaff?.ok && authenticatedStaff?.ok !== undefined) {
-          throw new Error(authenticatedStaff.error || "ناوی کارمەند یان وشەی نهێنی هەڵەیە.");
-        }
-        if (authenticatedStaff?.active === false) throw new Error("ئەژماری کارمەند ناچالاکە.");
-        const staffAuthEmail = authenticatedStaff.email || authenticatedStaff.auth_email;
-        if (!staffAuthEmail) throw new Error("ئیمەیڵی ئەژماری کارمەند لە وەڵامی RPC بەردەست نییە.");
-        staffCloudOwnerId = typeof authenticatedStaff.owner_id === "string" ? authenticatedStaff.owner_id : "";
-
         suppressStaffAuthStateChange = true;
-        await supabaseClient.auth.signOut({ scope: "local" }).catch(() => {});
-        await wipeDeviceForAccountChange(false);
-        let captchaToken = "";
-        if (turnstileContainer) {
-          captchaToken = await requireTurnstileToken(turnstileContainer);
+        const staffUser = await authenticateStaffAccount(
+          supabaseClient, staffName, staffPassword, () => requireTurnstileToken(turnstileContainer)
+        );
+        signedInStaff = true;
+        if (!await resolveStaffOwnerForUser(staffUser)) {
+          throw new Error("زانیاری هەژماری کارمەند لە هەور نەدۆزرایەوە.");
         }
-        const { data: staffAuth, error: staffSignInError } =
-          await supabaseClient.auth.signInWithPassword({
-            email: staffAuthEmail,
-            password: staffPassword,
-            options: captchaToken ? { captchaToken } : undefined
-          });
-        if (staffSignInError) {
-          console.error("XURMA SALE staff Supabase sign-in failed:", staffSignInError);
-          throw new Error("چوونەژوورەوەی کارمەند سەرکەوتوو نەبوو؛ ناوی کارمەند یان PIN ـەکە بپشکنە.");
-        }
-        if (!staffAuth.session?.user) throw new Error("Staff session could not be created");
-
-        suppressStaffAuthStateChange = false;
         activeSupabaseSession = true;
-        await resolveStaffOwnerForUser(staffAuth.session.user);
-        await loadAuthenticatedUser(staffAuth.session.user);
+        syncAuthNavigation();
+        await loadAuthenticatedUser(staffUser);
+        if (firstPermittedStaffScreen() === "login") {
+          throw new Error("هیچ بەشێکی ڕێپێدراو بۆ ئەم کارمەندە بەردەست نییە.");
+        }
         closeDrawer(false);
         document.querySelectorAll(".module-modal-backdrop").forEach((modal) => {
           modal.hidden = true;
@@ -8899,17 +8843,24 @@ window.lucide = {
           screen.classList.remove("is-visible");
         });
         document.body.style.overflow = "";
-        setActiveSession({
-          role: "staff",
-          staffId: authenticatedStaff.staff_id,
-          name: authenticatedStaff.name,
-          permissions: authenticatedStaff.permissions || {}
-        });
         showScreen(firstPermittedStaffScreen());
-        showToast(`بەخێربێیت ${authenticatedStaff.name || staffName}.`);
+        showToast(`بەخێربێیت ${activeSession.name || staffName}.`);
       } catch (error) {
         console.error("XURMA SALE staff authentication failed:", error);
-        const message = error?.message || "پشکنینی وشەی نهێنی سەرکەوتوو نەبوو.";
+        if (signedInStaff) {
+          const { error: signOutError } = await supabaseClient.auth.signOut({ scope: "local" });
+          if (signOutError) console.error("XURMA SALE incomplete staff session could not be signed out:", signOutError);
+          currentAuthUser = null;
+          currentAuthProfile = null;
+          staffCloudOwnerId = "";
+          cloudAccountReady = false;
+          activeSupabaseSession = false;
+          setActiveSession({ role: "owner" });
+          syncAuthNavigation();
+        }
+        const message = /[\u0600-\u06ff]/.test(error?.message || "")
+          ? error.message
+          : "چوونەژوورەوە سەرکەوتوو نەبوو؛ زانیارییەکان و پەیوەندی ئینتەرنێت بپشکنە.";
         const errorElement = byId("staff-login-error");
         if (errorElement) {
           errorElement.textContent = message;
@@ -8920,7 +8871,7 @@ window.lucide = {
       } finally {
         suppressStaffAuthStateChange = false;
         if (submit) submit.disabled = false;
-        if (turnstileContainer) resetTurnstile(turnstileContainer);
+        if (!currentAuthUser && turnstileContainer) resetTurnstile(turnstileContainer);
       }
     });
     byId("owner-unlock-form").addEventListener("submit", async (event) => {

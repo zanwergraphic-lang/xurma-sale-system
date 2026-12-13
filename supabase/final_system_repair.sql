@@ -354,7 +354,7 @@ begin
   update public.staff_members set failed_attempts=0,locked_until=null,updated_at=now() where id=v_staff.id;
   select u.email into v_email from auth.users u
   where u.id=v_staff.auth_user_id and (u.banned_until is null or u.banned_until<=now());
-  if v_email is null then raise exception 'Staff authentication account is unavailable'; end if;
+  if v_email is null then raise exception 'هەژماری چوونەژوورەوەی کارمەند بەردەست نییە؛ خاوەن کار دەبێت هەژمارەکە نوێ بکاتەوە.'; end if;
   return jsonb_build_object(
     'staff_id',v_staff.id,'auth_user_id',v_staff.auth_user_id,'auth_email',v_email,
     'name',v_staff.display_name,'owner_id',v_staff.owner_id,'active',true,'permissions',v_staff.permissions

@@ -448,7 +448,7 @@ begin
      and u.banned_until is null;
 
   if v_auth_email is null then
-    raise exception 'Staff authentication account is unavailable';
+    raise exception 'هەژماری چوونەژوورەوەی کارمەند بەردەست نییە؛ خاوەن کار دەبێت هەژمارەکە نوێ بکاتەوە.';
   end if;
 
   return jsonb_build_object(

@@ -17,28 +17,30 @@ export function loadTurnstileScript() {
     const existing = document.querySelector(`script[src="${TURNSTILE_SCRIPT_URL}"]`);
     const script = existing || document.createElement("script");
 
+    script.addEventListener("load", () => {
+      if (window.turnstile) resolve(window.turnstile);
+      else reject(new Error("Cloudflare Turnstile could not be loaded."));
+    }, { once: true });
+    script.addEventListener("error", () => {
+      script.remove();
+      reject(new Error("Cloudflare Turnstile could not be loaded."));
+    }, { once: true });
     if (!existing) {
       script.src = TURNSTILE_SCRIPT_URL;
       script.async = true;
       script.defer = true;
       document.head.appendChild(script);
     }
-
-    script.addEventListener("load", () => {
-      if (window.turnstile) resolve(window.turnstile);
-      else reject(new Error("Cloudflare Turnstile could not be loaded."));
-    }, { once: true });
-    script.addEventListener("error", () => {
-      turnstileScriptPromise = undefined;
-      reject(new Error("Cloudflare Turnstile could not be loaded."));
-    }, { once: true });
+  }).catch((error) => {
+    turnstileScriptPromise = undefined;
+    throw error;
   });
 
   return turnstileScriptPromise;
 }
 
 export async function mountTurnstile(container) {
-  if (!container || widgetStates.has(container)) return;
+  if (!container) return;
 
   const siteKey = getTurnstileSiteKey();
   if (!siteKey) {
@@ -46,28 +48,34 @@ export async function mountTurnstile(container) {
     return;
   }
 
-  widgetStates.set(container, { widgetId: null, token: "" });
+  const existing = widgetStates.get(container);
+  if (existing) return existing.mountPromise;
 
-  try {
-    const turnstile = await loadTurnstileScript();
-    if (widgetStates.get(container)?.widgetId !== null) return;
-
-    const state = widgetStates.get(container);
-    state.widgetId = turnstile.render(container, {
-      sitekey: siteKey,
-      callback: (token) => {
-        state.token = token || "";
-      },
-      "expired-callback": () => {
-        state.token = "";
-      },
-      "error-callback": () => {
-        state.token = "";
-      }
-    });
-  } catch (error) {
-    container.textContent = "CAPTCHA could not be loaded. Please refresh and try again.";
-  }
+  const state = { widgetId: null, token: "", mountPromise: null };
+  widgetStates.set(container, state);
+  state.mountPromise = (async () => {
+    try {
+      const turnstile = await loadTurnstileScript();
+      container.textContent = "";
+      state.widgetId = turnstile.render(container, {
+        sitekey: siteKey,
+        callback: (token) => {
+          state.token = token || "";
+        },
+        "expired-callback": () => {
+          state.token = "";
+        },
+        "error-callback": () => {
+          state.token = "";
+        }
+      });
+    } catch (error) {
+      console.error("XURMA SALE CAPTCHA could not be loaded:", error);
+      widgetStates.delete(container);
+      container.textContent = "CAPTCHA بارنەکرا؛ تکایە دووبارە هەوڵ بدەرەوە.";
+    }
+  })();
+  return state.mountPromise;
 }
 
 export function resetTurnstile(container) {
@@ -88,7 +96,7 @@ export async function requireTurnstileToken(container) {
   await mountTurnstile(container);
   const state = widgetStates.get(container);
   if (!state?.token) {
-    throw new Error("Please complete the CAPTCHA verification before continuing.");
+    throw new Error("تکایە پشکنینی CAPTCHA تەواو بکە.");
   }
   return state.token;
 }
