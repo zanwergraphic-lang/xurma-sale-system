@@ -64,6 +64,7 @@
 - `store_data` retains a JSON payload contract by `(user_id, store_id)`, while normalized tables provide migration-ready representations.
 - Supabase scripts use RLS owner isolation and role/subscription safeguards.
 - Staff authentication and permissions are handled through staff RPC/security migrations in `fix_staff_auth_rpc.sql`, `phase1_security_rbac.sql`, and `security_hardening.sql`.
+- `supabase/final_system_repair.sql` is the consolidated idempotent production migration for profile privilege guards, staff CRUD/auth isolation, owner/store RLS, storage image policies, and staff-aware sync RPC behavior.
 - Cloud sync must remain compatible with the mutation outbox and existing JSON payload shape.
 
 ## Business Modules

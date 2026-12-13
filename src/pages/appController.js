@@ -110,6 +110,7 @@ window.lucide = {
   let currentAuthProfile = null;
   let cloudAccountReady = false;
   let activeSupabaseSession = false;
+  let staffCloudOwnerId = "";
   let subscriptionBlocked = false;
   let authInitializationPending = false;
   let splashTransitionPending = false;
@@ -163,7 +164,18 @@ window.lucide = {
       sessionStorage.clear();
     } catch {}
     try {
-      localStorage.clear();
+      const preserved = {
+        lang: localStorage.getItem("lang"),
+        theme: localStorage.getItem("theme"),
+        activeStoreId: localStorage.getItem("activeStoreId")
+      };
+      const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).filter(Boolean);
+      keys.forEach((key) => {
+        if (!["lang", "theme", "activeStoreId"].includes(key)) localStorage.removeItem(key);
+      });
+      Object.entries(preserved).forEach(([key, value]) => {
+        if (value !== null) localStorage.setItem(key, value);
+      });
     } catch {}
     const databaseNames = ["xurma_sale_db", "xurma-sale-local-mirror", "xurma-sale-pending-images"];
     try {
@@ -215,6 +227,9 @@ window.lucide = {
   function firstPermittedStaffScreen() {
     const screen = staffScreenOrder.find((name) => canActiveSessionOpenScreen(name));
     return screen || "login";
+  }
+  function effectiveCloudUserId() {
+    return staffCloudOwnerId || currentAuthUser?.id || "";
   }
   const authenticatedScreens = new Set([
     "dashboard", "addProduct", "customers", "customerDetails", "installments", "debts",
@@ -2426,6 +2441,7 @@ window.lucide = {
     function isSupportedImageUrl(value) {
       return typeof value === "string" && (
         /^data:image\//i.test(value) ||
+        /^idb:\/\/img_/i.test(value) ||
         /^blob:/i.test(value) ||
         /^https?:\/\//i.test(value)
       );
@@ -2995,6 +3011,7 @@ window.lucide = {
     window.addEventListener("resize", syncDesktopPosLayout);
 
     function setActiveSession(nextSession) {
+      if (nextSession.role !== "staff") staffCloudOwnerId = "";
       activeSession = nextSession.role === "staff"
         ? {
           role: "staff",
@@ -3847,7 +3864,7 @@ window.lucide = {
     function markLocalStoreForCloudSync() {
       if (!currentAuthUser || !cloudAccountReady) return true;
       try {
-        localStorage.setItem("xurma_cloud_local_pending_user", currentAuthUser.id);
+        localStorage.setItem("xurma_cloud_local_pending_user", effectiveCloudUserId());
         return true;
       } catch (error) {
         storageFailure(error, "داتای نوێ پاشەکەوت کرا، بەڵام نەتوانرا بۆ هەور نیشانە بکرێت. پێش نوێکردنەوە دووبارە هەوڵ بدە.");
@@ -3873,7 +3890,7 @@ window.lucide = {
       if (!currentAuthUser) return;
       try {
         const pending = JSON.stringify({
-          user_id: currentAuthUser.id,
+          user_id: effectiveCloudUserId(),
           updated_at: getIraqNow().toISOString()
         });
         localStorage.setItem("xurma_sync_pending", pending);
@@ -3906,7 +3923,7 @@ window.lucide = {
 
     function collectCloudStorePayload() {
       return {
-        user_id: currentAuthUser.id,
+        user_id: effectiveCloudUserId(),
         store_id: "default",
         revision: 1,
         updated_at: getIraqNow().toISOString(),
@@ -4108,7 +4125,7 @@ window.lucide = {
           setCloudSyncStatus("error", "هەندێک وێنە بۆ هەور نەنێردران؛ کاتێک پەیوەندی باشتر بوو دووبارە هەوڵ دەدرێتەوە.");
           return false;
         }
-        const userId = currentAuthUser.id;
+        const userId = effectiveCloudUserId();
         const mutations = await getMutationOutbox(userId);
         for (const mutation of mutations) {
           const { error: mutationError } = await supabaseClient.rpc("apply_store_mutation", {
@@ -4159,7 +4176,7 @@ window.lucide = {
         } catch (baselineError) {
           console.error("XURMA SALE cloud sync baseline could not be saved:", baselineError);
         }
-        clearCloudSyncPending(currentAuthUser.id);
+        clearCloudSyncPending(effectiveCloudUserId());
         setCloudSyncStatus("saved");
         return true;
       } catch (error) {
@@ -4490,7 +4507,7 @@ window.lucide = {
           table: "store_data",
           filter: `user_id=eq.${userId}`
         }, (change) => {
-          if (currentAuthUser?.id !== userId || !cloudAccountReady || cloudSyncDirty || cloudSyncInFlight) return;
+          if (effectiveCloudUserId() !== userId || !cloudAccountReady || cloudSyncDirty || cloudSyncInFlight) return;
           if (change.eventType === "DELETE") {
             setCloudSyncStatus("error", "The cloud store_data row was removed.");
             return;
@@ -4523,6 +4540,7 @@ window.lucide = {
       cloudAccountReady = false;
       authLoadPromise = (async () => {
         try {
+          const cloudUserId = effectiveCloudUserId();
           let lastAuthUserId;
           let pendingUserId;
           let pendingSyncUserId;
@@ -4542,13 +4560,13 @@ window.lucide = {
           } catch (error) {
             throw new Error(`Local account state could not be read: ${formatCloudError(error)}`);
           }
-          if (lastAuthUserId !== user.id && pendingUserId !== user.id && pendingSyncUserId !== user.id) {
+          if (lastAuthUserId !== cloudUserId && pendingUserId !== cloudUserId && pendingSyncUserId !== cloudUserId) {
             if (!clearLocalStoreData()) {
               throw new Error("Local store data could not be cleared before account switching.");
             }
           }
           try {
-            localStorage.setItem("xurma_last_auth_user_id", user.id);
+            localStorage.setItem("xurma_last_auth_user_id", cloudUserId);
           } catch (error) {
             throw new Error(`Local account state could not be saved: ${formatCloudError(error)}`);
           }
@@ -4556,12 +4574,12 @@ window.lucide = {
           let storeResult;
           let useLocalCache = false;
           try {
-            profile = await fetchCloudProfile(user.id);
-            cacheCloudProfile(user.id, profile);
-            storeResult = await supabaseClient.from("store_data").select("*").eq("user_id", user.id).maybeSingle();
+            profile = await fetchCloudProfile(cloudUserId);
+            cacheCloudProfile(cloudUserId, profile);
+            storeResult = await supabaseClient.from("store_data").select("*").eq("user_id", cloudUserId).maybeSingle();
             if (storeResult.error) throw storeResult.error;
           } catch (error) {
-            const cachedProfile = isCloudNetworkError(error) ? readCachedCloudProfile(user.id) : null;
+            const cachedProfile = isCloudNetworkError(error) ? readCachedCloudProfile(cloudUserId) : null;
             if (!cachedProfile) throw error;
             profile = cachedProfile;
             storeResult = { data: null, error: null };
@@ -4578,8 +4596,8 @@ window.lucide = {
           };
           let preserveLocalData = false;
           try {
-            preserveLocalData = localStorage.getItem("xurma_cloud_local_pending_user") === user.id ||
-              pendingSyncUserId === user.id;
+            preserveLocalData = localStorage.getItem("xurma_cloud_local_pending_user") === cloudUserId ||
+              pendingSyncUserId === cloudUserId;
             if (preserveLocalData) localStorage.removeItem("xurma_cloud_local_pending_user");
           } catch (error) {
             throw new Error(`Local cloud migration state could not be read: ${formatCloudError(error)}`);
@@ -4606,7 +4624,7 @@ window.lucide = {
               throw new Error("Local store data could not be cleared for the new account.");
             }
             try {
-              localStorage.setItem("xurma_last_auth_user_id", user.id);
+              localStorage.setItem("xurma_last_auth_user_id", cloudUserId);
             } catch (error) {
               throw new Error(`Local account state could not be saved: ${formatCloudError(error)}`);
             }
@@ -4615,7 +4633,7 @@ window.lucide = {
           if (storeResult.data && !preserveLocalData) {
             applyCloudStoreRow(storeResult.data);
             try {
-              await saveCloudSyncBaseline(user.id, storeResult.data);
+              await saveCloudSyncBaseline(cloudUserId, storeResult.data);
             } catch (error) {
               console.error("XURMA SALE initial cloud sync baseline could not be saved:", error);
             }
@@ -4670,7 +4688,7 @@ window.lucide = {
           window.xurmaAdminBridge = { showScreen, showToast, closeDrawer, getProfile: () => currentAuthProfile, getUser: () => currentAuthUser };
           if (typeof window.xurmaSyncSuperAdminUI === "function") window.xurmaSyncSuperAdminUI(currentAuthProfile);
           cloudAccountReady = true;
-          if (!useLocalCache) subscribeToStoreChanges(user.id);
+          if (!useLocalCache) subscribeToStoreChanges(cloudUserId);
           if (useLocalCache) {
             cloudSyncDirty = true;
             setCloudSyncStatus(navigator.onLine ? "error" : "offline", "Cloud is unavailable; using the last local data and subscription status.");
@@ -4681,7 +4699,7 @@ window.lucide = {
             cloudSyncDirty = true;
             await syncStoreData();
           }
-          if (navigator.onLine && (pendingSyncBelongsTo(user.id) || hasPendingLocalImages())) {
+          if (navigator.onLine && (pendingSyncBelongsTo(cloudUserId) || hasPendingLocalImages())) {
             cloudSyncDirty = true;
             queueCloudSync();
           }
@@ -4708,6 +4726,7 @@ window.lucide = {
 
     function resetAuthenticatedState() {
       wipeDeviceForAccountChange(false);
+      staffCloudOwnerId = "";
       closeDrawer(false);
       drawerModalBackdrop.hidden = true;
       document.body.style.overflow = "";
@@ -5089,7 +5108,7 @@ window.lucide = {
         return;
       }
       button.disabled = true;
-      const userId = currentAuthUser.id;
+      const userId = effectiveCloudUserId();
       try {
         if (!supabaseClient) throw new Error("پەیوەندی بە هەوری Supabase بەردەست نییە.");
         cloudAccountReady = false;
@@ -7752,7 +7771,7 @@ window.lucide = {
     let storeLogoUpdatePromise = Promise.resolve();
 
     async function uploadImageToStorage(file, folder, userId) {
-      if (!supabaseClient || !userId || !currentAuthUser || currentAuthUser.id !== userId || !navigator.onLine) return null;
+      if (!supabaseClient || !userId || !currentAuthUser || effectiveCloudUserId() !== userId || !navigator.onLine) return null;
       const safeName = String(file.name || "image").replace(/[^a-zA-Z0-9._-]/g, "_") || "image";
       const objectPath = `${userId}/${folder}/${Date.now()}-${safeName}`;
       try {
@@ -7778,7 +7797,7 @@ window.lucide = {
 
     async function syncPendingImages() {
       if (!currentAuthUser || !navigator.onLine) return !hasPendingLocalImages();
-      const userId = currentAuthUser.id;
+      const userId = effectiveCloudUserId();
       const productImages = moduleState.products
         .filter((product) => typeof product.image === "string" && (/^data:image\//i.test(product.image) || product.image.startsWith("idb://img_")))
         .map((product) => ({ id: product.id, source: product.image }));
@@ -7839,7 +7858,7 @@ window.lucide = {
         }
       }
 
-      if (currentAuthUser?.id !== userId) return false;
+      if (effectiveCloudUserId() !== userId) return false;
       let products = moduleState.products;
       let productsChanged = false;
       if (uploadedProductImages.length) {
@@ -8180,7 +8199,7 @@ window.lucide = {
         return;
       }
       const selectionGeneration = ++storeLogoSelectionGeneration;
-      const selectedUserId = currentAuthUser ? currentAuthUser.id : null;
+      const selectedUserId = effectiveCloudUserId() || null;
       storeLogoUpdatePromise = (async () => {
         try {
           const optimizedFile = await optimizeImage(file, 350);
@@ -8510,9 +8529,8 @@ window.lucide = {
         updatedAt: getIraqNow().toISOString()
       };
       const nextUsers = moduleState.staffUsers.map((entry) => entry.id === staff.id ? tombstone : entry);
-      const { error: staffError } = await supabaseClient.rpc("set_staff_account_active", {
-        p_staff_id: staff.id,
-        p_active: false
+      const { error: staffError } = await supabaseClient.rpc("delete_staff_member", {
+        p_staff_id: staff.id
       });
       if (staffError) {
         showToast("هەژماری کارمەند نەتوانرا بسڕدرێتەوە.");
@@ -8549,6 +8567,7 @@ window.lucide = {
         });
         if (authLookupError) throw authLookupError;
         if (!authenticatedStaff?.auth_email) throw new Error("Staff authentication account is unavailable");
+        staffCloudOwnerId = typeof authenticatedStaff.owner_id === "string" ? authenticatedStaff.owner_id : "";
 
         await supabaseClient.auth.signOut({ scope: "local" });
         await wipeDeviceForAccountChange(false);
@@ -8567,7 +8586,7 @@ window.lucide = {
           permissions: authenticatedStaff.permissions || {}
         });
         showScreen(firstPermittedStaffScreen());
-        showToast(`بەخێربێیت ${staff.name}.`);
+        showToast(`بەخێربێیت ${authenticatedStaff.name || staffName}.`);
       } catch (error) {
         console.error("XURMA SALE staff authentication failed:", error);
         showToast(error?.message || "پشکنینی وشەی نهێنی سەرکەوتوو نەبوو.");
@@ -8594,6 +8613,7 @@ window.lucide = {
         });
         if (error) throw error;
         closeModal(byId("modal-staff-switch"));
+        staffCloudOwnerId = "";
         setActiveSession({ role: "owner" });
         showScreen("dashboard");
         showToast("گەڕانەوە بۆ خاوەن کار سەرکەوتوو بوو.");
@@ -9032,7 +9052,7 @@ window.lucide = {
         return productImageUpdatePromise;
       }
       const selectionGeneration = ++productImageSelectionGeneration;
-      const selectedUserId = currentAuthUser ? currentAuthUser.id : null;
+      const selectedUserId = effectiveCloudUserId() || null;
       productImageUpdatePromise = (async () => {
         try {
           const optimizedFile = await optimizeImage(file, 800);

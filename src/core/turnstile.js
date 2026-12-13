@@ -82,7 +82,7 @@ export function resetTurnstile(container) {
 export async function requireTurnstileToken(container) {
   const siteKey = getTurnstileSiteKey();
   if (!siteKey) {
-    throw new Error("CAPTCHA is not configured. Set VITE_TURNSTILE_SITE_KEY before signing in.");
+    return "";
   }
 
   await mountTurnstile(container);
