@@ -239,6 +239,24 @@ window.lucide = {
     }
     return "";
   }
+  function getStaffDisplayName(row) {
+    return String(
+      row?.name ||
+      row?.full_name ||
+      row?.staff_name ||
+      row?.username ||
+      row?.display_name ||
+      ""
+    ).trim();
+  }
+  function isStaffRowActive(row) {
+    return Boolean(
+      row &&
+      row.active !== false &&
+      row.is_active !== false &&
+      row.status !== "inactive"
+    );
+  }
   function readTerminalStaffSession() {
     try {
       const parsed = JSON.parse(sessionStorage.getItem("xurma_terminal_staff_session") || "null");
@@ -268,19 +286,19 @@ window.lucide = {
     try {
       const { data, error } = await supabaseClient
         .from("staff_members")
-        .select("id,owner_id,auth_user_id,display_name,active,permissions")
+        .select("*")
         .eq("auth_user_id", user.id)
         .maybeSingle();
       if (error) {
         console.error("XURMA SALE staff owner lookup failed:", error);
         return likelyStaff && typeof metadata.owner_id === "string" ? metadata.owner_id : null;
       }
-      if (data?.owner_id) {
+      if (data?.owner_id && isStaffRowActive(data)) {
         staffCloudOwnerId = data.owner_id;
         activeSession = {
           role: "staff",
           staffId: data.id,
-          name: data.display_name,
+          name: getStaffDisplayName(data),
           permissions: data.permissions || {}
         };
         return data.owner_id;
@@ -3243,16 +3261,16 @@ window.lucide = {
       try {
         const { data, error } = await supabaseClient
           .from("staff_members")
-          .select("id,owner_id,auth_user_id,display_name,active,permissions,created_at,updated_at")
+          .select("*")
           .eq("owner_id", currentAuthUser.id);
         if (error) throw error;
 
         const databaseUsers = normalizeStaffUsers((data || []).map((row) => ({
           id: row.id,
-          name: row.display_name,
+          name: getStaffDisplayName(row),
           authUserId: row.auth_user_id,
           authEmail: "",
-          active: row.active !== false,
+          active: isStaffRowActive(row),
           deleted: false,
           permissions: row.permissions || {},
           createdAt: row.created_at,
