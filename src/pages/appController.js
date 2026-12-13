@@ -1,6 +1,6 @@
 /* Legacy behavior controller retained during page-by-page extraction. */
 import { getTurnstileSiteKey, mountTurnstile, requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
-import { authenticateStaffAccount, verifyOwnerPassword, verifyStaffSwitch } from "../core/staffAuth.js";
+import { authenticateStaffAccount, normalizeStaffPermissions, verifyOwnerPassword, verifyStaffSwitch } from "../core/staffAuth.js";
 import { createReauthenticationClient, supabase as bundledSupabase } from "../core/supabase.js";
 import { createIcons, icons } from "lucide";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
@@ -218,9 +218,12 @@ window.lucide = {
     customerDetails: "customers",
     expenses: "expenses",
     debts: "debts",
-    installments: "installments"
+    installments: "installments",
+    inventory: "inventory",
+    purchases: "purchases",
+    reports: "reports"
   };
-  const staffScreenOrder = ["pos", "customers", "expenses", "debts", "installments"];
+  const staffScreenOrder = ["pos", "customers", "expenses", "debts", "installments", "inventory", "purchases", "reports"];
   const nonStoreScreens = new Set(["splash", "language", "onboarding", "survey", "login", "signup", "verifyOtp", "resetPassword"]);
   function canActiveSessionOpenScreen(name) {
     if (activeSession.role !== "staff") return true;
@@ -268,12 +271,19 @@ window.lucide = {
       if (!parsed || parsed.role !== "staff" || typeof parsed.name !== "string") return null;
       const ownerId = parsed.ownerId || localStorage.getItem("xurma_last_auth_user_id");
       if (!currentAuthUser?.id || ownerId !== currentAuthUser.id) return null;
+      let permissions;
+      try {
+        permissions = normalizeStaffPermissions(parsed.permissions);
+      } catch (error) {
+        console.error("XURMA SALE terminal staff permissions are invalid:", error);
+        permissions = {};
+      }
       return {
         role: "staff",
         id: typeof parsed.id === "string" ? parsed.id : "",
         staffId: typeof parsed.id === "string" ? parsed.id : "",
         name: parsed.name,
-        permissions: parsed.permissions && typeof parsed.permissions === "object" ? { ...parsed.permissions } : {}
+        permissions
       };
     } catch (error) {
       console.error("XURMA SALE terminal staff session could not be restored:", error);
@@ -298,7 +308,7 @@ window.lucide = {
         role: "staff",
         staffId: data.id,
         name: getStaffDisplayName(data),
-        permissions: data.permissions || {}
+        permissions: normalizeStaffPermissions(data.permissions)
       };
       return data.owner_id;
     }
@@ -1444,7 +1454,8 @@ window.lucide = {
       button.hidden = isAuthenticated;
     });
     document.querySelectorAll(loggedOutDrawerItems.join(",")).forEach((element) => {
-      element.hidden = !isAuthenticated || (element.hasAttribute("data-owner-only") && currentAuthProfile?.role === "staff");
+      element.hidden = !isAuthenticated || (element.hasAttribute("data-owner-only") &&
+        (activeSession.role === "staff" || currentAuthProfile?.role === "staff"));
     });
   }
   syncAuthNavigation();
@@ -2440,9 +2451,7 @@ window.lucide = {
         authEmail: typeof staff.authEmail === "string" ? staff.authEmail : "",
         active: staff.active !== false,
         deleted: staff.deleted === true,
-        permissions: Object.fromEntries(["pos", "customers", "expenses", "debts", "installments"].map((key) =>
-          [key, Boolean(staff.permissions && staff.permissions[key])]
-        )),
+        permissions: normalizeStaffPermissions(staff.permissions),
         createdAt: typeof staff.createdAt === "string" ? staff.createdAt : getIraqNow().toISOString(),
         updatedAt: typeof staff.updatedAt === "string" ? staff.updatedAt : staff.createdAt || getIraqNow().toISOString()
       }));
@@ -3086,7 +3095,7 @@ window.lucide = {
           role: "staff",
           staffId: nextSession.staffId || nextSession.id || "",
           name: nextSession.name,
-          permissions: { ...nextSession.permissions }
+          permissions: normalizeStaffPermissions(nextSession.permissions)
         }
         : { role: "owner", name: "خاوەن کار" };
       try {
@@ -3107,6 +3116,7 @@ window.lucide = {
 
     function applySessionAccess() {
       const isStaff = activeSession.role === "staff";
+      if (isStaff) activeSession.permissions = normalizeStaffPermissions(activeSession.permissions);
       const terminalSwitchBack = byId("staff-switch-back-owner");
       if (terminalSwitchBack) {
         terminalSwitchBack.hidden = !(isStaff && !staffCloudOwnerId && Boolean(currentAuthUser));
@@ -3129,14 +3139,12 @@ window.lucide = {
       });
       document.querySelectorAll("[data-open-screen]").forEach((button) => {
         const permission = staffPermissionByScreen[button.dataset.openScreen];
-        button.hidden = isStaff && (!permission || !activeSession.permissions[permission]);
+        button.hidden = isStaff
+          ? (!permission || !activeSession.permissions[permission])
+          : button.hasAttribute("data-staff-only");
       });
       document.querySelectorAll("[data-bottom-screen]").forEach((button) => {
         button.hidden = isStaff;
-      });
-      document.querySelectorAll(".staff-bottom-tab").forEach((button) => {
-        const permission = staffPermissionByScreen[button.dataset.openScreen];
-        button.hidden = isStaff && (!permission || !activeSession.permissions[permission]);
       });
       document.querySelectorAll("[data-drawer-screen], [data-drawer-store-settings], .drawer-pro-card, .pro-crown").forEach((element) => {
         element.hidden = isStaff;
@@ -3155,10 +3163,10 @@ window.lucide = {
           || currentAuthProfile?.is_super_admin !== true;
       });
       const customerReportTab = document.querySelector('[data-customer-tab="reports"]');
-      if (customerReportTab) customerReportTab.hidden = isStaff;
+      if (customerReportTab) customerReportTab.hidden = isStaff && !activeSession.permissions.reports;
       const customerReportPanel = byId("customer-panel-reports");
-      if (customerReportPanel && isStaff) customerReportPanel.hidden = true;
-      if (isStaff && moduleState.customerTab === "reports") moduleState.customerTab = "info";
+      if (customerReportPanel && isStaff && !activeSession.permissions.reports) customerReportPanel.hidden = true;
+      if (isStaff && !activeSession.permissions.reports && moduleState.customerTab === "reports") moduleState.customerTab = "info";
       const ownerUnlock = document.querySelector(".staff-owner-unlock");
       if (ownerUnlock && !(isStaff && !staffCloudOwnerId && currentAuthUser)) ownerUnlock.hidden = true;
       const posCustomerPicker = byId("pos-customer-open");
@@ -3189,7 +3197,7 @@ window.lucide = {
         list.append(emptyState("هێشتا هیچ کارمەندێک زیاد نەکراوە"));
         return;
       }
-      const labels = { pos: "POS", customers: "کڕیار", expenses: "خەرجی", debts: "قەرز", installments: "قیست" };
+      const labels = { pos: "POS", customers: "کڕیار", expenses: "خەرجی", debts: "قەرز", installments: "قیست", inventory: "کۆگا", purchases: "کڕینەکان", reports: "ڕاپۆرتەکان" };
       users.forEach((staff) => {
         const row = node("article", "staff-user-row");
         const copy = node("div", "staff-user-copy");
@@ -6310,7 +6318,7 @@ window.lucide = {
     }
 
     function renderInventory() {
-      if (activeSession.role === "staff") {
+      if (activeSession.role === "staff" && !activeSession.permissions.inventory) {
         byId("inventory-products-list").replaceChildren();
         byId("inventory-kpis").replaceChildren();
         byId("inventory-load-more").hidden = true;
@@ -7699,7 +7707,7 @@ window.lucide = {
     }
 
     function renderReports() {
-      if (activeSession.role === "staff") {
+      if (activeSession.role === "staff" && !activeSession.permissions.reports) {
         ["reports-summary-quantity", "reports-summary-revenue", "reports-summary-profit",
           "reports-summary-waste", "reports-summary-expenses", "reports-summary-net-profit"]
           .forEach((id) => { if (byId(id)) byId(id).textContent = ""; });
@@ -8626,9 +8634,12 @@ window.lucide = {
       const editing = moduleState.staffEditingId
         ? moduleState.staffUsers.find((staff) => staff.id === moduleState.staffEditingId && !staff.deleted)
         : null;
-      const permissions = Object.fromEntries(Array.from(document.querySelectorAll("[data-staff-permission]"), (input) =>
-        [input.dataset.staffPermission, input.checked]
-      ));
+      const permissions = {
+        ...(editing ? editing.permissions : {}),
+        ...Object.fromEntries(Array.from(document.querySelectorAll("[data-staff-permission]"), (input) =>
+          [input.dataset.staffPermission, input.checked]
+        ))
+      };
       if (!name || !Object.values(permissions).some(Boolean)) {
         showToast("ناوی کارمەند و لانیکەم یەک مۆڵەت دیاری بکە.");
         return;
@@ -8810,7 +8821,7 @@ window.lucide = {
           if (!cloudAccountReady) throw new Error("هەژمار هێشتا ئامادە نییە؛ تکایە دووبارە هەوڵ بدەرەوە.");
           const ownerId = getActiveCloudOwnerId() || currentAuthUser.id;
           const data = await verifyStaffSwitch(supabaseClient, ownerId, staffName, staffPassword);
-          const permissions = data.permissions && typeof data.permissions === "object" ? data.permissions : {};
+          const permissions = normalizeStaffPermissions(data.permissions);
           const hasScreen = staffScreenOrder.some((name) =>
             permissions[staffPermissionByScreen[name]] === true &&
             (typeof window.xurmaIsModuleAllowed !== "function" || window.xurmaIsModuleAllowed(name))
@@ -8832,7 +8843,7 @@ window.lucide = {
         }
 
         suppressStaffAuthStateChange = true;
-        const staffUser = await authenticateStaffAccount(
+        const { user: staffUser } = await authenticateStaffAccount(
           supabaseClient, staffName, staffPassword, () => requireTurnstileToken(turnstileContainer)
         );
         signedInStaff = true;
@@ -9943,7 +9954,7 @@ window.lucide = {
     function renderCustomerReport(customer) {
       const panel = byId("customer-panel-reports");
       panel.replaceChildren();
-      if (activeSession.role === "staff") return;
+      if (activeSession.role === "staff" && !activeSession.permissions.reports) return;
       const invoices = customerInvoicePeriod(customerInvoices(customer.id));
       const soldQuantity = invoices.reduce((sum, invoice) => sum + invoice.items.reduce((itemSum, item) => itemSum + Number(item.quantity || 0), 0), 0);
       const sales = invoices.reduce((sum, invoice) => sum + Number(invoice.total || 0), 0);

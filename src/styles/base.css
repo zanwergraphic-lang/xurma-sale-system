@@ -10788,6 +10788,19 @@ body[data-user-role="staff"] .bottom-nav .staff-bottom-tab:not([hidden]) {
   display: flex;
 }
 
+body[data-user-role="staff"] .bottom-nav {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(56px, 1fr);
+  overflow-x: auto;
+}
+
+@media (max-width: 1023px) {
+  body[data-user-role="staff"] .module-fab {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+}
+
 .session-switch-button {
   display: inline-flex;
   align-items: center;

@@ -42,6 +42,13 @@
           <span class="desktop-nav-heading" data-i18n="corePages">پەڕە سەرەکییەکان</span>
           <button type="button" data-open-screen="dashboard" aria-current="page"><i class="ph-duotone ph-squares-four" aria-hidden="true"></i><span data-i18n="home">سەرەکی</span></button>
           <button type="button" data-open-screen="pos"><i class="ph-duotone ph-scan" aria-hidden="true"></i><span data-i18n="pos">فرۆشتن (POS)</span></button>
+          <button type="button" data-open-screen="customers" data-staff-only hidden><i class="ph-duotone ph-users-three" aria-hidden="true"></i><span data-i18n="customers">کڕیارەکان</span></button>
+          <button type="button" data-open-screen="expenses" data-staff-only hidden><i class="ph-duotone ph-wallet" aria-hidden="true"></i><span data-i18n="expenses">خەرجییەکان</span></button>
+          <button type="button" data-open-screen="debts" data-staff-only hidden><i class="ph-duotone ph-hand-coins" aria-hidden="true"></i><span data-i18n="debts">قەرزەکان</span></button>
+          <button type="button" data-open-screen="installments" data-staff-only hidden><i class="ph-duotone ph-calendar-check" aria-hidden="true"></i><span data-i18n="installments">قیستەکان</span></button>
+          <button type="button" data-open-screen="inventory" data-staff-only hidden><i class="ph-duotone ph-cube" aria-hidden="true"></i><span data-i18n="inventory">کۆگا</span></button>
+          <button type="button" data-open-screen="purchases" data-staff-only hidden><i class="ph-duotone ph-shopping-bag-open" aria-hidden="true"></i><span data-i18n="purchases">کڕینەکان</span></button>
+          <button type="button" data-open-screen="reports" data-staff-only hidden><i class="ph-duotone ph-chart-line-up" aria-hidden="true"></i><span data-i18n="reports">ڕاپۆرتەکان</span></button>
           <button type="button" data-open-screen="inventory" data-owner-only="true"><i class="ph-duotone ph-cube" aria-hidden="true"></i><span data-i18n="inventory">کۆگا</span></button>
           <button type="button" data-open-screen="sales" data-owner-only="true"><i class="ph-duotone ph-receipt" aria-hidden="true"></i><span data-i18n="sales">فرۆشتنەکان</span></button>
           <button type="button" data-open-screen="reports" data-owner-only="true"><i class="ph-duotone ph-chart-line-up" aria-hidden="true"></i><span data-i18n="reports">ڕاپۆرتەکان</span></button>
@@ -404,6 +411,9 @@
           <button class="bottom-tab staff-bottom-tab" type="button" data-open-screen="expenses"><i class="ph-duotone ph-wallet" aria-hidden="true"></i><span>خەرجی</span></button>
           <button class="bottom-tab staff-bottom-tab" type="button" data-open-screen="debts"><i class="ph-duotone ph-hand-coins" aria-hidden="true"></i><span>قەرز</span></button>
           <button class="bottom-tab staff-bottom-tab" type="button" data-open-screen="installments"><i class="ph-duotone ph-calendar-check" aria-hidden="true"></i><span>قیست</span></button>
+          <button class="bottom-tab staff-bottom-tab" type="button" data-open-screen="inventory"><i class="ph-duotone ph-cube" aria-hidden="true"></i><span data-i18n="inventory">کۆگا</span></button>
+          <button class="bottom-tab staff-bottom-tab" type="button" data-open-screen="purchases"><i class="ph-duotone ph-shopping-bag-open" aria-hidden="true"></i><span data-i18n="purchases">کڕینەکان</span></button>
+          <button class="bottom-tab staff-bottom-tab" type="button" data-open-screen="reports"><i class="ph-duotone ph-chart-line-up" aria-hidden="true"></i><span data-i18n="reports">ڕاپۆرتەکان</span></button>
         </nav>
 
         <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
@@ -738,6 +748,9 @@
                   <label><input type="checkbox" data-staff-permission="expenses"><span>خەرجییەکان</span></label>
                   <label><input type="checkbox" data-staff-permission="debts"><span>قەرزەکان</span></label>
                   <label><input type="checkbox" data-staff-permission="installments"><span>قیستەکان</span></label>
+                  <label><input type="checkbox" data-staff-permission="inventory"><span>کۆگا</span></label>
+                  <label><input type="checkbox" data-staff-permission="purchases"><span>کڕینەکان</span></label>
+                  <label><input type="checkbox" data-staff-permission="reports"><span>ڕاپۆرتەکان</span></label>
                 </fieldset>
                 <div class="staff-settings-actions"><button class="module-primary-button" id="staff-save" type="button">زیادکردنی کارمەند</button><button class="module-secondary-button" id="staff-cancel-edit" type="button" hidden>پاشگەزبوونەوە</button></div>
                 <div class="staff-user-list" id="staff-user-list" aria-live="polite"></div>
