@@ -8856,12 +8856,11 @@ window.lucide = {
           p_staff_name: staffName,
           p_password: staffPassword
         });
-        if (authLookupError) {
-          const message = String(authLookupError.message || "");
-          if (/inactive|ناچالاک/i.test(message)) throw new Error("ئەژماری کارمەند ناچالاکە.");
-          throw new Error(message || "ناوی کارمەند یان وشەی نهێنی هەڵەیە.");
+        if (authLookupError) throw new Error(authLookupError.message || "ناوی کارمەند یان وشەی نهێنی هەڵەیە.");
+        if (!authenticatedStaff?.ok && authenticatedStaff?.ok !== undefined) {
+          throw new Error(authenticatedStaff.error || "ناوی کارمەند یان وشەی نهێنی هەڵەیە.");
         }
-        if (!authenticatedStaff?.active) throw new Error("ئەژماری کارمەند ناچالاکە.");
+        if (authenticatedStaff?.active === false) throw new Error("ئەژماری کارمەند ناچالاکە.");
         const staffAuthEmail = authenticatedStaff.email || authenticatedStaff.auth_email;
         if (!staffAuthEmail) throw new Error("ئیمەیڵی ئەژماری کارمەند لە وەڵامی RPC بەردەست نییە.");
         staffCloudOwnerId = typeof authenticatedStaff.owner_id === "string" ? authenticatedStaff.owner_id : "";

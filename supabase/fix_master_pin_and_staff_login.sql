@@ -578,9 +578,11 @@ begin
   where id = v_staff.id;
 
   return jsonb_build_object(
+    'ok', true,
     'staff_id', v_staff.id,
     'owner_id', v_staff.owner_id,
     'auth_user_id', v_staff.auth_user_id,
+    'email', v_auth_email,
     'auth_email', v_auth_email,
     'name', v_staff.display_name,
     'active', true,
