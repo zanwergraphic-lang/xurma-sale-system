@@ -1695,11 +1695,12 @@
             <button class="module-primary-button" type="submit">چوونەژوورەوە وەک کارمەند</button>
           </form>
           <button class="module-primary-button" id="staff-switch-back-owner" type="button" hidden>گەڕانەوە بۆ هەژماری خاوەن کار</button>
-          <div class="staff-owner-unlock">
+          <div class="staff-owner-unlock" hidden>
             <h3>گەڕانەوە بۆ خاوەن کار</h3>
             <p>وشەی نهێنی هەژماری Supabase بنووسە بۆ پشتڕاستکردنەوە.</p>
             <form id="owner-unlock-form">
               <div class="form-field"><label for="owner-unlock-password">وشەی نهێنی خاوەن کار</label><input id="owner-unlock-password" type="password" autocomplete="current-password" dir="ltr" required></div>
+              <p class="staff-login-error" id="owner-unlock-error" role="alert" hidden></p>
               <div class="turnstile-container" data-turnstile aria-label="Cloudflare CAPTCHA"></div>
               <button class="module-secondary-button" type="submit">پشتڕاستکردنەوە و گەڕانەوە</button>
             </form>

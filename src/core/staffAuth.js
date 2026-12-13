@@ -31,3 +31,15 @@ export async function authenticateStaffAccount(client, staffName, password, requ
   if (!auth?.session?.user) throw new Error("دروستکردنی دانیشتنی کارمەند سەرکەوتوو نەبوو.");
   return auth.session.user;
 }
+
+export async function verifyOwnerPassword(client, owner, password, captchaToken) {
+  const { data, error } = await client.auth.signInWithPassword({
+    email: owner.email,
+    password,
+    options: captchaToken ? { captchaToken } : undefined
+  });
+  if (error) throw error;
+  if (!data?.session?.user || data.session.user.id !== owner.id) {
+    throw new Error("پشتڕاستکردنەوەی هەژماری خاوەن کار سەرکەوتوو نەبوو.");
+  }
+}

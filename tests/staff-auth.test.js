@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { authenticateStaffAccount, verifyStaffSwitch } from "../src/core/staffAuth.js";
+import { authenticateStaffAccount, verifyOwnerPassword, verifyStaffSwitch } from "../src/core/staffAuth.js";
 
 describe("staff authentication", () => {
   it("verifies a terminal switch without changing the Supabase session", async () => {
@@ -55,5 +55,27 @@ describe("staff authentication", () => {
     await expect(authenticateStaffAccount(client, "staff", "pin", async () => { throw new Error("CAPTCHA"); }))
       .rejects.toThrow("CAPTCHA");
     expect(client.auth.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it("verifies the owner password and CAPTCHA against the expected user", async () => {
+    const owner = { id: "owner-id", email: "owner@example.test" };
+    const client = {
+      auth: { signInWithPassword: vi.fn().mockResolvedValue({
+        data: { session: { user: { id: "owner-id" } } }, error: null
+      }) }
+    };
+    await expect(verifyOwnerPassword(client, owner, "password", "captcha")).resolves.toBeUndefined();
+    expect(client.auth.signInWithPassword).toHaveBeenCalledWith({
+      email: owner.email, password: "password", options: { captchaToken: "captcha" }
+    });
+  });
+
+  it("rejects failed authentication and an unexpected owner identity", async () => {
+    const owner = { id: "owner-id", email: "owner@example.test" };
+    const client = { auth: { signInWithPassword: vi.fn()
+      .mockResolvedValueOnce({ data: null, error: new Error("invalid password") })
+      .mockResolvedValueOnce({ data: { session: { user: { id: "other-id" } } }, error: null }) } };
+    await expect(verifyOwnerPassword(client, owner, "wrong", "")).rejects.toThrow("invalid password");
+    await expect(verifyOwnerPassword(client, owner, "password", "")).rejects.toThrow();
   });
 });
