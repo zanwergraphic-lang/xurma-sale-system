@@ -8859,10 +8859,11 @@ window.lucide = {
         if (authLookupError) {
           const message = String(authLookupError.message || "");
           if (/inactive|ناچالاک/i.test(message)) throw new Error("ئەژماری کارمەند ناچالاکە.");
-          throw new Error("ناوی کارمەند یان PIN هەڵەیە.");
+          throw new Error(message || "ناوی کارمەند یان وشەی نهێنی هەڵەیە.");
         }
         if (!authenticatedStaff?.active) throw new Error("ئەژماری کارمەند ناچالاکە.");
-        if (!authenticatedStaff?.auth_email) throw new Error("ئیمەیڵی ئەژماری کارمەند بەردەست نییە.");
+        const staffAuthEmail = authenticatedStaff.email || authenticatedStaff.auth_email;
+        if (!staffAuthEmail) throw new Error("ئیمەیڵی ئەژماری کارمەند لە وەڵامی RPC بەردەست نییە.");
         staffCloudOwnerId = typeof authenticatedStaff.owner_id === "string" ? authenticatedStaff.owner_id : "";
 
         suppressStaffAuthStateChange = true;
@@ -8874,7 +8875,7 @@ window.lucide = {
         }
         const { data: staffAuth, error: staffSignInError } =
           await supabaseClient.auth.signInWithPassword({
-            email: authenticatedStaff.auth_email,
+            email: staffAuthEmail,
             password: staffPassword,
             options: captchaToken ? { captchaToken } : undefined
           });
