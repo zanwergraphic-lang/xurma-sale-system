@@ -64,24 +64,53 @@ grant select on public.staff_members to authenticated;
 
 create or replace function public.is_owner()
 returns boolean
-language sql
-stable
+language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
-  select auth.uid() is not null
-  and exists (
+declare
+  v_actor uuid := auth.uid();
+  v_role text;
+  v_is_admin boolean := false;
+  v_is_super_admin boolean := false;
+begin
+  if v_actor is null then
+    return false;
+  end if;
+
+  if exists (
     select 1
     from public.staff_members s
-    where s.owner_id = auth.uid()
-      and s.auth_user_id = auth.uid()
-  ) = false
-  and not exists (
-    select 1
-    from public.staff_members s
-    where s.auth_user_id = auth.uid()
+    where s.auth_user_id = v_actor
       and s.active
-  );
+  ) then
+    return false;
+  end if;
+
+  if to_regclass('public.profiles') is not null
+     and not exists (select 1 from public.profiles p where p.id = v_actor) then
+    insert into public.profiles (
+      id, email, role, is_admin, is_super_admin, subscription_plan, subscription_blocked
+    )
+    select u.id, u.email, 'owner', false, false, 'free', false
+      from auth.users u
+     where u.id = v_actor
+    on conflict (id) do nothing;
+  end if;
+
+  if to_regclass('public.profiles') is not null then
+    select coalesce(p.role, 'owner'),
+           coalesce(p.is_admin, false),
+           coalesce(p.is_super_admin, false)
+      into v_role, v_is_admin, v_is_super_admin
+      from public.profiles p
+     where p.id = v_actor;
+  end if;
+  if v_role is null then v_role := 'owner'; end if;
+
+  return v_role in ('owner', 'super_admin')
+         or v_is_admin
+         or v_is_super_admin;
 $$;
 
 create or replace function public.is_staff_member(owner_user_id uuid)

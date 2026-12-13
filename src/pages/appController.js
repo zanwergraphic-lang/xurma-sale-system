@@ -137,7 +137,27 @@ window.lucide = {
     }
   });
 
+  function clearEmployeeManagementInputs() {
+    const nameInput = document.querySelector("#staff-name");
+    const passwordInput = document.querySelector("#staff-password");
+    const loginNameInput = document.querySelector("#staff-login-name");
+    const loginPasswordInput = document.querySelector("#staff-login-password");
+    if (nameInput) nameInput.value = "";
+    if (passwordInput) passwordInput.value = "";
+    if (loginNameInput) loginNameInput.value = "";
+    if (loginPasswordInput) loginPasswordInput.value = "";
+    document.querySelectorAll("[data-staff-permission]").forEach((input) => {
+      input.checked = input.dataset.staffPermission === "pos";
+    });
+    const saveButton = document.querySelector("#staff-save");
+    if (saveButton) saveButton.textContent = "زیادکردنی کارمەند";
+    const cancelButton = document.querySelector("#staff-cancel-edit");
+    if (cancelButton) cancelButton.hidden = true;
+  }
+
   async function wipeDeviceForAccountChange(broadcast = true) {
+    clearEmployeeManagementInputs();
+    if (typeof window.resetStaffEditor === "function") window.resetStaffEditor();
     activeSession = { role: "owner", name: "خاوەن کار" };
     try {
       sessionStorage.clear();
@@ -1494,6 +1514,10 @@ window.lucide = {
   }
 
   function showScreen(name) {
+    if (name === "storeSettings" || name === "appSettings") {
+      clearEmployeeManagementInputs();
+      if (typeof window.resetStaffEditor === "function") window.resetStaffEditor();
+    }
     if (["login", "signup", "verifyOtp", "resetPassword", "language", "onboarding", "survey"].includes(name)) {
       closeDrawer(false);
       drawerModalBackdrop.hidden = true;
@@ -3114,6 +3138,7 @@ window.lucide = {
       byId("staff-save").textContent = "زیادکردنی کارمەند";
       byId("staff-cancel-edit").hidden = true;
     }
+    window.resetStaffEditor = resetStaffEditor;
 
     function persistStaffUsers(nextUsers, message) {
       if (!persistValuesAtomically({ xurma_staff_users: JSON.stringify(nextUsers) }, message)) return false;

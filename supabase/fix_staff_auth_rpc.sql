@@ -50,6 +50,7 @@ security definer
 set search_path = public, auth, extensions
 as $$
 declare
+  v_actor uuid := auth.uid();
   v_owner uuid := auth.uid();
   v_name text := btrim(coalesce(p_staff_name, ''));
   v_password text := coalesce(p_password, '');
@@ -60,24 +61,78 @@ declare
   v_pin_salt text;
   v_existing public.staff_members%rowtype;
   v_profile_role text;
+  v_profile_is_admin boolean := false;
+  v_profile_is_super_admin boolean := false;
 begin
-  if v_owner is null then
+  if v_actor is null then
     raise exception 'Authentication is required';
   end if;
 
-  select p.role
-    into v_profile_role
+  select
+    coalesce(p.role, 'owner'),
+    coalesce(p.is_admin, false),
+    coalesce(p.is_super_admin, false)
+    into v_profile_role, v_profile_is_admin, v_profile_is_super_admin
     from public.profiles p
-   where p.id = v_owner;
+   where p.id = v_actor;
 
-  if coalesce(v_profile_role, 'owner') <> 'owner'
-     or exists (
-       select 1
-       from public.staff_members s
-       where s.auth_user_id = v_owner
-         and s.active
-     ) then
+  if v_profile_role is null then v_profile_role := 'owner'; end if;
+
+  if not exists (
+    select 1
+    from public.profiles p
+   where p.id = v_actor
+  ) then
+    insert into public.profiles (
+      id, email, role, is_admin, is_super_admin, subscription_plan, subscription_blocked
+    )
+    select u.id, u.email, 'owner', false, false, 'free', false
+      from auth.users u
+     where u.id = v_actor
+    on conflict (id) do nothing;
+
+    select coalesce(p.role, 'owner'),
+           coalesce(p.is_admin, false),
+           coalesce(p.is_super_admin, false)
+      into v_profile_role, v_profile_is_admin, v_profile_is_super_admin
+      from public.profiles p
+     where p.id = v_actor;
+
+    if v_profile_role is null then v_profile_role := 'owner'; end if;
+  end if;
+
+  if exists (
+    select 1
+    from public.staff_members s
+    where s.auth_user_id = v_actor
+      and s.active
+  ) then
+    if not (
+      v_profile_role = 'super_admin'
+      or v_profile_is_admin
+      or v_profile_is_super_admin
+    ) then
+      raise exception 'Only the shop owner may create or update staff accounts';
+    end if;
+  end if;
+
+  if not (
+    v_profile_role in ('owner', 'super_admin')
+    or v_profile_is_admin
+    or v_profile_is_super_admin
+  ) then
     raise exception 'Only the shop owner may create or update staff accounts';
+  end if;
+
+  if v_profile_role = 'super_admin'
+     or v_profile_is_admin
+     or v_profile_is_super_admin then
+    if p_staff_id is not null then
+      select s.owner_id
+        into v_owner
+        from public.staff_members s
+       where s.id = p_staff_id;
+    end if;
   end if;
 
   if v_name = '' then
@@ -417,20 +472,80 @@ security definer
 set search_path = public, auth, extensions
 as $$
 declare
+  v_actor uuid := auth.uid();
   v_owner uuid := auth.uid();
   v_auth_user_id uuid;
+  v_profile_role text;
+  v_profile_is_admin boolean := false;
+  v_profile_is_super_admin boolean := false;
 begin
-  if v_owner is null then
+  if v_actor is null then
     raise exception 'Authentication is required';
+  end if;
+
+  select
+    coalesce(p.role, 'owner'),
+    coalesce(p.is_admin, false),
+    coalesce(p.is_super_admin, false)
+    into v_profile_role, v_profile_is_admin, v_profile_is_super_admin
+    from public.profiles p
+   where p.id = v_actor;
+
+  if v_profile_role is null then v_profile_role := 'owner'; end if;
+
+  if not exists (
+    select 1
+    from public.profiles p
+   where p.id = v_actor
+  ) then
+    insert into public.profiles (
+      id, email, role, is_admin, is_super_admin, subscription_plan, subscription_blocked
+    )
+    select u.id, u.email, 'owner', false, false, 'free', false
+      from auth.users u
+     where u.id = v_actor
+    on conflict (id) do nothing;
+
+    select coalesce(p.role, 'owner'),
+           coalesce(p.is_admin, false),
+           coalesce(p.is_super_admin, false)
+      into v_profile_role, v_profile_is_admin, v_profile_is_super_admin
+      from public.profiles p
+     where p.id = v_actor;
+
+    if v_profile_role is null then v_profile_role := 'owner'; end if;
   end if;
 
   if exists (
     select 1
     from public.staff_members s
-    where s.auth_user_id = v_owner
+    where s.auth_user_id = v_actor
       and s.active
   ) then
+    if not (
+      v_profile_role = 'super_admin'
+      or v_profile_is_admin
+      or v_profile_is_super_admin
+    ) then
+      raise exception 'Only the shop owner may change staff account status';
+    end if;
+  end if;
+
+  if not (
+    v_profile_role in ('owner', 'super_admin')
+    or v_profile_is_admin
+    or v_profile_is_super_admin
+  ) then
     raise exception 'Only the shop owner may change staff account status';
+  end if;
+
+  if v_profile_role = 'super_admin'
+     or v_profile_is_admin
+     or v_profile_is_super_admin then
+    select s.owner_id
+      into v_owner
+      from public.staff_members s
+     where s.id = p_staff_id;
   end if;
 
   select auth_user_id
