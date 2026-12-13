@@ -232,6 +232,41 @@ window.lucide = {
   function effectiveCloudUserId() {
     return staffCloudOwnerId || currentAuthUser?.id || "";
   }
+  async function resolveStaffOwnerForUser(user) {
+    if (!supabaseClient || !user) return null;
+    const metadata = user.user_metadata && typeof user.user_metadata === "object"
+      ? user.user_metadata
+      : {};
+    const appMetadata = user.app_metadata && typeof user.app_metadata === "object"
+      ? user.app_metadata
+      : {};
+    const likelyStaff = metadata.role === "staff" ||
+      appMetadata.role === "staff";
+    try {
+      const { data, error } = await supabaseClient
+        .from("staff_members")
+        .select("id,owner_id,auth_user_id,display_name,active,permissions")
+        .eq("auth_user_id", user.id)
+        .maybeSingle();
+      if (error) {
+        console.error("XURMA SALE staff owner lookup failed:", error);
+        return likelyStaff && typeof metadata.owner_id === "string" ? metadata.owner_id : null;
+      }
+      if (data?.owner_id) {
+        staffCloudOwnerId = data.owner_id;
+        activeSession = {
+          role: "staff",
+          staffId: data.id,
+          name: data.display_name,
+          permissions: data.permissions || {}
+        };
+        return data.owner_id;
+      }
+    } catch (error) {
+      console.error("XURMA SALE staff owner lookup threw:", error);
+    }
+    return likelyStaff && typeof metadata.owner_id === "string" ? metadata.owner_id : null;
+  }
   const authenticatedScreens = new Set([
     "dashboard", "addProduct", "customers", "customerDetails", "installments", "debts",
     "categories", "purchases", "safe", "expenses", "lowStock", "expiredItems", "wastedItems",
@@ -1533,6 +1568,9 @@ window.lucide = {
     if (name === "storeSettings" || name === "appSettings") {
       clearEmployeeManagementInputs();
       if (typeof window.resetStaffEditor === "function") window.resetStaffEditor();
+      if (name === "storeSettings") {
+        syncStaffUsersFromDatabase();
+      }
     }
     if (["login", "signup", "verifyOtp", "resetPassword", "language", "onboarding", "survey"].includes(name)) {
       closeDrawer(false);
@@ -3146,6 +3184,64 @@ window.lucide = {
       });
     }
 
+    async function syncStaffUsersFromDatabase() {
+      if (!supabaseClient || !currentAuthUser || activeSession.role === "staff") {
+        renderStaffUserList();
+        return moduleState.staffUsers;
+      }
+      try {
+        const { data, error } = await supabaseClient
+          .from("staff_members")
+          .select("id,owner_id,auth_user_id,display_name,active,permissions,created_at,updated_at")
+          .eq("owner_id", currentAuthUser.id);
+        if (error) throw error;
+
+        const databaseUsers = normalizeStaffUsers((data || []).map((row) => ({
+          id: row.id,
+          name: row.display_name,
+          authUserId: row.auth_user_id,
+          authEmail: "",
+          active: row.active !== false,
+          deleted: false,
+          permissions: row.permissions || {},
+          createdAt: row.created_at,
+          updatedAt: row.updated_at
+        })));
+        const merged = [];
+        for (const databaseStaff of databaseUsers) {
+          const legacy = moduleState.staffUsers.find((staff) =>
+            staff.id === databaseStaff.id ||
+            staff.name.trim().toLocaleLowerCase() === databaseStaff.name.trim().toLocaleLowerCase()
+          );
+          merged.push(legacy ? normalizeStaffUsers([{
+            ...legacy,
+            ...databaseStaff,
+            authEmail: legacy.authEmail || databaseStaff.authEmail,
+            permissions: { ...legacy.permissions, ...databaseStaff.permissions }
+          }])[0] : databaseStaff);
+        }
+        for (const legacyStaff of moduleState.staffUsers) {
+          const matchedByDatabase = databaseUsers.some((databaseStaff) =>
+            databaseStaff.id === legacyStaff.id ||
+            databaseStaff.name.trim().toLocaleLowerCase() === legacyStaff.name.trim().toLocaleLowerCase()
+          );
+          if (!legacyStaff.deleted && !matchedByDatabase) {
+            merged.push(legacyStaff);
+          }
+        }
+        moduleState.staffUsers = normalizeStaffUsers(merged);
+        persistStaffUsers(moduleState.staffUsers, "لیستی کارمەندان نوێکرایەوە.");
+        renderStaffUserList();
+        renderStaffLoginOptions();
+        return moduleState.staffUsers;
+      } catch (error) {
+        console.error("XURMA SALE staff database list could not be loaded:", error);
+        renderStaffUserList();
+        showToast("لیستی کارمەندەکان لە هەور بارنەکرا.");
+        return moduleState.staffUsers;
+      }
+    }
+
     function renderStaffLoginOptions() {
       // Staff login now uses the staff name entered directly, not a local account selector.
       const input = byId("staff-login-name");
@@ -4547,6 +4643,7 @@ window.lucide = {
       cloudAccountReady = false;
       authLoadPromise = (async () => {
         try {
+          await resolveStaffOwnerForUser(user);
           const cloudUserId = effectiveCloudUserId();
           let lastAuthUserId;
           let pendingUserId;
@@ -4820,12 +4917,15 @@ window.lucide = {
         if (session?.user) {
           activeSupabaseSession = true;
           syncAuthNavigation();
-          window.setTimeout(() => {
+          window.setTimeout(async () => {
             if (authLoadUserId === session.user.id ||
                 (cloudAccountReady && currentAuthUser?.id === session.user.id)) {
               return;
             }
-            loadAuthenticatedUser(session.user).catch(() => {});
+            await resolveStaffOwnerForUser(session.user);
+            loadAuthenticatedUser(session.user).catch((error) => {
+              console.error("XURMA SALE staff/owner session bootstrap failed:", error);
+            });
           }, 0);
         } else if (event === "SIGNED_OUT") {
           activeSupabaseSession = false;
@@ -8489,6 +8589,7 @@ window.lucide = {
           staff.authEmail = rpcStaff.auth_email || "";
         }
         if (!persistStaffUsers(nextUsers, "زانیارییەکانی کارمەند پاشەکەوت نەکران.")) return;
+        await syncStaffUsersFromDatabase();
         resetStaffEditor();
         window.logXurmaActivity(editing ? "هەژماری کارمەند نوێکرایەوە" : "هەژماری کارمەند زیاد کرا", name, "settings");
         showToast(editing ? "زانیارییەکانی کارمەند نوێکرانەوە." : "هەژماری کارمەند زیاد کرا.");
@@ -8530,9 +8631,13 @@ window.lucide = {
             p_active: updated.active
           });
           if (error) throw error;
+          await syncStaffUsersFromDatabase();
           showToast(updated.active ? "کارمەند چالاککرا." : "کارمەند ناچالاککرا.");
         } catch (error) {
           console.error("XURMA SALE staff status update failed:", error);
+          persistStaffUsers(moduleState.staffUsers.map((entry) =>
+            entry.id === staff.id ? staff : entry
+          ), "دۆخی کارمەند نوێکرایەوە.");
           showToast("دۆخی کارمەند نەتوانرا بگۆڕدرێت.");
         }
         return;
@@ -8545,10 +8650,12 @@ window.lucide = {
         p_staff_id: staffId
       });
       if (staffError) {
+        console.error("XURMA SALE staff delete failed:", staffError);
         showToast("هەژماری کارمەند نەتوانرا بسڕدرێتەوە.");
         return;
       }
       if (persistStaffUsers(nextUsers, "هەژماری کارمەند نەتوانرا بسڕدرێتەوە.")) {
+        void syncStaffUsersFromDatabase();
         window.logXurmaActivity("هەژماری کارمەند سڕدرایەوە", staff.name, "settings");
         showToast("هەژماری کارمەند سڕدرایەوە.");
       }
