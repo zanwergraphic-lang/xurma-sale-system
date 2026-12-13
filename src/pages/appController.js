@@ -1,9 +1,8 @@
 /* Legacy behavior controller retained during page-by-page extraction. */
 import { requireTurnstileToken, resetTurnstile } from "../core/turnstile.js";
-import { supabase as bundledSupabase, SUPABASE_URL, SUPABASE_ANON_KEY } from "../core/supabase.js";
+import { supabase as bundledSupabase } from "../core/supabase.js";
 import { createIcons, icons } from "lucide";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
-import { createClient as createSecondarySupabaseClient } from "@supabase/supabase-js";
 import { enqueueMutation, getMutationOutbox, ackMutation } from "../core/storage.js";
 import { exchangeSnapshot, toIqdMinor, multiplyMinor, minorToNumber, subtractMinor } from "../core/accounting.js";
 
@@ -138,7 +137,7 @@ window.lucide = {
     }
   });
 
-  function wipeDeviceForAccountChange(broadcast = true) {
+  async function wipeDeviceForAccountChange(broadcast = true) {
     activeSession = { role: "owner", name: "خاوەن کار" };
     try {
       sessionStorage.clear();
@@ -146,11 +145,27 @@ window.lucide = {
     try {
       localStorage.clear();
     } catch {}
-    ["xurma_sale_db", "xurma-sale-local-mirror", "xurma-sale-pending-images"].forEach((name) => {
+    const databaseNames = ["xurma_sale_db", "xurma-sale-local-mirror", "xurma-sale-pending-images"];
+    try {
+      if (indexedDB.databases) {
+        const databases = await indexedDB.databases();
+        databases.forEach((database) => {
+          if (database.name) databaseNames.push(database.name);
+        });
+      }
+    } catch {}
+    await Promise.all(Array.from(new Set(databaseNames)).map((name) => new Promise((resolve) => {
+      let request;
       try {
-        indexedDB.deleteDatabase(name);
-      } catch {}
-    });
+        request = indexedDB.deleteDatabase(name);
+      } catch {
+        resolve();
+        return;
+      }
+      request.onsuccess = () => resolve();
+      request.onerror = () => resolve();
+      request.onblocked = () => resolve();
+    })));
     if (broadcast) {
       const event = { type: "account-switch", at: Date.now() };
       try {
@@ -2385,7 +2400,11 @@ window.lucide = {
     };
 
     function isSupportedImageUrl(value) {
-      return typeof value === "string" && (/^data:image\//i.test(value) || /^https:\/\//i.test(value));
+      return typeof value === "string" && (
+        /^data:image\//i.test(value) ||
+        /^blob:/i.test(value) ||
+        /^https?:\/\//i.test(value)
+      );
     }
 
     function imageFileFromBlob(blob, name) {
@@ -3025,7 +3044,7 @@ window.lucide = {
       if (customerReportPanel && isStaff) customerReportPanel.hidden = true;
       if (isStaff && moduleState.customerTab === "reports") moduleState.customerTab = "info";
       const ownerUnlock = document.querySelector(".staff-owner-unlock");
-      if (ownerUnlock) ownerUnlock.hidden = !isStaff;
+      if (ownerUnlock) ownerUnlock.hidden = true;
       const posCustomerPicker = byId("pos-customer-open");
       if (posCustomerPicker) posCustomerPicker.hidden = !canAccessCustomers;
       const posNewCustomerButton = byId("pos-new-customer-open");
@@ -3080,23 +3099,9 @@ window.lucide = {
     }
 
     function renderStaffLoginOptions() {
-      const select = byId("staff-login-select");
-      if (!select) return;
-      select.replaceChildren();
-      const activeUsers = moduleState.staffUsers.filter((staff) => staff.active && !staff.deleted);
-      if (!activeUsers.length) {
-        const option = node("option", "", "هیچ کارمەندێکی چالاک نییە");
-        option.value = "";
-        option.disabled = true;
-        option.selected = true;
-        select.append(option);
-        return;
-      }
-      activeUsers.forEach((staff) => {
-        const option = node("option", "", staff.name);
-        option.value = staff.id;
-        select.append(option);
-      });
+      // Staff login now uses the staff name entered directly, not a local account selector.
+      const input = byId("staff-login-name");
+      if (input) input.placeholder = "ناوی کارمەند";
     }
 
     function resetStaffEditor() {
@@ -3469,6 +3474,11 @@ window.lucide = {
     function setProductImageSource(image, source) {
       if (typeof source !== "string") return;
       if (!source.startsWith("idb://img_")) {
+        if (!isSupportedImageUrl(source)) {
+          applyProductImageFallback(image);
+          return;
+        }
+        image.addEventListener("error", () => applyProductImageFallback(image), { once: true });
         image.src = source;
         return;
       }
@@ -3478,11 +3488,30 @@ window.lucide = {
         const objectUrl = URL.createObjectURL(blob);
         const revoke = () => URL.revokeObjectURL(objectUrl);
         image.addEventListener("load", revoke, { once: true });
-        image.addEventListener("error", revoke, { once: true });
+        image.addEventListener("error", () => {
+          revoke();
+          applyProductImageFallback(image);
+        }, { once: true });
         image.src = objectUrl;
       }).catch((error) => {
         console.error(`XURMA SALE pending image ${imageId} could not be displayed:`, error);
+        applyProductImageFallback(image);
       });
+    }
+
+    function applyProductImageFallback(image) {
+      image.removeAttribute("src");
+      image.hidden = true;
+      const container = image.closest(".pos-product-thumb, .inventory-product-image, .online-store-product-image");
+      if (container) {
+        container.classList.remove("has-image");
+        if (!container.querySelector(".ph-package")) {
+          const fallback = document.createElement("i");
+          fallback.className = "ph-duotone ph-package";
+          fallback.setAttribute("aria-hidden", "true");
+          container.append(fallback);
+        }
+      }
     }
 
     function mirrorStorageValues(values, removeKeys = []) {
@@ -7703,10 +7732,10 @@ window.lucide = {
       const objectPath = `${userId}/${folder}/${Date.now()}-${safeName}`;
       try {
         const { error } = await supabaseClient.storage
-          .from("xurma-catalog")
+          .from("xurma-media")
           .upload(objectPath, file, { contentType: file.type, upsert: true });
         if (error) throw error;
-        const { data } = supabaseClient.storage.from("xurma-catalog").getPublicUrl(objectPath);
+        const { data } = supabaseClient.storage.from("xurma-media").getPublicUrl(objectPath);
         if (!data || typeof data.publicUrl !== "string" || !/^https:\/\//i.test(data.publicUrl)) {
           throw new Error("Supabase Storage did not return an HTTPS public URL.");
         }
@@ -8385,37 +8414,19 @@ window.lucide = {
           createdAt: editing ? editing.createdAt : now,
           updatedAt: now
         };
-        if (!editing && password) {
-          const authEmail = `${staff.id.toLowerCase()}@staff.xurma-sale.local`;
-          const secondaryAuth = createSecondarySupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
-          });
-          const { data: staffAuth, error: signUpError } = await secondaryAuth.auth.signUp({
-            email: authEmail,
-            password,
-            options: { data: { role: "staff", staff_id: staff.id, owner_id: currentAuthUser.id } }
-          });
-          if (signUpError) throw signUpError;
-          staff.authEmail = authEmail;
-          staff.authUserId = staffAuth.user?.id || null;
-        }
         const nextUsers = editing
           ? moduleState.staffUsers.map((entry) => entry.id === editing.id ? staff : entry)
           : [...moduleState.staffUsers, staff];
-        const { error: staffError } = await supabaseClient.rpc("manage_staff", {
-          staff_id: staff.id,
-          auth_identity: staff.authUserId,
-          display_name: staff.name,
-          permissions,
-          active_state: staff.active
+        const { data: rpcStaff, error: staffError } = await supabaseClient.rpc("create_or_update_staff_account", {
+          p_staff_name: staff.name,
+          p_password: password,
+          p_permissions: permissions,
+          p_staff_id: editing ? staff.id : null
         });
         if (staffError) throw staffError;
-        if (password) {
-          const { error: pinError } = await supabaseClient.rpc("set_staff_pin", {
-            staff_id: staff.id,
-            candidate_pin: password
-          });
-          if (pinError) throw pinError;
+        if (rpcStaff) {
+          staff.authUserId = rpcStaff.auth_user_id || null;
+          staff.authEmail = rpcStaff.auth_email || "";
         }
         if (!persistStaffUsers(nextUsers, "زانیارییەکانی کارمەند پاشەکەوت نەکران.")) return;
         resetStaffEditor();
@@ -8423,7 +8434,7 @@ window.lucide = {
         showToast(editing ? "زانیارییەکانی کارمەند نوێکرانەوە." : "هەژماری کارمەند زیاد کرا.");
       } catch (error) {
         console.error("XURMA SALE staff password setup failed:", error);
-        showToast("هەژماری کارمەند بە شێوەی پارێزراو پاشەکەوت نەکرا.");
+        showToast(error?.message || "هەژماری کارمەند بە شێوەی پارێزراو پاشەکەوت نەکرا.");
       }
     });
     byId("staff-cancel-edit").addEventListener("click", resetStaffEditor);
@@ -8449,12 +8460,9 @@ window.lucide = {
         if (!staff) return;
         const updated = { ...staff, active: !staff.active, updatedAt: getIraqNow().toISOString() };
         const nextUsers = moduleState.staffUsers.map((entry) => entry.id === staff.id ? updated : entry);
-        supabaseClient.rpc("manage_staff", {
-          staff_id: staff.id,
-          auth_identity: staff.authUserId || null,
-          display_name: staff.name,
-          permissions: staff.permissions,
-          active_state: updated.active
+        supabaseClient.rpc("set_staff_account_active", {
+          p_staff_id: staff.id,
+          p_active: updated.active
         }).then(({ error }) => {
           if (error) throw error;
           persistStaffUsers(nextUsers, "دۆخی کارمەند نەتوانرا بگۆڕدرێت.");
@@ -8477,12 +8485,9 @@ window.lucide = {
         updatedAt: getIraqNow().toISOString()
       };
       const nextUsers = moduleState.staffUsers.map((entry) => entry.id === staff.id ? tombstone : entry);
-      const { error: staffError } = await supabaseClient.rpc("manage_staff", {
-        staff_id: staff.id,
-        auth_identity: null,
-        display_name: staff.name,
-        permissions: {},
-        active_state: false
+      const { error: staffError } = await supabaseClient.rpc("set_staff_account_active", {
+        p_staff_id: staff.id,
+        p_active: false
       });
       if (staffError) {
         showToast("هەژماری کارمەند نەتوانرا بسڕدرێتەوە.");
@@ -8498,6 +8503,7 @@ window.lucide = {
       button.addEventListener("click", () => {
         if (button.closest("#side-drawer")) closeDrawer(false);
         renderStaffLoginOptions();
+        if (byId("staff-login-name")) byId("staff-login-name").value = "";
         byId("staff-login-password").value = "";
         byId("owner-unlock-password").value = "";
         openModal("modal-staff-switch");
@@ -8505,50 +8511,49 @@ window.lucide = {
     });
     byId("staff-login-form").addEventListener("submit", async (event) => {
       event.preventDefault();
-      const staff = moduleState.staffUsers.find((entry) =>
-        entry.id === byId("staff-login-select").value && entry.active && !entry.deleted
-      );
-      if (!staff) {
-        showToast("کارمەندی چالاک نەدۆزرایەوە.");
-        return;
-      }
       try {
-        const { data: pinValid, error: pinError } = await supabaseClient.rpc("verify_staff_pin", {
-          staff_id: staff.id,
-          candidate_pin: byId("staff-login-password").value
-        });
-        if (pinError) throw pinError;
-        if (pinValid !== true) {
-          showToast("ناوی کارمەند یان وشەی نهێنی هەڵەیە.");
+        const staffName = byId("staff-login-name").value.trim();
+        const staffPassword = byId("staff-login-password").value;
+        if (!staffName || !staffPassword) {
+          showToast("ناوی کارمەند و وشەی نهێنی / PIN پێویستن.");
           return;
         }
-        if (staff.authEmail) {
-          await supabaseClient.auth.signOut({ scope: "local" });
-          const secondaryAuth = createSecondarySupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
-          });
-          const { error: staffSignInError } = await secondaryAuth.auth.signInWithPassword({
-            email: staff.authEmail,
-            password: byId("staff-login-password").value
-          });
-          if (staffSignInError) throw staffSignInError;
-        }
+        const { data: authenticatedStaff, error: authLookupError } = await supabaseClient.rpc("authenticate_staff_account", {
+          p_staff_name: staffName,
+          p_password: staffPassword
+        });
+        if (authLookupError) throw authLookupError;
+        if (!authenticatedStaff?.auth_email) throw new Error("Staff authentication account is unavailable");
+
+        await supabaseClient.auth.signOut({ scope: "local" });
+        await wipeDeviceForAccountChange(false);
+        const { data: staffAuth, error: staffSignInError } = await supabaseClient.auth.signInWithPassword({
+          email: authenticatedStaff.auth_email,
+          password: staffPassword
+        });
+        if (staffSignInError) throw staffSignInError;
+        if (!staffAuth.session?.user) throw new Error("Staff session could not be created");
+
         closeModal(byId("modal-staff-switch"));
         setActiveSession({
           role: "staff",
-          staffId: staff.id,
-          name: staff.name,
-          permissions: staff.permissions
+          staffId: authenticatedStaff.staff_id,
+          name: authenticatedStaff.name,
+          permissions: authenticatedStaff.permissions || {}
         });
         showScreen(firstPermittedStaffScreen());
         showToast(`بەخێربێیت ${staff.name}.`);
       } catch (error) {
         console.error("XURMA SALE staff authentication failed:", error);
-        showToast("پشکنینی وشەی نهێنی سەرکەوتوو نەبوو.");
+        showToast(error?.message || "پشکنینی وشەی نهێنی سەرکەوتوو نەبوو.");
       }
     });
     byId("owner-unlock-form").addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (activeSession.role === "staff") {
+        showToast("کارمەند ناتوانێت بگەڕێتەوە بۆ هەژماری خاوەن کار.");
+        return;
+      }
       if (!currentAuthUser || !currentAuthUser.email || !supabaseClient) {
         showToast("بۆ گەڕانەوە بۆ خاوەن کار، پەیوەندی بە هەژماری Supabase پێویستە.");
         return;

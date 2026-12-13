@@ -301,12 +301,17 @@ grant execute on function public.admin_update_user(uuid, text, text, timestamptz
 
 -- 5. Harden the xurma-media storage bucket and object policies.
 insert into storage.buckets (id, name, public)
-values ('xurma-media', 'xurma-media', false)
+values ('xurma-media', 'xurma-media', true)
 on conflict (id) do update
 set name = excluded.name,
     public = excluded.public;
 
 drop policy if exists "xurma_media_public_read" on storage.objects;
+create policy "xurma_media_public_read"
+  on storage.objects
+  for select
+  to public
+  using (bucket_id = 'xurma-media');
 insert into storage.buckets (id, name, public)
 values ('xurma-catalog', 'xurma-catalog', true)
 on conflict (id) do update
