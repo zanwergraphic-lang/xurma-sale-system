@@ -3127,13 +3127,19 @@ window.lucide = {
         const actions = node("div", "staff-user-actions");
         const toggle = node("button", "module-secondary-button", staff.active ? "ناچالاککردن" : "چالاککردن");
         toggle.type = "button";
-        toggle.dataset.staffToggle = staff.id;
+        toggle.dataset.staffAction = "toggle";
+        toggle.dataset.staffId = staff.id;
+        toggle.dataset.staffName = staff.name;
         const edit = node("button", "module-secondary-button", "دەستکاری");
         edit.type = "button";
-        edit.dataset.staffEdit = staff.id;
+        edit.dataset.staffAction = "edit";
+        edit.dataset.staffId = staff.id;
+        edit.dataset.staffName = staff.name;
         const remove = node("button", "module-danger-button", "سڕینەوە");
         remove.type = "button";
-        remove.dataset.staffDelete = staff.id;
+        remove.dataset.staffAction = "delete";
+        remove.dataset.staffId = staff.id;
+        remove.dataset.staffName = staff.name;
         actions.append(toggle, edit, remove);
         row.append(copy, actions);
         list.append(row);
@@ -8493,9 +8499,14 @@ window.lucide = {
     });
     byId("staff-cancel-edit").addEventListener("click", resetStaffEditor);
     byId("staff-user-list").addEventListener("click", async (event) => {
-      const editButton = event.target.closest("[data-staff-edit]");
-      if (editButton) {
-        const staff = moduleState.staffUsers.find((entry) => entry.id === editButton.dataset.staffEdit && !entry.deleted);
+      const actionButton = event.target.closest("[data-staff-action]");
+      if (!actionButton) return;
+      const staffId = actionButton.dataset.staffId;
+      const staffName = actionButton.dataset.staffName || "";
+      const staff = moduleState.staffUsers.find((entry) => entry.id === staffId && !entry.deleted);
+      if (!staff) return;
+
+      if (actionButton.dataset.staffAction === "edit") {
         if (!staff) return;
         moduleState.staffEditingId = staff.id;
         byId("staff-name").value = staff.name;
@@ -8506,41 +8517,32 @@ window.lucide = {
         byId("staff-save").textContent = "پاشەکەوتکردنی گۆڕانکاری";
         byId("staff-cancel-edit").hidden = false;
         byId("staff-name").focus();
+        byId("staff-name").scrollIntoView({ behavior: "smooth", block: "center" });
         return;
       }
-      const toggleButton = event.target.closest("[data-staff-toggle]");
-      if (toggleButton) {
-        const staff = moduleState.staffUsers.find((entry) => entry.id === toggleButton.dataset.staffToggle && !entry.deleted);
-        if (!staff) return;
+      if (actionButton.dataset.staffAction === "toggle") {
         const updated = { ...staff, active: !staff.active, updatedAt: getIraqNow().toISOString() };
         const nextUsers = moduleState.staffUsers.map((entry) => entry.id === staff.id ? updated : entry);
-        supabaseClient.rpc("set_staff_account_active", {
-          p_staff_id: staff.id,
-          p_active: updated.active
-        }).then(({ error }) => {
+        persistStaffUsers(nextUsers, "دۆخی کارمەند نەتوانرا بگۆڕدرێت.");
+        try {
+          const { error } = await supabaseClient.rpc("set_staff_account_active", {
+            p_staff_id: staffId,
+            p_active: updated.active
+          });
           if (error) throw error;
-          persistStaffUsers(nextUsers, "دۆخی کارمەند نەتوانرا بگۆڕدرێت.");
-        }).catch((error) => {
+          showToast(updated.active ? "کارمەند چالاککرا." : "کارمەند ناچالاککرا.");
+        } catch (error) {
           console.error("XURMA SALE staff status update failed:", error);
           showToast("دۆخی کارمەند نەتوانرا بگۆڕدرێت.");
-        });
+        }
         return;
       }
-      const deleteButton = event.target.closest("[data-staff-delete]");
-      if (!deleteButton) return;
-      const staff = moduleState.staffUsers.find((entry) => entry.id === deleteButton.dataset.staffDelete && !entry.deleted);
+      if (actionButton.dataset.staffAction !== "delete") return;
       if (!staff || !(await requireDeletePassword()) ||
-          !window.confirm(`دڵنیایت لە سڕینەوەی هەژماری کارمەندی «${staff.name}»؟`)) return;
-      const tombstone = {
-        ...staff,
-        active: false,
-        deleted: true,
-        permissions: { pos: false, customers: false, expenses: false, debts: false, installments: false },
-        updatedAt: getIraqNow().toISOString()
-      };
-      const nextUsers = moduleState.staffUsers.map((entry) => entry.id === staff.id ? tombstone : entry);
+          !window.confirm(`دڵنیایت لە سڕینەوەی هەژماری کارمەندی «${staffName || staff.name}»؟`)) return;
+      const nextUsers = moduleState.staffUsers.filter((entry) => entry.id !== staff.id);
       const { error: staffError } = await supabaseClient.rpc("delete_staff_member", {
-        p_staff_id: staff.id
+        p_staff_id: staffId
       });
       if (staffError) {
         showToast("هەژماری کارمەند نەتوانرا بسڕدرێتەوە.");
@@ -8602,12 +8604,17 @@ window.lucide = {
         suppressStaffAuthStateChange = false;
         activeSupabaseSession = true;
         await loadAuthenticatedUser(staffAuth.session.user);
+        closeDrawer(false);
         document.querySelectorAll(".module-modal-backdrop").forEach((modal) => {
           modal.hidden = true;
         });
-        document.querySelectorAll("[data-auth-screen]").forEach((element) => {
-          element.hidden = true;
+        document.querySelectorAll(
+          "#login, #signup, #verifyOtp, #resetPassword"
+        ).forEach((screen) => {
+          screen.hidden = true;
+          screen.classList.remove("is-visible");
         });
+        document.body.style.overflow = "";
         setActiveSession({
           role: "staff",
           staffId: authenticatedStaff.staff_id,

@@ -195,6 +195,46 @@ create policy staff_members_owner_only
 revoke all on public.staff_members from public, anon;
 grant select on public.staff_members to authenticated;
 
+create table if not exists public.store_data (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  store_id text not null default 'default',
+  payload jsonb not null default '{}'::jsonb,
+  revision bigint not null default 1,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(user_id, store_id)
+);
+
+alter table public.store_data enable row level security;
+alter table public.store_data force row level security;
+
+drop policy if exists store_data_owner_or_active_staff on public.store_data;
+create policy store_data_owner_or_active_staff
+  on public.store_data
+  for all
+  to authenticated
+  using (
+    user_id = auth.uid()
+    or exists (
+      select 1
+      from public.staff_members s
+      where s.auth_user_id = auth.uid()
+        and s.active = true
+        and s.owner_id = public.store_data.user_id
+    )
+  )
+  with check (
+    user_id = auth.uid()
+    or exists (
+      select 1
+      from public.staff_members s
+      where s.auth_user_id = auth.uid()
+        and s.active = true
+        and s.owner_id = public.store_data.user_id
+    )
+  );
+
 -- Trusted server-only profile updates from staff RPCs.
 create or replace function public.prevent_profile_privilege_escalation()
 returns trigger
@@ -565,6 +605,10 @@ as $$
 declare
   v_actor uuid := auth.uid();
   v_staff public.staff_members%rowtype;
+  v_legacy jsonb;
+  v_name text;
+  v_permissions jsonb;
+  v_legacy_id uuid;
 begin
   if v_actor is null then
     raise exception 'Authentication is required';
@@ -591,7 +635,38 @@ begin
   limit 1;
 
   if v_staff.id is null then
-    raise exception 'Staff account not found';
+    select value
+    into v_legacy
+    from public.store_data sd
+    cross join lateral jsonb_array_elements(
+      coalesce(sd.payload->'settings'->'xurmaSale'->'staffUsers', '[]'::jsonb)
+    ) value
+    where sd.user_id = v_actor
+      and (value->>'id' = p_staff_id or lower(btrim(value->>'name')) = lower(btrim(p_staff_id)))
+    limit 1;
+    if v_legacy is null then
+      raise exception 'Staff account not found';
+    end if;
+    v_name := btrim(coalesce(v_legacy->>'name', ''));
+    v_permissions := coalesce(v_legacy->'permissions', '{}'::jsonb);
+    v_legacy_id := (
+      substr(md5(v_actor::text || ':' || coalesce(v_legacy->>'id', p_staff_id)), 1, 8) || '-' ||
+      substr(md5(v_actor::text || ':' || coalesce(v_legacy->>'id', p_staff_id)), 9, 4) || '-' ||
+      substr(md5(v_actor::text || ':' || coalesce(v_legacy->>'id', p_staff_id)), 13, 4) || '-' ||
+      substr(md5(v_actor::text || ':' || coalesce(v_legacy->>'id', p_staff_id)), 17, 4) || '-' ||
+      substr(md5(v_actor::text || ':' || coalesce(v_legacy->>'id', p_staff_id)), 21, 12)
+    )::uuid;
+    insert into public.staff_members (
+      id, owner_id, display_name, active, permissions, created_at, updated_at
+    ) values (
+      v_legacy_id, v_actor, v_name, coalesce(p_active, false), v_permissions, now(), now()
+    )
+    on conflict (id) do update
+    set active = excluded.active,
+        permissions = excluded.permissions,
+        display_name = excluded.display_name,
+        updated_at = now()
+    returning * into v_staff;
   end if;
 
   update public.staff_members
@@ -611,6 +686,35 @@ begin
       updated_at = now()
   where id = v_staff.auth_user_id;
 
+  update public.store_data sd
+  set payload = jsonb_set(
+    coalesce(sd.payload, '{}'::jsonb),
+    '{settings,xurmaSale,staffUsers}',
+    coalesce((
+      select jsonb_agg(
+        case
+          when value->>'id' = p_staff_id
+            or lower(btrim(value->>'name')) = lower(btrim(p_staff_id))
+          then value
+            || jsonb_build_object(
+              'active', coalesce(p_active, false),
+              'permissions', case
+                when coalesce(p_active, false) then coalesce(value->'permissions', '{}'::jsonb)
+                else '{}'::jsonb
+              end,
+              'updatedAt', now()
+            )
+          else value
+        end
+      )
+      from jsonb_array_elements(
+        coalesce(sd.payload->'settings'->'xurmaSale'->'staffUsers', '[]'::jsonb)
+      ) value
+    ), '[]'::jsonb)
+  ),
+  updated_at = now()
+  where sd.user_id = v_actor;
+
   return true;
 end;
 $$;
@@ -626,6 +730,8 @@ as $$
 declare
   v_actor uuid := auth.uid();
   v_staff public.staff_members%rowtype;
+  v_legacy jsonb;
+  v_legacy_id uuid;
 begin
   if v_actor is null then
     raise exception 'Authentication is required';
@@ -652,12 +758,48 @@ begin
   limit 1;
 
   if v_staff.id is null then
-    raise exception 'Staff account not found';
+    select value
+    into v_legacy
+    from public.store_data sd
+    cross join lateral jsonb_array_elements(
+      coalesce(sd.payload->'settings'->'xurmaSale'->'staffUsers', '[]'::jsonb)
+    ) value
+    where sd.user_id = v_actor
+      and (value->>'id' = p_staff_id or lower(btrim(value->>'name')) = lower(btrim(p_staff_id)))
+    limit 1;
+    if v_legacy is null then
+      raise exception 'Staff account not found';
+    end if;
+    v_legacy_id := (
+      substr(md5(v_actor::text || ':' || coalesce(v_legacy->>'id', p_staff_id)), 1, 8) || '-' ||
+      substr(md5(v_actor::text || ':' || coalesce(v_legacy->>'id', p_staff_id)), 9, 4) || '-' ||
+      substr(md5(v_actor::text || ':' || coalesce(v_legacy->>'id', p_staff_id)), 13, 4) || '-' ||
+      substr(md5(v_actor::text || ':' || coalesce(v_legacy->>'id', p_staff_id)), 17, 4) || '-' ||
+      substr(md5(v_actor::text || ':' || coalesce(v_legacy->>'id', p_staff_id)), 21, 12)
+    )::uuid;
   end if;
 
-  delete from public.profiles where id = v_staff.auth_user_id;
-  delete from public.staff_members where id = v_staff.id;
-  delete from auth.users where id = v_staff.auth_user_id;
+  if v_staff.auth_user_id is not null then
+    delete from public.profiles where id = v_staff.auth_user_id;
+    delete from auth.users where id = v_staff.auth_user_id;
+  end if;
+  delete from public.staff_members
+  where id = coalesce(v_staff.id, v_legacy_id);
+
+  update public.store_data sd
+  set payload = jsonb_set(
+    coalesce(sd.payload, '{}'::jsonb),
+    '{settings,xurmaSale,staffUsers}',
+    coalesce((
+      select jsonb_agg(value)
+      from jsonb_array_elements(
+        coalesce(sd.payload->'settings'->'xurmaSale'->'staffUsers', '[]'::jsonb)
+      ) value
+      where value->>'id' <> coalesce(v_legacy->>'id', p_staff_id)
+    ), '[]'::jsonb)
+  ),
+  updated_at = now()
+  where sd.user_id = v_actor;
 
   return true;
 end;
