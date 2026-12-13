@@ -111,6 +111,7 @@ window.lucide = {
   let cloudAccountReady = false;
   let activeSupabaseSession = false;
   let staffCloudOwnerId = "";
+  let suppressStaffAuthStateChange = false;
   let subscriptionBlocked = false;
   let authInitializationPending = false;
   let splashTransitionPending = false;
@@ -4801,6 +4802,7 @@ window.lucide = {
         return;
       }
       supabaseClient.auth.onAuthStateChange((event, session) => {
+        if (suppressStaffAuthStateChange) return;
         const recoveryHash = window.location.hash;
         if (event === "PASSWORD_RECOVERY" ||
             recoveryHash.includes("type=recovery") ||
@@ -8413,14 +8415,22 @@ window.lucide = {
         });
         if (error) throw error;
         byId("master-delete-password").value = "";
-        showToast("پاسوۆردی سڕینەوە پاشەکەوت کرا.");
+        showToast("پاسۆردی سڕینەوە بە سەرکەوتوویی پاشەکەوت کرا.");
       } catch (error) {
         console.error("XURMA SALE delete password setup failed:", error);
-        showToast("وشەی نهێنی بە شێوەی پارێزراو پاشەکەوت نەکرا؛ لە وێبگەڕێکی نوێ و پەیوەندی پارێزراو هەوڵ بدە.");
+        showToast(error?.message || "پاسۆردی سڕینەوە پاشەکەوت نەکرا.");
       }
     });
     byId("master-delete-clear").addEventListener("click", async () => {
-      showToast("پاسوۆردی سڕینەوە تەنها لە ڕێگەی هەژماری خاوەنەوە دووبارە دانان دەکرێت.");
+      try {
+        const { error } = await supabaseClient.rpc("clear_action_pin");
+        if (error) throw error;
+        byId("master-delete-password").value = "";
+        showToast("پاسۆردی سڕینەوە بە سەرکەوتوویی لابرا.");
+      } catch (error) {
+        console.error("XURMA SALE delete password clear failed:", error);
+        showToast(error?.message || "پاسۆردی سڕینەوە لابران.");
+      }
     });
 
     byId("staff-save").addEventListener("click", async () => {
@@ -8552,6 +8562,15 @@ window.lucide = {
         openModal("modal-staff-switch");
       });
     });
+    const loginStaffSwitchOpen = byId("login-staff-switch-open");
+    if (loginStaffSwitchOpen) {
+      loginStaffSwitchOpen.addEventListener("click", () => {
+        renderStaffLoginOptions();
+        if (byId("staff-login-name")) byId("staff-login-name").value = "";
+        byId("staff-login-password").value = "";
+        openModal("modal-staff-switch");
+      });
+    }
     byId("staff-login-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       try {
@@ -8569,16 +8588,26 @@ window.lucide = {
         if (!authenticatedStaff?.auth_email) throw new Error("Staff authentication account is unavailable");
         staffCloudOwnerId = typeof authenticatedStaff.owner_id === "string" ? authenticatedStaff.owner_id : "";
 
-        await supabaseClient.auth.signOut({ scope: "local" });
+        suppressStaffAuthStateChange = true;
+        await supabaseClient.auth.signOut({ scope: "local" }).catch(() => {});
         await wipeDeviceForAccountChange(false);
-        const { data: staffAuth, error: staffSignInError } = await supabaseClient.auth.signInWithPassword({
-          email: authenticatedStaff.auth_email,
-          password: staffPassword
-        });
+        const { data: staffAuth, error: staffSignInError } =
+          await supabaseClient.auth.signInWithPassword({
+            email: authenticatedStaff.auth_email,
+            password: staffPassword
+          });
         if (staffSignInError) throw staffSignInError;
         if (!staffAuth.session?.user) throw new Error("Staff session could not be created");
 
-        closeModal(byId("modal-staff-switch"));
+        suppressStaffAuthStateChange = false;
+        activeSupabaseSession = true;
+        await loadAuthenticatedUser(staffAuth.session.user);
+        document.querySelectorAll(".module-modal-backdrop").forEach((modal) => {
+          modal.hidden = true;
+        });
+        document.querySelectorAll("[data-auth-screen]").forEach((element) => {
+          element.hidden = true;
+        });
         setActiveSession({
           role: "staff",
           staffId: authenticatedStaff.staff_id,
@@ -8588,6 +8617,7 @@ window.lucide = {
         showScreen(firstPermittedStaffScreen());
         showToast(`بەخێربێیت ${authenticatedStaff.name || staffName}.`);
       } catch (error) {
+        suppressStaffAuthStateChange = false;
         console.error("XURMA SALE staff authentication failed:", error);
         showToast(error?.message || "پشکنینی وشەی نهێنی سەرکەوتوو نەبوو.");
       }
